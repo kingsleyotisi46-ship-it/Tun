@@ -1,0 +1,311 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Dashboard - Offshore FinTech{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-4 lg:space-y-6">
+  <!-- Account Status Banner -->
+  {% if request.user.is_blocked %}
+  <div class="flex items-start gap-3 lg:gap-4 bg-red-50 border border-red-200 rounded-xl lg:rounded-2xl p-4 lg:p-5">
+    <span class="text-2xl lg:text-3xl flex-shrink-0">🚫</span>
+    <div class="flex-1 min-w-0">
+      <p class="font-bold text-red-800 text-sm lg:text-base">Account Totally Blocked</p>
+      <p class="text-xs lg:text-sm text-red-600 mt-1">Your account has been restricted. You cannot perform transactions. <a href="{% url 'contact' %}" class="underline font-medium">Contact Customer Care</a> to find out why.</p>
+    </div>
+  </div>
+  {% elif request.user.is_verified %}
+  <div class="flex items-center gap-2 lg:gap-3 bg-green-50 border border-green-200 rounded-xl lg:rounded-2xl px-4 lg:px-5 py-2 lg:py-3">
+    <span class="text-lg lg:text-xl">✅</span>
+    <p class="text-xs lg:text-sm font-medium text-green-800">Your account is <strong>Verified</strong> — you can send and receive funds freely.</p>
+  </div>
+  {% else %}
+  <div class="flex items-center gap-2 lg:gap-3 bg-yellow-50 border border-yellow-200 rounded-xl lg:rounded-2xl px-4 lg:px-5 py-2 lg:py-3">
+    <span class="text-lg lg:text-xl">⏳</span>
+    <p class="text-xs lg:text-sm font-medium text-yellow-800">Your account is <strong>pending verification</strong>. Some features may be limited until an admin verifies your account.</p>
+  </div>
+  {% endif %}
+  <!-- Balance Overview -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+    <!-- Total Balance Card -->
+    <div class="lg:col-span-2 card-gradient rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white">
+      <div class="flex justify-between items-start">
+        <div>
+          <p class="text-gray-400 text-xs lg:text-sm">Total Balance</p>
+          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold mt-1 lg:mt-2">${{ total_balance|floatformat:2 }}</h2>
+          <p class="text-green-400 text-xs lg:text-sm mt-1 lg:mt-2">↑ +2.5% from last month</p>
+        </div>
+        <a href="{% url 'accounts' %}" class="text-xs text-gray-400 hover:text-white border border-white/20 px-2 lg:px-3 py-1 rounded-lg">View All</a>
+      </div>
+      <div class="mt-4 lg:mt-6 grid grid-cols-2 sm:grid-cols-3 gap-2 lg:gap-4">
+        {% for acc in accounts %}
+        <a href="{% url 'accounts' %}" class="bg-white/10 hover:bg-white/20 rounded-lg lg:rounded-xl p-3 lg:p-4 transition">
+          <p class="text-xs text-gray-400 truncate">{{ acc.name }}</p>
+          <p class="text-sm lg:text-lg font-semibold mt-1">${{ acc.balance|floatformat:0 }}</p>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Monthly Overview -->
+    <div class="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
+      <h3 class="font-semibold text-gray-800 mb-3 lg:mb-4 text-sm lg:text-base">Monthly Overview</h3>
+      <div class="space-y-3 lg:space-y-4">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 lg:w-10 lg:h-10 bg-green-100 rounded-lg lg:rounded-xl flex items-center justify-center"><span class="text-green-600 font-bold text-sm lg:text-base">↓</span></div>
+          <div><p class="text-xs lg:text-sm text-gray-500">Income</p><p class="font-semibold text-gray-800 text-sm lg:text-base">${{ income|floatformat:2 }}</p></div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 lg:w-10 lg:h-10 bg-red-100 rounded-lg lg:rounded-xl flex items-center justify-center"><span class="text-red-600 font-bold text-sm lg:text-base">↑</span></div>
+          <div><p class="text-xs lg:text-sm text-gray-500">Expenses</p><p class="font-semibold text-gray-800 text-sm lg:text-base">${{ expenses|floatformat:2 }}</p></div>
+        </div>
+        <div class="pt-3 lg:pt-4 border-t border-gray-100 flex justify-between items-center">
+          <p class="text-xs lg:text-sm text-gray-500">Net Savings</p>
+          <p class="font-bold text-green-600 text-sm lg:text-base">+${{ net_savings|floatformat:2 }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crypto Wallets Section -->
+  {% if usdt_wallet or btc_wallet %}
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-6">
+    <!-- USDT Wallet -->
+    <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white shadow-lg">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 lg:w-14 lg:h-14 bg-white/20 rounded-xl lg:rounded-2xl flex items-center justify-center">
+            <span class="text-2xl lg:text-3xl">💵</span>
+          </div>
+          <div>
+            <p class="text-green-100 text-xs lg:text-sm">USDT Balance</p>
+            <p class="text-xl lg:text-2xl font-bold">${% if usdt_wallet %}{{ usdt_wallet.balance|floatformat:2 }}{% else %}0.00{% endif %}</p>
+          </div>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-green-100">Tether</p>
+          <p class="text-sm font-semibold">USDT</p>
+        </div>
+      </div>
+      {% if usdt_wallet and usdt_wallet.wallet_address %}
+      <div class="mt-4 pt-4 border-t border-white/20">
+        <p class="text-xs text-green-100">Wallet Address</p>
+        <p class="text-xs font-mono truncate">{{ usdt_wallet.wallet_address }}</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- BTC Wallet -->
+    <div class="bg-gradient-to-br from-orange-500 to-amber-500 rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white shadow-lg">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 lg:w-14 lg:h-14 bg-white/20 rounded-xl lg:rounded-2xl flex items-center justify-center">
+            <span class="text-2xl lg:text-3xl">₿</span>
+          </div>
+          <div>
+            <p class="text-orange-100 text-xs lg:text-sm">BTC Balance</p>
+            <p class="text-xl lg:text-2xl font-bold">{% if btc_wallet %}{{ btc_wallet.balance|floatformat:8 }}{% else %}0.00000000{% endif %} BTC</p>
+          </div>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-orange-100">Bitcoin</p>
+          <p class="text-sm font-semibold">BTC</p>
+        </div>
+      </div>
+      {% if btc_wallet and btc_wallet.wallet_address %}
+      <div class="mt-4 pt-4 border-t border-white/20">
+        <p class="text-xs text-orange-100">Wallet Address</p>
+        <p class="text-xs font-mono truncate">{{ btc_wallet.wallet_address }}</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Quick Actions -->
+  <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 lg:gap-4">
+    <a href="{% url 'transfer' %}" class="bg-gradient-to-br from-green-500 to-green-400 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center">
+      <span class="text-2xl lg:text-3xl">💸</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Transfer</p>
+    </a>
+    <a href="{% url 'bills' %}" class="bg-gradient-to-br from-blue-600 to-blue-500 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center">
+      <span class="text-2xl lg:text-3xl">📄</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Pay Bills</p>
+    </a>
+    <a href="{% url 'cards' %}" class="bg-gradient-to-br from-purple-600 to-purple-500 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center">
+      <span class="text-2xl lg:text-3xl">💳</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Cards</p>
+    </a>
+    <a href="{% url 'loans' %}" class="bg-gradient-to-br from-amber-500 to-amber-400 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center hidden sm:block">
+      <span class="text-2xl lg:text-3xl">🏦</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Loans</p>
+    </a>
+    <a href="{% url 'savings_goals' %}" class="bg-gradient-to-br from-teal-500 to-teal-400 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center hidden sm:block">
+      <span class="text-2xl lg:text-3xl">🎯</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Goals</p>
+    </a>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+    <!-- Recent Transactions -->
+    <div class="lg:col-span-2 bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
+      <div class="flex justify-between items-center mb-4 lg:mb-6">
+        <h3 class="font-semibold text-gray-800 text-sm lg:text-base">Recent Transactions</h3>
+        <a href="{% url 'history' %}" class="text-xs lg:text-sm text-green-600 hover:underline">View All →</a>
+      </div>
+      <div class="space-y-2 lg:space-y-3">
+        {% for tx in recent_transactions %}
+        <a href="{% url 'transaction_receipt' tx.id %}" class="flex items-center justify-between p-2 lg:p-3 hover:bg-gray-50 rounded-lg lg:rounded-xl transition-colors block">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <div class="w-9 h-9 lg:w-11 lg:h-11 bg-gray-100 rounded-lg lg:rounded-xl flex items-center justify-center text-lg lg:text-xl flex-shrink-0">{{ tx.icon }}</div>
+            <div class="min-w-0 flex-1">
+              <p class="font-medium text-gray-800 text-xs lg:text-sm truncate">{{ tx.name }}</p>
+              <p class="text-xs text-gray-500 truncate">{{ tx.date|date:"N j, P" }}</p>
+            </div>
+          </div>
+          <div class="text-right flex-shrink-0 ml-2">
+            <p class="font-semibold text-xs lg:text-sm {% if tx.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
+              {% if tx.is_credit %}+{% endif %}${{ tx.amount|floatformat:2 }}
+            </p>
+            <p class="text-xs text-gray-400 hidden sm:block">{{ tx.get_category_display }}</p>
+          </div>
+        </a>
+        {% empty %}
+        <p class="text-center text-gray-400 py-6 lg:py-8 text-sm">No transactions yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Right Column -->
+    <div class="space-y-4 lg:space-y-6">
+      <!-- Credit Score -->
+      <div class="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
+        <h3 class="font-semibold text-gray-800 mb-3 lg:mb-4 text-sm lg:text-base">Credit Score</h3>
+        <div class="text-center">
+          <div class="relative inline-block">
+            <div class="w-20 h-20 lg:w-28 lg:h-28 rounded-full bg-gradient-to-br from-blue-500 to-blue-400 flex flex-col items-center justify-center text-white mx-auto">
+              <p class="text-2xl lg:text-3xl font-bold">{{ request.user.credit_score }}</p>
+              <p class="text-xs opacity-80">Score</p>
+            </div>
+          </div>
+          {% with request.user.credit_score_label as label %}
+          <p class="mt-2 lg:mt-3 font-semibold text-sm {{ label.1 }}">{{ label.0 }}</p>
+          {% endwith %}
+          <div class="mt-2 lg:mt-3 h-2 bg-gray-100 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-red-500 via-yellow-400 to-green-500 rounded-full" style="width: 100%"></div>
+          </div>
+          <div class="flex justify-between text-xs text-gray-400 mt-1">
+            <span>300</span><span>850</span>
+          </div>
+          <div class="h-2 bg-gray-100 rounded-full overflow-hidden mt-1 relative">
+            <div class="h-full bg-gray-800 rounded-full" style="width: {{ request.user.credit_score_percent }}%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spending Breakdown -->
+      <div class="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
+        <h3 class="font-semibold text-gray-800 mb-3 lg:mb-4 text-sm lg:text-base">Spending by Category</h3>
+        <div class="space-y-2 lg:space-y-3">
+          {% for item in spending %}
+          <div>
+            <div class="flex justify-between text-xs lg:text-sm mb-1">
+              <span class="text-gray-600">{{ item.category|title }}</span>
+              <span class="font-medium">${{ item.total|floatformat:0|cut:"-" }}</span>
+            </div>
+            <div class="h-1.5 lg:h-2 bg-gray-100 rounded-full overflow-hidden">
+              <div class="h-full bg-green-500 rounded-full" style="width: 65%"></div>
+            </div>
+          </div>
+          {% empty %}
+          <p class="text-xs lg:text-sm text-gray-400">No spending data yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Row: Loans + Goals + Bills -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
+    <!-- Active Loans -->
+    <div class="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
+      <div class="flex justify-between items-center mb-3 lg:mb-4">
+        <h3 class="font-semibold text-gray-800 text-sm lg:text-base">Active Loans</h3>
+        <a href="{% url 'loans' %}" class="text-xs lg:text-sm text-green-600 hover:underline">View All →</a>
+      </div>
+      {% for loan in active_loans %}
+      <div class="mb-3 lg:mb-4 last:mb-0">
+        <div class="flex justify-between items-center mb-1">
+          <p class="text-xs lg:text-sm font-medium">{{ loan.icon }} {{ loan.get_loan_type_display }}</p>
+          <p class="text-xs lg:text-sm font-semibold">${{ loan.outstanding_balance|floatformat:0 }}</p>
+        </div>
+        <div class="h-1.5 lg:h-2 bg-gray-100 rounded-full overflow-hidden">
+          <div class="h-full bg-blue-500 rounded-full" style="width: {{ loan.progress_percent }}%"></div>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">{{ loan.progress_percent }}% repaid</p>
+      </div>
+      {% empty %}
+      <div class="text-center py-3 lg:py-4">
+        <p class="text-gray-400 text-xs lg:text-sm">No active loans.</p>
+        <a href="{% url 'loans' %}" class="text-xs text-green-600 hover:underline">Apply for a loan →</a>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Savings Goals -->
+    <div class="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
+      <div class="flex justify-between items-center mb-3 lg:mb-4">
+        <h3 class="font-semibold text-gray-800 text-sm lg:text-base">Savings Goals</h3>
+        <a href="{% url 'savings_goals' %}" class="text-xs lg:text-sm text-green-600 hover:underline">View All →</a>
+      </div>
+      {% for goal in savings_goals %}
+      <div class="mb-3 lg:mb-4 last:mb-0">
+        <div class="flex justify-between items-center mb-1">
+          <p class="text-xs lg:text-sm font-medium">{{ goal.icon }} {{ goal.name }}</p>
+          <p class="text-xs text-gray-500">{{ goal.progress_percent }}%</p>
+        </div>
+        <div class="h-1.5 lg:h-2 bg-gray-100 rounded-full overflow-hidden">
+          <div class="h-full bg-teal-500 rounded-full" style="width: {{ goal.progress_percent }}%"></div>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">${{ goal.current_amount|floatformat:0 }} / ${{ goal.target_amount|floatformat:0 }}</p>
+      </div>
+      {% empty %}
+      <div class="text-center py-3 lg:py-4">
+        <p class="text-gray-400 text-xs lg:text-sm">No savings goals yet.</p>
+        <a href="{% url 'savings_goals' %}" class="text-xs text-green-600 hover:underline">Create a goal →</a>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Upcoming Bills -->
+    <div class="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100 sm:col-span-2 lg:col-span-1">
+      <div class="flex justify-between items-center mb-3 lg:mb-4">
+        <h3 class="font-semibold text-gray-800 text-sm lg:text-base">Upcoming Bills</h3>
+        <a href="{% url 'bills' %}" class="text-xs lg:text-sm text-green-600 hover:underline">Pay Bills →</a>
+      </div>
+      {% for bill in upcoming_bills %}
+      <div class="flex items-center justify-between py-2 lg:py-3 border-b border-gray-50 last:border-0">
+        <div class="flex items-center gap-2 lg:gap-3">
+          <span class="text-lg lg:text-xl">{{ bill.icon }}</span>
+          <div>
+            <p class="text-xs lg:text-sm font-medium text-gray-800">{{ bill.name }}</p>
+            <p class="text-xs text-gray-400">Due {{ bill.due_date|date:"M j" }}</p>
+          </div>
+        </div>
+        <p class="font-semibold text-xs lg:text-sm">${{ bill.amount|floatformat:2 }}</p>
+      </div>
+      {% empty %}
+      <p class="text-center text-gray-400 text-xs lg:text-sm py-3 lg:py-4">No upcoming bills.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if unread_count > 0 %}
+  <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl lg:rounded-2xl p-4 lg:p-5">
+    <div class="flex items-center gap-3 lg:gap-4 flex-wrap sm:flex-nowrap">
+      <div class="w-10 h-10 lg:w-12 lg:h-12 bg-blue-100 rounded-lg lg:rounded-xl flex items-center justify-center text-xl lg:text-2xl flex-shrink-0">🔔</div>
+      <div class="flex-1 min-w-0">
+        <h4 class="font-semibold text-blue-800 text-sm lg:text-base">You have {{ unread_count }} unread notification{{ unread_count|pluralize }}</h4>
+        <p class="text-xs lg:text-sm text-blue-600">Check your notifications for important updates about your account.</p>
+      </div>
+      <a href="{% url 'notifications' %}" class="w-full sm:w-auto text-center px-4 py-2 bg-blue-600 text-white rounded-lg lg:rounded-xl text-xs lg:text-sm font-medium hover:bg-blue-700 transition whitespace-nowrap">View All</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

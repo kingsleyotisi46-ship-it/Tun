@@ -1,0 +1,104 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Accounts - Offshore FinTech{% endblock %}
+{% block page_title %}Accounts{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Summary Header -->
+  <div class="bg-gradient-to-br from-green-500 to-green-400 rounded-2xl p-6 text-white">
+    <div class="flex justify-between items-center">
+      <div>
+        <p class="text-white/80 text-sm">Total Assets</p>
+        <h2 class="text-4xl font-bold mt-1">${{ total_balance|floatformat:2 }}</h2>
+        <p class="text-white/80 text-sm mt-2">{{ accounts.count }} Active Account{{ accounts.count|pluralize }}</p>
+      </div>
+      <div class="flex gap-3">
+        <button class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-xl text-sm font-medium transition">+ Open New Account</button>
+        <button class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-xl text-sm font-medium transition">📄 Download Statements</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accounts Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    {% for account in accounts %}
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
+      <div class="flex justify-between items-start mb-4">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 bg-gray-100 rounded-xl flex items-center justify-center text-2xl">{{ account.icon }}</div>
+          <div>
+            <h3 class="font-semibold text-gray-800">{{ account.name }}</h3>
+            <p class="text-sm text-gray-500">{{ account.masked_number }}</p>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full text-xs font-medium {% if account.status == 'active' %}bg-green-100 text-green-700{% else %}bg-gray-100 text-gray-600{% endif %}">
+          {{ account.status }}
+        </span>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex justify-between">
+          <span class="text-gray-500 text-sm">Current Balance</span>
+          <span class="font-bold text-gray-800 text-lg">${{ account.balance|floatformat:2 }}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-gray-500 text-sm">Available</span>
+          <span class="text-gray-600">${{ account.available|floatformat:2 }}</span>
+        </div>
+        {% if account.interest_rate > 0.5 %}
+        <div class="flex justify-between">
+          <span class="text-gray-500 text-sm">Interest Rate</span>
+          <span class="text-green-600 font-medium">{{ account.interest_rate }}% APY</span>
+        </div>
+        {% endif %}
+        <div class="flex justify-between">
+          <span class="text-gray-500 text-sm">Account Type</span>
+          <span class="text-gray-600">{{ account.get_account_type_display }}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-gray-500 text-sm">Opened</span>
+          <span class="text-gray-600">{{ account.opened_date|date:"M j, Y" }}</span>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-4 border-t border-gray-100 flex gap-2">
+        <a href="{% url 'transfer' %}" class="flex-1 text-center py-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-sm font-medium transition">Transfer</a>
+        <a href="{% url 'history' %}" class="flex-1 text-center py-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-sm font-medium transition">History</a>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-span-2 text-center py-12 text-gray-400">
+      <div class="text-5xl mb-4">🏦</div>
+      <p>No accounts yet.</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+    <h3 class="font-semibold text-gray-800 mb-4">Recent Account Activity</h3>
+    <div class="space-y-3">
+      {% for activity in recent_activity %}
+      <div class="flex items-center justify-between py-3 border-b border-gray-50 last:border-0">
+        <div class="flex items-center gap-4">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center {% if activity.is_credit %}bg-green-100{% else %}bg-red-100{% endif %}">
+            <span class="{% if activity.is_credit %}text-green-600{% else %}text-red-600{% endif %} font-bold">
+              {% if activity.is_credit %}↓{% else %}↑{% endif %}
+            </span>
+          </div>
+          <div>
+            <p class="font-medium text-gray-800">{{ activity.name }}</p>
+            <p class="text-sm text-gray-500">{{ activity.account.name }} · {{ activity.date|date:"N j" }}</p>
+          </div>
+        </div>
+        <span class="font-semibold {% if activity.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
+          {% if activity.is_credit %}+{% endif %}${{ activity.amount|floatformat:2 }}
+        </span>
+      </div>
+      {% empty %}
+      <p class="text-center text-gray-400 py-4">No recent activity.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

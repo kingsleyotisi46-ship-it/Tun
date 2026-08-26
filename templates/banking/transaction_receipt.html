@@ -1,0 +1,133 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Receipt #{{ transaction.id }} - Offshore FinTech{% endblock %}
+{% block page_title %}Transaction Receipt{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+  <!-- Receipt Card -->
+  <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden" id="receipt">
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-green-600 to-green-500 text-white p-6 text-center">
+      <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3">
+        <span class="text-4xl">{{ transaction.icon }}</span>
+      </div>
+      <h2 class="text-2xl font-bold">
+        {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.amount|floatformat:2 }}
+      </h2>
+      <p class="text-green-100 mt-1">
+        {% if transaction.is_credit %}Received{% else %}Paid{% endif %}
+      </p>
+    </div>
+
+    <!-- Status Badge -->
+    <div class="flex justify-center -mt-4">
+      <span class="px-4 py-2 bg-green-100 text-green-700 rounded-full text-sm font-semibold flex items-center gap-2 shadow">
+        ✓ Completed
+      </span>
+    </div>
+
+    <!-- Details -->
+    <div class="p-6 space-y-4">
+      <!-- Transaction Name -->
+      <div class="text-center pb-4 border-b border-gray-100">
+        <p class="text-xl font-semibold text-gray-800">{{ transaction.name }}</p>
+        <p class="text-gray-500 text-sm mt-1">{{ transaction.get_category_display }}</p>
+      </div>
+
+      <!-- Details Grid -->
+      <div class="space-y-3">
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">Transaction ID</span>
+          <span class="font-mono text-gray-800">#{{ transaction.id|stringformat:"08d" }}</span>
+        </div>
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">Date & Time</span>
+          <span class="text-gray-800">{{ transaction.date|date:"M j, Y" }} at {{ transaction.date|time:"g:i A" }}</span>
+        </div>
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">Account</span>
+          <span class="text-gray-800">{{ transaction.account.name }}</span>
+        </div>
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">Account Number</span>
+          <span class="font-mono text-gray-800">{{ transaction.account.masked_number }}</span>
+        </div>
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">Category</span>
+          <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-sm">{{ transaction.get_category_display }}</span>
+        </div>
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">Status</span>
+          <span class="text-green-600 font-medium">✓ Completed</span>
+        </div>
+        {% if transaction.description %}
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">Description</span>
+          <span class="text-gray-800 text-right max-w-[200px]">{{ transaction.description }}</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Running Balance -->
+      <div class="mt-4 pt-4 border-t border-gray-100">
+        <div class="flex justify-between">
+          <span class="text-gray-500">Amount</span>
+          <span class="text-xl font-bold {% if transaction.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
+            {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.amount|floatformat:2 }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="bg-gray-50 px-6 py-4 text-center border-t border-gray-100">
+      <p class="text-xs text-gray-400">Offshore FinTech • Secure Transaction</p>
+      <p class="text-xs text-gray-400 mt-1">Reference: KB{{ transaction.date|date:"Ymd" }}{{ transaction.id|stringformat:"06d" }}</p>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="flex gap-3 mt-6">
+    <button onclick="window.print()" class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition">
+      🖨️ Print Receipt
+    </button>
+    <button onclick="shareReceipt()" class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-500 text-white rounded-xl font-medium hover:bg-green-600 transition">
+      📤 Share
+    </button>
+  </div>
+
+  <a href="{% url 'history' %}" class="block text-center mt-4 text-green-600 hover:underline">
+    ← Back to Transaction History
+  </a>
+</div>
+
+<style>
+@media print {
+  body * { visibility: hidden; }
+  #receipt, #receipt * { visibility: visible; }
+  #receipt { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; }
+  .no-print { display: none !important; }
+}
+</style>
+
+<script>
+function shareReceipt() {
+  const text = `Offshore FinTech Receipt\n` +
+    `Transaction: {{ transaction.name }}\n` +
+    `Amount: {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.amount|floatformat:2 }}\n` +
+    `Date: {{ transaction.date|date:"M j, Y" }}\n` +
+    `Reference: KB{{ transaction.date|date:"Ymd" }}{{ transaction.id|stringformat:"06d" }}`;
+  
+  if (navigator.share) {
+    navigator.share({
+      title: 'Transaction Receipt',
+      text: text,
+      url: window.location.href
+    });
+  } else {
+    navigator.clipboard.writeText(text + '\n' + window.location.href);
+    alert('Receipt details copied to clipboard!');
+  }
+}
+</script>
+{% endblock %}

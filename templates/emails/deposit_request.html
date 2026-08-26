@@ -1,0 +1,23 @@
+<div class="amount">{{ deposit.currency }} {{ deposit.amount }}</div>
+
+<div class="info-box">
+    <h3>User Information</h3>
+    <p><strong>Name:</strong> {{ deposit.user.get_full_name }}</p>
+    <p><strong>Email:</strong> {{ deposit.user.email }}</p>
+    <p><strong>Account:</strong> {{ deposit.account.account_number if deposit.account else 'N/A' }}</p>
+</div>
+
+<div class="info-box">
+    <h3>Transaction Details</h3>
+    <p><strong>Payment Method:</strong> {{ deposit.payment_method }}</p>
+    <p><strong>Reference:</strong> {{ deposit.reference_number }}</p>
+    <p><strong>Date:</strong> {{ deposit.created_at }}</p>
+    <p><strong>Status:</strong> {{ deposit.get_status_display }}</p>
+    {% if deposit.notes %}<p><strong>Notes:</strong> {{ deposit.notes }}</p>{% endif %}
+</div>
+
+{% if deposit.screenshot %}<div class="info-box"><h3>Payment Screenshot</h3><p>Screenshot attached to this email.</p></div>{% endif %}
+
+<div style="text-align: center;">
+    <a href="{{ verification_url }}" class="button">✅ Verify & Approve Deposit</a>
+</div>

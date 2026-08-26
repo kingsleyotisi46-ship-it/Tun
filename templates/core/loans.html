@@ -1,0 +1,125 @@
+{% extends "base_public.html" %}
+{% block title %}Loans - Offshore FinTech{% endblock %}
+{% block content %}
+<section class="bg-gradient-to-br from-blue-700 to-blue-900 text-white py-16">
+  <div class="container mx-auto px-4 text-center">
+    <h1 class="text-4xl lg:text-5xl font-bold mb-4">Loans & Financing</h1>
+    <p class="text-xl opacity-90 max-w-2xl mx-auto">Competitive rates and flexible terms to fund your goals.</p>
+  </div>
+</section>
+
+<section id="personal" class="py-20 bg-white">
+  <div class="container mx-auto px-4">
+    <div class="grid lg:grid-cols-2 gap-12 items-center">
+      <div>
+        <span class="text-blue-600 font-semibold uppercase tracking-wide">Personal Loan</span>
+        <h2 class="text-3xl font-bold text-gray-900 mt-2 mb-4">Fund Your Dreams</h2>
+        <p class="text-gray-600 mb-6">Whether it's a vacation, home improvement, or debt consolidation, our personal loans offer the flexibility you need.</p>
+        <div class="grid grid-cols-2 gap-4 mb-8">
+          <div class="bg-blue-50 rounded-xl p-4 text-center">
+            <p class="text-2xl font-bold text-blue-600">From 6.5%</p><p class="text-gray-600 text-sm">APR</p>
+          </div>
+          <div class="bg-blue-50 rounded-xl p-4 text-center">
+            <p class="text-2xl font-bold text-blue-600">Up to $50K</p><p class="text-gray-600 text-sm">Loan Amount</p>
+          </div>
+          <div class="bg-blue-50 rounded-xl p-4 text-center">
+            <p class="text-2xl font-bold text-blue-600">5 min</p><p class="text-gray-600 text-sm">Approval Time</p>
+          </div>
+          <div class="bg-blue-50 rounded-xl p-4 text-center">
+            <p class="text-2xl font-bold text-blue-600">1-7 Years</p><p class="text-gray-600 text-sm">Repayment</p>
+          </div>
+        </div>
+        <a href="{% url 'register' %}" class="px-8 py-4 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition inline-block">Apply for Personal Loan</a>
+      </div>
+      <div class="bg-gray-50 rounded-2xl p-8">
+        <h3 class="text-xl font-semibold mb-6">Loan Calculator</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm text-gray-500 mb-2">Loan Amount: <span class="font-semibold text-gray-800" id="amt-display">$10,000</span></label>
+            <input type="range" min="1000" max="50000" value="10000" step="500" class="w-full accent-blue-600" oninput="document.getElementById('amt-display').textContent='$'+parseInt(this.value).toLocaleString()">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-500 mb-2">Term: <span class="font-semibold text-gray-800" id="term-display">36 months</span></label>
+            <input type="range" min="12" max="84" value="36" step="12" class="w-full accent-blue-600" oninput="document.getElementById('term-display').textContent=this.value+' months'">
+          </div>
+          <div class="bg-blue-50 rounded-xl p-4 text-center">
+            <p class="text-gray-500 text-sm">Estimated Monthly Payment</p>
+            <p class="text-3xl font-bold text-blue-600">~$304</p>
+            <p class="text-gray-400 text-xs mt-1">Based on 6.5% APR</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="home" class="py-20 bg-gray-50">
+  <div class="container mx-auto px-4">
+    <div class="text-center mb-12">
+      <h2 class="text-3xl font-bold text-gray-900 mb-4">Home Loan</h2>
+      <p class="text-gray-600 max-w-2xl mx-auto">Make your dream home a reality with Offshore FinTech's competitive mortgage rates and expert guidance.</p>
+    </div>
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="bg-white rounded-2xl p-6 shadow-sm">
+        <div class="text-3xl mb-4">🏡</div>
+        <h3 class="text-xl font-semibold mb-2">Fixed Rate Mortgage</h3>
+        <p class="text-3xl font-bold text-green-600 mb-2">From 5.5%</p>
+        <p class="text-gray-500 text-sm mb-4">30-year fixed rate</p>
+        <a href="{% url 'register' %}" class="block text-center py-2 bg-green-50 text-green-600 rounded-xl font-medium hover:bg-green-100 transition">Apply Now</a>
+      </div>
+      <div class="bg-white rounded-2xl p-6 shadow-sm border-2 border-green-500 relative">
+        <span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-green-500 text-white text-xs px-3 py-1 rounded-full">Best Value</span>
+        <div class="text-3xl mb-4">🏠</div>
+        <h3 class="text-xl font-semibold mb-2">Variable Rate Mortgage</h3>
+        <p class="text-3xl font-bold text-green-600 mb-2">From 4.9%</p>
+        <p class="text-gray-500 text-sm mb-4">5-year adjustable rate</p>
+        <a href="{% url 'register' %}" class="block text-center py-2 bg-green-500 text-white rounded-xl font-medium hover:bg-green-600 transition">Apply Now</a>
+      </div>
+      <div class="bg-white rounded-2xl p-6 shadow-sm">
+        <div class="text-3xl mb-4">🔑</div>
+        <h3 class="text-xl font-semibold mb-2">First Home Buyer</h3>
+        <p class="text-3xl font-bold text-green-600 mb-2">From 5.2%</p>
+        <p class="text-gray-500 text-sm mb-4">Special first-time buyer rate</p>
+        <a href="{% url 'register' %}" class="block text-center py-2 bg-green-50 text-green-600 rounded-xl font-medium hover:bg-green-100 transition">Apply Now</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="auto" class="py-20 bg-white">
+  <div class="container mx-auto px-4">
+    <div class="grid lg:grid-cols-2 gap-12 items-center">
+      <div>
+        <span class="text-green-600 font-semibold uppercase tracking-wide">Auto Loan</span>
+        <h2 class="text-3xl font-bold text-gray-900 mt-2 mb-4">Drive Your Dream Car</h2>
+        <p class="text-gray-600 mb-6">Get behind the wheel faster with our competitive auto loan rates and quick approval process.</p>
+        <ul class="space-y-3 mb-8">
+          <li class="flex items-center gap-3"><span class="text-green-500 font-bold">✓</span> Rates from 4.9% APR</li>
+          <li class="flex items-center gap-3"><span class="text-green-500 font-bold">✓</span> New & used vehicles</li>
+          <li class="flex items-center gap-3"><span class="text-green-500 font-bold">✓</span> Up to $150,000 financing</li>
+          <li class="flex items-center gap-3"><span class="text-green-500 font-bold">✓</span> Flexible 1-7 year terms</li>
+          <li class="flex items-center gap-3"><span class="text-green-500 font-bold">✓</span> No prepayment penalties</li>
+        </ul>
+        <a href="{% url 'register' %}" class="px-8 py-4 bg-green-500 text-white rounded-xl font-semibold hover:bg-green-600 transition inline-block">Apply for Auto Loan</a>
+      </div>
+      <div class="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-8 text-white">
+        <div class="text-5xl mb-4 text-center">🚗</div>
+        <div class="space-y-4">
+          <div class="flex justify-between items-center border-b border-white/10 pb-3">
+            <span class="text-gray-400">Loan amount</span><span class="font-semibold">Up to $150,000</span>
+          </div>
+          <div class="flex justify-between items-center border-b border-white/10 pb-3">
+            <span class="text-gray-400">Interest rate</span><span class="font-semibold text-green-400">From 4.9% APR</span>
+          </div>
+          <div class="flex justify-between items-center border-b border-white/10 pb-3">
+            <span class="text-gray-400">Approval time</span><span class="font-semibold">Same day</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-gray-400">Term</span><span class="font-semibold">1 - 7 years</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

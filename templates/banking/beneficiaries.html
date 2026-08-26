@@ -1,0 +1,174 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Beneficiaries - Offshore FinTech{% endblock %}
+{% block page_title %}Beneficiaries{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex justify-between items-center">
+    <div>
+      <h2 class="text-2xl font-bold text-gray-800">Saved Recipients</h2>
+      <p class="text-gray-500">Manage your saved transfer beneficiaries</p>
+    </div>
+    <button onclick="document.getElementById('add-ben-modal').classList.remove('hidden')"
+      class="bg-green-500 text-white px-6 py-3 rounded-xl font-medium hover:bg-green-600 transition flex items-center gap-2">
+      <span>+</span> Add Beneficiary
+    </button>
+  </div>
+
+  <!-- Favorites Section -->
+  {% with beneficiaries|dictsortreversed:"is_favorite" as sorted_bens %}
+  {% if beneficiaries %}
+  <!-- Favorites -->
+  <div>
+    <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">⭐ Favorites</h3>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {% for ben in beneficiaries %}
+      {% if ben.is_favorite %}
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition">
+        <div class="flex items-start justify-between mb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 bg-gradient-to-br from-green-500 to-green-400 rounded-full flex items-center justify-center text-white font-bold">{{ ben.initials }}</div>
+            <div>
+              <p class="font-semibold text-gray-800">{{ ben.nickname }}</p>
+              <p class="text-sm text-gray-500">{{ ben.full_name }}</p>
+            </div>
+          </div>
+          <form method="post" class="inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="toggle_favorite">
+            <input type="hidden" name="ben_id" value="{{ ben.id }}">
+            <button type="submit" class="text-yellow-400 hover:text-yellow-500 text-xl">⭐</button>
+          </form>
+        </div>
+        <div class="text-sm text-gray-500 space-y-1">
+          <p>🏦 {{ ben.bank_name }}</p>
+          <p>💳 {{ ben.account_number }}</p>
+          {% if ben.last_transfer_at %}<p class="text-xs text-gray-400">Last transfer: {{ ben.last_transfer_at|date:"N j, Y" }}</p>{% endif %}
+        </div>
+        <div class="flex gap-2 mt-4">
+          <a href="{% url 'transfer' %}?ben={{ ben.id }}" class="flex-1 py-2 bg-green-500 text-white rounded-xl text-sm font-medium hover:bg-green-600 transition text-center">Transfer</a>
+          <form method="post" class="inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="ben_id" value="{{ ben.id }}">
+            <button type="submit" class="py-2 px-3 bg-red-100 text-red-600 rounded-xl text-sm hover:bg-red-200 transition" onclick="return confirm('Remove beneficiary?')">🗑️</button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- All Others -->
+  <div>
+    <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">All Beneficiaries</h3>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <table class="w-full">
+        <thead class="bg-gray-50">
+          <tr>
+            <th class="text-left px-6 py-4 text-sm font-semibold text-gray-700">Recipient</th>
+            <th class="text-left px-6 py-4 text-sm font-semibold text-gray-700">Bank</th>
+            <th class="text-left px-6 py-4 text-sm font-semibold text-gray-700">Account</th>
+            <th class="text-left px-6 py-4 text-sm font-semibold text-gray-700">Last Transfer</th>
+            <th class="text-left px-6 py-4 text-sm font-semibold text-gray-700">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {% for ben in beneficiaries %}
+          <tr class="hover:bg-gray-50 transition-colors">
+            <td class="px-6 py-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-green-500 to-green-400 rounded-full flex items-center justify-center text-white font-bold text-sm">{{ ben.initials }}</div>
+                <div>
+                  <p class="font-medium text-gray-800">{{ ben.nickname }}</p>
+                  <p class="text-xs text-gray-400">{{ ben.full_name }}</p>
+                </div>
+              </div>
+            </td>
+            <td class="px-6 py-4 text-gray-600 text-sm">{{ ben.bank_name }}</td>
+            <td class="px-6 py-4 text-gray-600 text-sm font-mono">{{ ben.account_number }}</td>
+            <td class="px-6 py-4 text-gray-500 text-sm">
+              {% if ben.last_transfer_at %}{{ ben.last_transfer_at|date:"N j" }}{% else %}-{% endif %}
+            </td>
+            <td class="px-6 py-4">
+              <div class="flex items-center gap-2">
+                <a href="{% url 'transfer' %}" class="px-3 py-1.5 bg-green-500 text-white rounded-lg text-xs font-medium hover:bg-green-600 transition">Transfer</a>
+                <form method="post" class="inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_favorite">
+                  <input type="hidden" name="ben_id" value="{{ ben.id }}">
+                  <button type="submit" class="px-3 py-1.5 {% if ben.is_favorite %}bg-yellow-100 text-yellow-600{% else %}bg-gray-100 text-gray-600{% endif %} rounded-lg text-xs hover:opacity-80 transition">
+                    {% if ben.is_favorite %}★{% else %}☆{% endif %}
+                  </button>
+                </form>
+                <form method="post" class="inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="ben_id" value="{{ ben.id }}">
+                  <button type="submit" class="px-3 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs hover:bg-red-200 transition" onclick="return confirm('Remove?')">Remove</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="bg-white rounded-2xl p-16 text-center shadow-sm border border-gray-100">
+    <div class="text-6xl mb-4">👥</div>
+    <h3 class="text-xl font-semibold text-gray-800 mb-2">No Beneficiaries Yet</h3>
+    <p class="text-gray-500 mb-6">Add your frequently used transfer recipients to send money faster.</p>
+    <button onclick="document.getElementById('add-ben-modal').classList.remove('hidden')"
+      class="px-6 py-3 bg-green-500 text-white rounded-xl font-medium hover:bg-green-600 transition">Add Your First Beneficiary</button>
+  </div>
+  {% endif %}
+  {% endwith %}
+</div>
+
+<!-- Add Beneficiary Modal -->
+<div id="add-ben-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6">
+    <div class="flex justify-between items-start mb-6">
+      <h3 class="text-xl font-bold text-gray-800">Add New Beneficiary</h3>
+      <button onclick="document.getElementById('add-ben-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 text-2xl">×</button>
+    </div>
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Nickname</label>
+        <input type="text" name="nickname" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500" placeholder="e.g., Mom, John's Rent">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+        <input type="text" name="full_name" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500" placeholder="Account holder's full name">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Bank Name</label>
+        <select name="bank_name" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
+          <option>Offshore FinTech</option>
+          <option>Chase Bank</option>
+          <option>Bank of America</option>
+          <option>Wells Fargo</option>
+          <option>Citibank</option>
+          <option>US Bancorp</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Account Number</label>
+        <input type="text" name="account_number" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500" placeholder="Account number">
+      </div>
+      <div class="flex items-center gap-2">
+        <input type="checkbox" name="is_favorite" id="ben_fav" class="w-4 h-4 text-green-500">
+        <label for="ben_fav" class="text-sm text-gray-700">Add to favorites</label>
+      </div>
+      <button type="submit" class="w-full bg-green-500 text-white py-3 rounded-xl font-semibold hover:bg-green-600 transition">Add Beneficiary</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

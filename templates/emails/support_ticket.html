@@ -1,0 +1,19 @@
+<div class="info-box">
+    <h3>Ticket Information</h3>
+    <p><strong>User:</strong> {{ ticket.user.get_full_name }} ({{ ticket.user.email }})</p>
+    <p><strong>Subject:</strong> {{ ticket.subject }}</p>
+    <p><strong>Priority:</strong> {{ ticket.get_priority_display }}</p>
+    <p><strong>Status:</strong> {{ ticket.get_status_display }}</p>
+    <p><strong>Date:</strong> {{ ticket.created_at }}</p>
+</div>
+
+<div class="message-box">
+    <h3>Message</h3>
+    <p>{{ ticket.message }}</p>
+</div>
+
+{% if ticket.screenshot %}<div class="info-box"><h3>📎 Screenshot Attached</h3><p>Screenshot is attached to this email.</p></div>{% endif %}
+
+<div style="text-align: center;">
+    <a href="{{ ticket_url }}" class="button">View & Respond to Ticket</a>
+</div>

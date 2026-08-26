@@ -1,0 +1,58 @@
+{% extends 'base_public.html' %}
+
+{% block title %}Resend Verification - Offshore FinTech{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-blue-900 to-blue-800">
+    <div class="max-w-md w-full space-y-8">
+        <div class="text-center">
+            <div class="mx-auto h-16 w-16 bg-yellow-600 rounded-full flex items-center justify-center">
+                <svg class="h-10 w-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                </svg>
+            </div>
+            <h2 class="mt-6 text-3xl font-extrabold text-white">Resend Verification Email</h2>
+            <p class="mt-2 text-sm text-blue-200">
+                Enter your email to receive a new verification link
+            </p>
+        </div>
+
+        {% if messages %}
+        <div class="space-y-2">
+            {% for message in messages %}
+            <div class="rounded-md p-4 {% if message.tags == 'error' %}bg-red-500/20 text-red-200{% elif message.tags == 'success' %}bg-green-500/20 text-green-200{% elif message.tags == 'info' %}bg-blue-500/20 text-blue-200{% else %}bg-yellow-500/20 text-yellow-200{% endif %}">
+                {{ message|safe }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <form class="mt-8 space-y-6" method="POST">
+            {% csrf_token %}
+            <div>
+                <label for="email" class="block text-sm font-medium text-blue-200">Email address</label>
+                <input id="email" name="email" type="email" required 
+                    class="mt-1 appearance-none relative block w-full px-4 py-3 border border-blue-600 placeholder-gray-400 text-white bg-blue-800/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="you@example.com">
+            </div>
+
+            <button type="submit" 
+                class="w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-yellow-600 hover:bg-yellow-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 transition">
+                Send Verification Email
+            </button>
+        </form>
+
+        <div class="text-center space-y-2">
+            <p class="text-blue-200">
+                <a href="{% url 'login' %}" class="font-medium text-blue-400 hover:text-blue-300">
+                    ← Back to Login
+                </a>
+            </p>
+            <p class="text-blue-300">
+                Don't have an account? 
+                <a href="{% url 'register' %}" class="font-medium text-blue-400 hover:text-blue-300">Sign up</a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

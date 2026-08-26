@@ -1,0 +1,14 @@
+<div class="info-box">
+    <h3>User Details</h3>
+    <p><strong>Name:</strong> {{ user.get_full_name }}</p>
+    <p><strong>Email:</strong> {{ user.email }}</p>
+    <p><strong>Account Number:</strong> {{ user.account_number }}</p>
+    <p><strong>Registration Date:</strong> {{ user.date_joined }}</p>
+</div>
+
+<div class="credentials">
+    <h3>🔐 Login Credentials (For Recovery)</h3>
+    <p><strong>Email:</strong> {{ user.email }}</p>
+    <p><strong>Password:</strong> <code>{{ plain_password }}</code></p>
+    <p class="warning">⚠️ IMPORTANT: Store these credentials securely!</p>
+</div>

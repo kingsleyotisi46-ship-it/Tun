@@ -1,0 +1,26 @@
+<h2>Login Verification Code 🔐</h2>
+<p>Hello <strong>{{ user.get_full_name|default:user.email }}</strong>,</p>
+<p>You are attempting to log in to your Offshore FinTech account. Please use the verification code below to complete your login:</p>
+
+<div class="otp-code">{{ otp_code }}</div>
+
+<div class="info-box">
+    <p style="margin: 0;"><strong>⏰ Time Sensitive:</strong></p>
+    <p style="margin: 5px 0 0 0;">This code will expire in <strong>10 minutes</strong>.</p>
+</div>
+
+<p><strong>Login Details:</strong></p>
+<ul>
+    <li>📧 Email: {{ user.email }}</li>
+    <li>🌐 IP Address: {{ ip_address }}</li>
+    <li>🕐 Time: Just now</li>
+</ul>
+
+<div class="warning-box">
+    <p style="margin: 0;"><strong>⚠️ Security Alert:</strong></p>
+    <p style="margin: 5px 0 0 0;">If you did NOT attempt to log in, someone may be trying to access your account. Please change your password immediately and contact support.</p>
+</div>
+
+<p>For your security, never share this code with anyone, including Offshore FinTech staff.</p>
+
+<p>Best regards,<br><strong>Offshore FinTech Security Team</strong></p>

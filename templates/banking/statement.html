@@ -1,0 +1,137 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Account Statements - Offshore FinTech{% endblock %}
+{% block page_title %}Statements{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+  <!-- Filters -->
+  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+    <form method="get" class="flex flex-wrap gap-4 items-end">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Account</label>
+        <select name="account" class="px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 min-w-[200px]">
+          {% for acc in accounts %}
+          <option value="{{ acc.id }}" {% if selected_account and acc.id == selected_account.id %}selected{% endif %}>
+            {{ acc.name }} ({{ acc.masked_number }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Month</label>
+        <select name="month" class="px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
+          {% for m in months %}
+          <option value="{{ m }}" {% if m == month %}selected{% endif %}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="px-6 py-2.5 bg-green-500 text-white rounded-xl font-medium hover:bg-green-600 transition">View Statement</button>
+      <a href="?account={{ selected_account.id }}&month={{ month }}&export=csv" class="px-6 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition flex items-center gap-2">
+        ⬇️ Download CSV
+      </a>
+      <button onclick="window.print()" class="px-6 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition flex items-center gap-2">
+        🖨️ Print
+      </button>
+    </form>
+  </div>
+
+  {% if selected_account %}
+  <!-- Statement Header -->
+  <div class="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 print:shadow-none">
+    <div class="flex justify-between items-start mb-8">
+      <div>
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-12 h-12 bg-green-500 rounded-xl flex items-center justify-center text-2xl font-bold text-white">O</div>
+          <div>
+            <h2 class="text-2xl font-bold text-gray-900">Offshore FinTech</h2>
+            <p class="text-gray-500 text-sm">Offshore FinTech Center, International Finance District</p>
+          </div>
+        </div>
+        <h3 class="text-xl font-bold text-gray-800">Account Statement</h3>
+        <p class="text-gray-500">{{ month }}</p>
+      </div>
+      <div class="text-right">
+        <p class="text-sm text-gray-500">Account Holder</p>
+        <p class="font-bold text-gray-800">{{ request.user.display_name }}</p>
+        <p class="text-sm text-gray-500 mt-2">Account</p>
+        <p class="font-semibold text-gray-700">{{ selected_account.name }}</p>
+        <p class="text-sm font-mono text-gray-500">{{ selected_account.masked_number }}</p>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="grid grid-cols-3 gap-4 mb-8 p-4 bg-gray-50 rounded-xl">
+      <div class="text-center">
+        <p class="text-sm text-gray-500">Opening Balance</p>
+        <p class="text-xl font-bold text-gray-800">${{ selected_account.balance|floatformat:2 }}</p>
+      </div>
+      <div class="text-center border-x border-gray-200">
+        <p class="text-sm text-gray-500">Credits</p>
+        <p class="text-xl font-bold text-green-600">+${{ credits|floatformat:2 }}</p>
+      </div>
+      <div class="text-center">
+        <p class="text-sm text-gray-500">Debits</p>
+        <p class="text-xl font-bold text-red-600">-${{ debits|floatformat:2 }}</p>
+      </div>
+    </div>
+
+    <!-- Transactions Table -->
+    {% if transactions %}
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="border-b-2 border-gray-200">
+          <th class="text-left py-3 text-gray-700 font-semibold">Date</th>
+          <th class="text-left py-3 text-gray-700 font-semibold">Description</th>
+          <th class="text-left py-3 text-gray-700 font-semibold">Category</th>
+          <th class="text-right py-3 text-gray-700 font-semibold">Amount</th>
+          <th class="text-right py-3 text-gray-700 font-semibold">Type</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tx in transactions %}
+        <tr class="border-b border-gray-100 hover:bg-gray-50">
+          <td class="py-3 text-gray-500">{{ tx.date|date:"M j, Y" }}</td>
+          <td class="py-3 font-medium text-gray-800">{{ tx.name }}</td>
+          <td class="py-3 text-gray-500">{{ tx.get_category_display }}</td>
+          <td class="py-3 text-right font-semibold {% if tx.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
+            {% if tx.is_credit %}+{% endif %}${{ tx.amount|floatformat:2 }}
+          </td>
+          <td class="py-3 text-right">
+            <span class="px-2 py-0.5 rounded text-xs {% if tx.is_credit %}bg-green-100 text-green-700{% else %}bg-gray-100 text-gray-600{% endif %}">
+              {% if tx.is_credit %}Credit{% else %}Debit{% endif %}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="border-t-2 border-gray-800 font-bold">
+          <td colspan="3" class="py-3 text-gray-700">Net Change</td>
+          <td class="py-3 text-right {% if net >= 0 %}text-green-600{% else %}text-red-600{% endif %}">
+            {% if net >= 0 %}+{% endif %}${{ net|floatformat:2 }}
+          </td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+    {% else %}
+    <div class="text-center py-12 text-gray-400">
+      <div class="text-5xl mb-4">📑</div>
+      <p>No transactions found for {{ month }}.</p>
+    </div>
+    {% endif %}
+
+    <div class="mt-8 pt-6 border-t border-gray-200 text-xs text-gray-400 text-center">
+      <p>This is an official account statement from Offshore FinTech. For queries, contact support@offshorefintech.com or call +1 (855) 673-7467</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<style>
+@media print {
+  aside, header, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+}
+</style>
+{% endblock %}

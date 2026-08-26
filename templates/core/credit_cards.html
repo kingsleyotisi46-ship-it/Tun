@@ -1,0 +1,92 @@
+{% extends "base_public.html" %}
+{% block title %}Credit Cards - Offshore FinTech{% endblock %}
+{% block content %}
+<section class="bg-gradient-to-br from-purple-700 to-purple-900 text-white py-16">
+  <div class="container mx-auto px-4 text-center">
+    <h1 class="text-4xl lg:text-5xl font-bold mb-4">Credit Cards</h1>
+    <p class="text-xl opacity-90 max-w-2xl mx-auto">Earn rewards on every purchase. Choose the card that fits your lifestyle.</p>
+  </div>
+</section>
+
+<section id="rewards" class="py-20 bg-white">
+  <div class="container mx-auto px-4">
+    <div class="text-center mb-12">
+      <h2 class="text-3xl font-bold text-gray-900 mb-4">Choose Your Card</h2>
+    </div>
+    <div class="grid md:grid-cols-3 gap-8">
+      <!-- Platinum Card -->
+      <div class="rounded-2xl overflow-hidden shadow-xl hover:shadow-2xl transition">
+        <div class="bg-gradient-to-br from-gray-800 to-gray-600 p-8 text-white relative overflow-hidden">
+          <div class="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full"></div>
+          <div class="absolute -right-5 -bottom-10 w-32 h-32 bg-white/10 rounded-full"></div>
+          <div class="flex justify-between mb-10">
+            <div class="w-10 h-8 bg-yellow-400 rounded"></div>
+            <span class="text-2xl">💳</span>
+          </div>
+          <p class="text-xl tracking-widest font-mono mb-4">•••• •••• •••• 4521</p>
+          <p class="font-semibold text-lg">Platinum Card</p>
+        </div>
+        <div class="bg-white p-6">
+          <p class="text-3xl font-bold text-gray-900 mb-1">2.5% <span class="text-lg font-normal text-gray-500">cashback</span></p>
+          <p class="text-gray-600 mb-4">On all purchases</p>
+          <ul class="space-y-2 text-sm text-gray-600 mb-6">
+            <li class="flex gap-2"><span class="text-green-500">✓</span> $50,000 credit limit</li>
+            <li class="flex gap-2"><span class="text-green-500">✓</span> No annual fee first year</li>
+            <li class="flex gap-2"><span class="text-green-500">✓</span> Airport lounge access</li>
+            <li class="flex gap-2"><span class="text-green-500">✓</span> Travel insurance</li>
+          </ul>
+          <a href="{% url 'register' %}" class="block text-center py-3 bg-gray-900 text-white rounded-xl font-medium hover:bg-gray-800 transition">Apply Now</a>
+        </div>
+      </div>
+
+      <!-- Gold Rewards Card -->
+      <div id="cashback" class="rounded-2xl overflow-hidden shadow-xl hover:shadow-2xl transition">
+        <div class="bg-gradient-to-br from-amber-500 to-yellow-600 p-8 text-white relative overflow-hidden">
+          <div class="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full"></div>
+          <div class="flex justify-between mb-10">
+            <div class="w-10 h-8 bg-white/40 rounded"></div>
+            <span class="text-2xl">⭐</span>
+          </div>
+          <p class="text-xl tracking-widest font-mono mb-4">•••• •••• •••• 5421</p>
+          <p class="font-semibold text-lg">Gold Rewards</p>
+        </div>
+        <div class="bg-white p-6">
+          <p class="text-3xl font-bold text-gray-900 mb-1">1.5% <span class="text-lg font-normal text-gray-500">cashback</span></p>
+          <p class="text-gray-600 mb-4">Plus 3x points on dining</p>
+          <ul class="space-y-2 text-sm text-gray-600 mb-6">
+            <li class="flex gap-2"><span class="text-green-500">✓</span> $25,000 credit limit</li>
+            <li class="flex gap-2"><span class="text-green-500">✓</span> 0% intro APR for 12 months</li>
+            <li class="flex gap-2"><span class="text-green-500">✓</span> Dining rewards</li>
+            <li class="flex gap-2"><span class="text-green-500">✓</span> Purchase protection</li>
+          </ul>
+          <a href="{% url 'register' %}" class="block text-center py-3 bg-amber-500 text-white rounded-xl font-medium hover:bg-amber-600 transition">Apply Now</a>
+        </div>
+      </div>
+
+      <!-- Travel Card -->
+      <div id="travel" class="rounded-2xl overflow-hidden shadow-xl hover:shadow-2xl transition">
+        <div class="bg-gradient-to-br from-blue-600 to-cyan-600 p-8 text-white relative overflow-hidden">
+          <div class="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full"></div>
+          <div class="flex justify-between mb-10">
+            <div class="w-10 h-8 bg-white/40 rounded"></div>
+            <span class="text-2xl">✈️</span>
+          </div>
+          <p class="text-xl tracking-widest font-mono mb-4">•••• •••• •••• 7789</p>
+          <p class="font-semibold text-lg">Travel Elite</p>
+        </div>
+        <div class="bg-white p-6">
+          <p class="text-3xl font-bold text-gray-900 mb-1">3x <span class="text-lg font-normal text-gray-500">travel points</span></p>
+          <p class="text-gray-600 mb-4">On flights and hotels</p>
+          <ul class="space-y-2 text-sm text-gray-600 mb-6">
+            <li class="flex gap-2"><span class="text-green-500">✓</span> No foreign transaction fees</li>
+            <li class="flex gap-2"><span class="text-green-500">✓</span> Priority boarding</li>
+            <li class="flex gap-2"><span class="text-green-500">✓</span> Global lounge access</li>
+            <li class="flex gap-2"><span class="text-green-500">✓</span> Trip cancellation insurance</li>
+          </ul>
+          <a href="{% url 'register' %}" class="block text-center py-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition">Apply Now</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,32 @@
+<h2>Welcome to Offshore FinTech! 🎉</h2>
+<p>Hello <strong>{{ user.get_full_name|default:user.email }}</strong>,</p>
+<p>Thank you for registering with Offshore FinTech. To complete your registration and access your account, please verify your email address.</p>
+
+<div style="text-align: center; margin: 30px 0;">
+    <a href="{{ verification_link }}" class="button">✅ Verify Email Address</a>
+</div>
+
+<div class="info-box">
+    <p style="margin: 0;"><strong>🔒 Security Note:</strong></p>
+    <p style="margin: 5px 0 0 0;">This verification link will expire in <strong>24 hours</strong> for your security.</p>
+</div>
+
+<p>If the button doesn't work, copy and paste this link into your browser:</p>
+<p style="word-break: break-all; color: #10b981; font-size: 12px;">{{ verification_link }}</p>
+
+<div class="warning-box">
+    <p style="margin: 0;"><strong>⚠️ Didn't create an account?</strong></p>
+    <p style="margin: 5px 0 0 0;">If you did not register for Offshore FinTech, please ignore this email. Your email may have been entered by mistake.</p>
+</div>
+
+<p>Once verified, you can:</p>
+<ul>
+    <li>✓ Access your secure banking dashboard</li>
+    <li>✓ Manage multiple currency accounts</li>
+    <li>✓ Make secure transfers worldwide</li>
+    <li>✓ Track all your transactions</li>
+</ul>
+
+<p>If you need any assistance, our support team is here to help.</p>
+
+<p>Best regards,<br><strong>Offshore FinTech Team</strong></p>

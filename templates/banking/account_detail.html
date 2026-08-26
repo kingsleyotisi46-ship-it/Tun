@@ -1,0 +1,180 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}{{ account.name }} - Offshore FinTech{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-6">
+    <!-- Account Header -->
+    <div class="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl p-6 text-white">
+        <div class="flex items-start justify-between">
+            <div>
+                <p class="text-blue-200 text-sm">{{ account.get_account_type_display }}</p>
+                <h1 class="text-2xl font-bold mt-1">{{ account.name }}</h1>
+                {% if account.tier %}
+                <span class="inline-block mt-2 px-3 py-1 bg-white/20 rounded-full text-xs font-medium">{{ account.tier.name }}</span>
+                {% endif %}
+            </div>
+            <div class="text-right">
+                <p class="text-blue-200 text-sm">Current Balance</p>
+                <p class="text-4xl font-bold">{{ account.formatted_balance }}</p>
+                <p class="text-blue-200 text-sm mt-1">Available: {{ account.currency_symbol }}{{ account.available|floatformat:2 }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Account Details Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Account Information -->
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Account Information</h2>
+            <div class="space-y-4">
+                <div class="flex justify-between py-3 border-b border-gray-100">
+                    <span class="text-gray-500">Account Number</span>
+                    <span class="font-mono font-medium text-gray-900">{{ account.account_number }}</span>
+                </div>
+                <div class="flex justify-between py-3 border-b border-gray-100">
+                    <span class="text-gray-500">Currency</span>
+                    <span class="font-medium text-gray-900">{{ account.currency }} ({{ account.get_currency_display }})</span>
+                </div>
+                <div class="flex justify-between py-3 border-b border-gray-100">
+                    <span class="text-gray-500">Account Type</span>
+                    <span class="font-medium text-gray-900">{{ account.get_account_type_display }}</span>
+                </div>
+                <div class="flex justify-between py-3 border-b border-gray-100">
+                    <span class="text-gray-500">Status</span>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold {% if account.status == 'active' %}bg-green-100 text-green-700{% elif account.status == 'frozen' %}bg-red-100 text-red-700{% else %}bg-gray-100 text-gray-700{% endif %}">
+                        {{ account.get_status_display }}
+                    </span>
+                </div>
+                <div class="flex justify-between py-3 border-b border-gray-100">
+                    <span class="text-gray-500">Interest Rate</span>
+                    <span class="font-medium text-gray-900">{{ account.interest_rate }}% APY</span>
+                </div>
+                <div class="flex justify-between py-3">
+                    <span class="text-gray-500">Opened Date</span>
+                    <span class="font-medium text-gray-900">{{ account.opened_date|date:"F d, Y" }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- International Banking Details -->
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">International Banking Details</h2>
+            <p class="text-sm text-gray-500 mb-4">Use these details to receive international transfers</p>
+            
+            <div class="space-y-4">
+                {% if account.iban %}
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase tracking-wider">IBAN</p>
+                            <p class="font-mono text-lg font-medium text-gray-900 mt-1">{{ account.iban }}</p>
+                        </div>
+                        <button onclick="copyToClipboard('{{ account.iban }}')" class="p-2 hover:bg-gray-200 rounded-lg transition" title="Copy">
+                            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if account.swift_bic %}
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase tracking-wider">SWIFT / BIC Code</p>
+                            <p class="font-mono text-lg font-medium text-gray-900 mt-1">{{ account.swift_bic }}</p>
+                        </div>
+                        <button onclick="copyToClipboard('{{ account.swift_bic }}')" class="p-2 hover:bg-gray-200 rounded-lg transition" title="Copy">
+                            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if account.sort_code %}
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase tracking-wider">Sort Code</p>
+                            <p class="font-mono text-lg font-medium text-gray-900 mt-1">{{ account.sort_code }}</p>
+                        </div>
+                        <button onclick="copyToClipboard('{{ account.sort_code }}')" class="p-2 hover:bg-gray-200 rounded-lg transition" title="Copy">
+                            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="bg-blue-50 rounded-lg p-4 mt-4">
+                    <div class="flex items-start gap-3">
+                        <svg class="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <div>
+                            <p class="text-sm text-blue-800 font-medium">Bank Name</p>
+                            <p class="text-sm text-blue-700">Offshore FinTech International</p>
+                            <p class="text-sm text-blue-700 mt-1">Isle of Man / Jersey</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100">
+        <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+            <h2 class="text-lg font-semibold text-gray-900">Recent Transactions</h2>
+            <a href="{% url 'history' %}?account={{ account.id }}" class="text-green-600 hover:text-green-700 text-sm font-medium">View All →</a>
+        </div>
+        <div class="divide-y divide-gray-100">
+            {% if transactions %}
+                {% for tx in transactions %}
+                <div class="p-4 hover:bg-gray-50 transition flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center {% if tx.amount > 0 %}bg-green-100{% else %}bg-red-100{% endif %}">
+                            <span class="text-lg">{{ tx.icon }}</span>
+                        </div>
+                        <div>
+                            <p class="font-medium text-gray-900">{{ tx.name }}</p>
+                            <p class="text-sm text-gray-500">{{ tx.date|date:"M d, Y" }}</p>
+                        </div>
+                    </div>
+                    <span class="font-semibold {% if tx.amount > 0 %}text-green-600{% else %}text-red-600{% endif %}">
+                        {% if tx.amount > 0 %}+{% endif %}{{ account.currency_symbol }}{{ tx.amount|floatformat:2 }}
+                    </span>
+                </div>
+                {% endfor %}
+            {% else %}
+            <div class="p-12 text-center">
+                <p class="text-gray-500">No transactions yet</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="flex gap-4">
+        <a href="{% url 'transfer' %}" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-medium text-center transition">
+            Send Money
+        </a>
+        <a href="{% url 'accounts' %}" class="px-6 py-3 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50 transition">
+            Back to Accounts
+        </a>
+    </div>
+</div>
+
+<script>
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        alert('Copied to clipboard!');
+    });
+}
+</script>
+{% endblock %}

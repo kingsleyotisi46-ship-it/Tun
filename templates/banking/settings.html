@@ -1,0 +1,211 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Settings - Offshore FinTech{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6">
+  <!-- Profile Settings -->
+  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+    <h3 class="text-lg font-semibold text-gray-800 mb-6">Profile Information</h3>
+    <form method="post" enctype="multipart/form-data" class="space-y-5">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_profile">
+      <div class="flex items-center gap-5 mb-6">
+        <!-- Profile Picture Preview -->
+        <div class="relative group">
+          {% if request.user.profile_picture %}
+          <img src="{{ request.user.profile_picture.url }}" alt="Profile"
+            id="profile-preview"
+            class="w-24 h-24 rounded-full object-cover border-4 border-green-100 shadow">
+          {% else %}
+          <div id="profile-initials"
+            class="w-24 h-24 bg-gradient-to-br from-green-500 to-green-400 rounded-full flex items-center justify-center text-3xl font-bold text-white border-4 border-green-100 shadow">
+            {{ request.user.initials }}
+          </div>
+          <img id="profile-preview" src="" alt="Profile" class="hidden w-24 h-24 rounded-full object-cover border-4 border-green-100 shadow">
+          {% endif %}
+          <!-- Upload overlay -->
+          <label for="profile_picture_input"
+            class="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+            <span class="text-white text-xs font-medium text-center leading-tight">📷<br>Change</span>
+          </label>
+        </div>
+        <div class="flex-1">
+          <p class="font-semibold text-gray-800">{{ request.user.display_name }}</p>
+          <p class="text-gray-500 text-sm">{{ request.user.email }}</p>
+          <p class="text-gray-400 text-xs mt-1">Account: {{ request.user.account_number }}</p>
+          <!-- Verified / Blocked Badge -->
+          {% if request.user.is_blocked %}
+          <span class="inline-flex items-center gap-1 mt-2 px-3 py-1 bg-red-100 text-red-700 text-xs rounded-full font-semibold">
+            🚫 Account Blocked — Contact Support
+          </span>
+          {% elif request.user.is_verified %}
+          <span class="inline-flex items-center gap-1 mt-2 px-3 py-1 bg-green-100 text-green-700 text-xs rounded-full font-semibold">
+            ✅ Verified Account
+          </span>
+          {% else %}
+          <span class="inline-flex items-center gap-1 mt-2 px-3 py-1 bg-yellow-100 text-yellow-700 text-xs rounded-full font-semibold">
+            ⏳ Pending Verification
+          </span>
+          {% endif %}
+          <div class="mt-2 flex items-center gap-3">
+            <label for="profile_picture_input"
+              class="inline-block text-xs text-green-600 hover:text-green-700 cursor-pointer font-medium underline">
+              Upload New Photo
+            </label>
+            {% if request.user.profile_picture %}
+            <button type="button" onclick="deleteProfilePicture()"
+              class="inline-block text-xs text-red-600 hover:text-red-700 cursor-pointer font-medium underline">
+              Remove Photo
+            </button>
+            {% endif %}
+          </div>
+          <input type="file" id="profile_picture_input" name="profile_picture"
+            accept="image/jpeg,image/png,image/gif,image/webp" class="hidden"
+            onchange="previewProfilePicture(this)">
+          <p class="text-xs text-gray-400 mt-1">JPEG, PNG, GIF or WebP · Max 5 MB</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">First Name</label>
+          <input type="text" name="first_name" value="{{ request.user.first_name }}" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Last Name</label>
+          <input type="text" name="last_name" value="{{ request.user.last_name }}" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
+        <input type="email" value="{{ request.user.email }}" disabled class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 text-gray-500">
+        <p class="text-xs text-gray-400 mt-1">Email cannot be changed. Contact support for assistance.</p>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
+        <input type="tel" name="phone" value="{{ request.user.phone }}" placeholder="+1 (555) 123-4567" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Address</label>
+        <textarea name="address" rows="3" placeholder="Your address" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 resize-none">{{ request.user.address }}</textarea>
+      </div>
+      <button type="submit" class="w-full bg-green-500 text-white py-3 rounded-xl font-semibold hover:bg-green-600 transition">Update Profile</button>
+    </form>
+  </div>
+
+  <!-- Password Settings -->
+  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+    <h3 class="text-lg font-semibold text-gray-800 mb-6">Change Password</h3>
+    <form method="post" class="space-y-5">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="change_password">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Current Password</label>
+        <input type="password" name="old_password" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500" placeholder="••••••••">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">New Password</label>
+        <input type="password" name="new_password" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500" placeholder="••••••••">
+      </div>
+      <button type="submit" class="w-full bg-gray-900 text-white py-3 rounded-xl font-semibold hover:bg-gray-800 transition">Change Password</button>
+    </form>
+  </div>
+
+  <!-- Security Settings -->
+  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+    <h3 class="text-lg font-semibold text-gray-800 mb-4">Security Preferences</h3>
+    <div class="space-y-4">
+      <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+        <div>
+          <p class="font-medium text-gray-800">Two-Factor Authentication</p>
+          <p class="text-sm text-gray-500">Add an extra layer of security to your account</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" class="sr-only peer">
+          <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-green-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+        </label>
+      </div>
+      <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+        <div>
+          <p class="font-medium text-gray-800">Email Notifications</p>
+          <p class="text-sm text-gray-500">Receive alerts for transactions and account activity</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" checked class="sr-only peer">
+          <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-green-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Danger Zone -->
+  <div class="bg-red-50 rounded-2xl p-6 border border-red-200">
+    <h3 class="text-lg font-semibold text-red-800 mb-4">⚠️ Danger Zone</h3>
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="font-medium text-gray-800">Close Account</p>
+        <p class="text-sm text-gray-500">This action cannot be undone. All data will be permanently deleted.</p>
+      </div>
+      <button class="px-4 py-2 bg-red-600 text-white rounded-xl text-sm font-medium hover:bg-red-700 transition">Close Account</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function previewProfilePicture(input) {
+  if (input.files && input.files[0]) {
+    const file = input.files[0];
+    // Client-side validation
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      alert('Only JPEG, PNG, GIF, and WebP images are allowed.');
+      input.value = '';
+      return;
+    }
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    if (file.size > maxSize) {
+      alert('File size must be less than 5MB.');
+      input.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const preview = document.getElementById('profile-preview');
+      const initials = document.getElementById('profile-initials');
+      preview.src = e.target.result;
+      preview.classList.remove('hidden');
+      if (initials) initials.classList.add('hidden');
+    };
+    reader.readAsDataURL(file);
+  }
+}
+
+function deleteProfilePicture() {
+  if (confirm('Are you sure you want to remove your profile picture?')) {
+    // Create a hidden form to delete the profile picture
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = window.location.href;
+    
+    // Add CSRF token
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    const csrfInput = document.createElement('input');
+    csrfInput.type = 'hidden';
+    csrfInput.name = 'csrfmiddlewaretoken';
+    csrfInput.value = csrfToken;
+    form.appendChild(csrfInput);
+    
+    // Add action field
+    const actionInput = document.createElement('input');
+    actionInput.type = 'hidden';
+    actionInput.name = 'action';
+    actionInput.value = 'delete_profile_picture';
+    form.appendChild(actionInput);
+    
+    document.body.appendChild(form);
+    form.submit();
+  }
+}
+</script>
+{% endblock %}
+

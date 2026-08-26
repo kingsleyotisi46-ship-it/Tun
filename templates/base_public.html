@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="min-h-screen flex flex-col">
+
+  <!-- Top Bar -->
+  <div class="bg-gray-900 text-white text-sm py-2">
+    <div class="container mx-auto px-4 flex justify-between items-center">
+      <div class="flex items-center gap-4">
+        <span>📞 +1 (855) 673-7467</span>
+        <span class="hidden md:inline">|</span>
+        <span class="hidden md:inline">📧 support@offshorefintech.com</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="{% url 'rates' %}" class="hover:text-green-400">Exchange Rates</a>
+        <span>|</span>
+        <a href="{% url 'contact' %}" class="hover:text-green-400">Branch Locator</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Navigation -->
+  <header class="bg-white shadow-md sticky top-0 z-50">
+    <div class="container mx-auto px-4">
+      <div class="flex justify-between items-center py-4">
+        <!-- Logo -->
+        <a href="{% url 'home' %}" class="flex items-center gap-2">
+          <div class="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center">
+            <span class="text-white font-bold text-xl">O</span>
+          </div>
+          <span class="text-2xl font-bold">
+            <span class="text-green-600">Offshore</span><span class="text-yellow-500">FinTech</span>
+          </span>
+        </a>
+
+        <!-- Desktop Navigation -->
+        <nav class="hidden lg:flex items-center gap-1">
+          <div class="relative group">
+            <a href="{% url 'personal' %}" class="px-4 py-2 text-gray-700 hover:text-green-600 font-medium transition">Personal</a>
+            <div class="absolute top-full left-0 bg-white shadow-lg rounded-lg py-2 min-w-[200px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
+              <a href="{% url 'personal' %}#savings" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Savings Account</a>
+              <a href="{% url 'personal' %}#current" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Current Account</a>
+              <a href="{% url 'personal' %}#fixed" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Fixed Deposit</a>
+              <a href="{% url 'personal' %}#debit" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Debit Cards</a>
+            </div>
+          </div>
+          <div class="relative group">
+            <a href="{% url 'business' %}" class="px-4 py-2 text-gray-700 hover:text-green-600 font-medium transition">Business</a>
+            <div class="absolute top-full left-0 bg-white shadow-lg rounded-lg py-2 min-w-[200px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
+              <a href="{% url 'business' %}#account" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Business Account</a>
+              <a href="{% url 'business' %}#trade" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Trade Finance</a>
+              <a href="{% url 'business' %}#sme" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">SME Solutions</a>
+            </div>
+          </div>
+          <div class="relative group">
+            <a href="{% url 'credit_cards' %}" class="px-4 py-2 text-gray-700 hover:text-green-600 font-medium transition">Credit Cards</a>
+            <div class="absolute top-full left-0 bg-white shadow-lg rounded-lg py-2 min-w-[200px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
+              <a href="{% url 'credit_cards' %}#rewards" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Rewards Cards</a>
+              <a href="{% url 'credit_cards' %}#cashback" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Cashback Cards</a>
+              <a href="{% url 'credit_cards' %}#travel" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Travel Cards</a>
+            </div>
+          </div>
+          <div class="relative group">
+            <a href="{% url 'loans' %}" class="px-4 py-2 text-gray-700 hover:text-green-600 font-medium transition">Loans</a>
+            <div class="absolute top-full left-0 bg-white shadow-lg rounded-lg py-2 min-w-[200px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
+              <a href="{% url 'loans' %}#personal" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Personal Loan</a>
+              <a href="{% url 'loans' %}#home" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Home Loan</a>
+              <a href="{% url 'loans' %}#auto" class="block px-4 py-2 text-gray-600 hover:bg-green-50 hover:text-green-600">Auto Loan</a>
+            </div>
+          </div>
+          <a href="{% url 'rates' %}" class="px-4 py-2 text-gray-700 hover:text-green-600 font-medium transition">Rates</a>
+          <a href="{% url 'about' %}" class="px-4 py-2 text-gray-700 hover:text-green-600 font-medium transition">About</a>
+          <a href="{% url 'contact' %}" class="px-4 py-2 text-gray-700 hover:text-green-600 font-medium transition">Contact</a>
+        </nav>
+
+        <!-- Auth Buttons -->
+        <div class="hidden lg:flex items-center gap-3">
+          {% if user.is_authenticated %}
+            <a href="{% url 'dashboard' %}" class="px-5 py-2 text-green-600 font-medium hover:text-green-700">Dashboard</a>
+            <a href="{% url 'logout' %}" class="px-5 py-2 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600 transition">Logout</a>
+          {% else %}
+            <a href="{% url 'login' %}" class="px-5 py-2 text-green-600 font-medium hover:text-green-700">Login</a>
+            <a href="{% url 'register' %}" class="px-5 py-2 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600 transition">Open Account</a>
+          {% endif %}
+        </div>
+
+        <!-- Mobile Menu Button -->
+        <button class="lg:hidden text-2xl" onclick="document.getElementById('mobile-menu').classList.toggle('hidden')">☰</button>
+      </div>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div id="mobile-menu" class="hidden lg:hidden bg-white border-t">
+      <div class="container mx-auto px-4 py-4">
+        <a href="{% url 'personal' %}" class="block py-3 text-gray-700 border-b">Personal</a>
+        <a href="{% url 'business' %}" class="block py-3 text-gray-700 border-b">Business</a>
+        <a href="{% url 'credit_cards' %}" class="block py-3 text-gray-700 border-b">Credit Cards</a>
+        <a href="{% url 'loans' %}" class="block py-3 text-gray-700 border-b">Loans</a>
+        <a href="{% url 'rates' %}" class="block py-3 text-gray-700 border-b">Rates</a>
+        <a href="{% url 'about' %}" class="block py-3 text-gray-700 border-b">About</a>
+        <a href="{% url 'contact' %}" class="block py-3 text-gray-700 border-b">Contact</a>
+        <div class="flex gap-3 mt-4">
+          <a href="{% url 'login' %}" class="flex-1 py-3 text-center border border-green-500 text-green-600 rounded-lg">Login</a>
+          <a href="{% url 'register' %}" class="flex-1 py-3 text-center bg-green-500 text-white rounded-lg">Open Account</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="container mx-auto px-4 mt-4">
+    {% for message in messages %}
+    <div class="p-4 rounded-xl mb-2 {% if message.tags == 'error' %}bg-red-50 border border-red-200 text-red-700{% else %}bg-green-50 border border-green-200 text-green-700{% endif %}">
+      {{ message }}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Main Content -->
+  <main class="flex-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-gray-900 text-white">
+    <div class="container mx-auto px-4 py-12">
+      <div class="grid md:grid-cols-2 lg:grid-cols-5 gap-8">
+        <div class="lg:col-span-2">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center">
+              <span class="text-white font-bold text-xl">O</span>
+            </div>
+            <span class="text-2xl font-bold"><span class="text-green-400">Offshore</span><span class="text-yellow-400">FinTech</span></span>
+          </div>
+          <p class="text-gray-400 mb-4">Your trusted financial partner for personal and business services. Committed to innovative financial solutions.</p>
+          <div class="flex gap-4">
+            <a href="#" class="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-green-500 transition">📘</a>
+            <a href="#" class="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-green-500 transition">🐦</a>
+            <a href="#" class="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-green-500 transition">📸</a>
+            <a href="#" class="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-green-500 transition">💼</a>
+          </div>
+        </div>
+        <div>
+          <h4 class="font-semibold text-lg mb-4">Products</h4>
+          <ul class="space-y-2 text-gray-400">
+            <li><a href="{% url 'personal' %}" class="hover:text-green-400">Savings Account</a></li>
+            <li><a href="{% url 'personal' %}" class="hover:text-green-400">Current Account</a></li>
+            <li><a href="{% url 'credit_cards' %}" class="hover:text-green-400">Credit Cards</a></li>
+            <li><a href="{% url 'loans' %}" class="hover:text-green-400">Personal Loans</a></li>
+            <li><a href="{% url 'loans' %}" class="hover:text-green-400">Home Loans</a></li>
+            <li><a href="{% url 'business' %}" class="hover:text-green-400">Business Services</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-semibold text-lg mb-4">Quick Links</h4>
+          <ul class="space-y-2 text-gray-400">
+            <li><a href="{% url 'about' %}" class="hover:text-green-400">About Us</a></li>
+            <li><a href="{% url 'contact' %}" class="hover:text-green-400">Contact Us</a></li>
+            <li><a href="{% url 'rates' %}" class="hover:text-green-400">Interest Rates</a></li>
+            <li><a href="{% url 'contact' %}" class="hover:text-green-400">Branch Locator</a></li>
+            <li><a href="{% url 'contact' %}" class="hover:text-green-400">ATM Locator</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-semibold text-lg mb-4">Contact Us</h4>
+          <ul class="space-y-3 text-gray-400">
+            <li class="flex items-start gap-2"><span>📍</span><span>Offshore FinTech Center<br/>International Finance District</span></li>
+            <li class="flex items-center gap-2"><span>📞</span><span>+1 (855) 673-7467</span></li>
+            <li class="flex items-center gap-2"><span>📧</span><span>support@offshorefintech.com</span></li>
+            <li class="flex items-center gap-2"><span>🕐</span><span>Mon-Fri: 8AM - 8PM</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="border-t border-gray-800">
+      <div class="container mx-auto px-4 py-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <p class="text-gray-500 text-sm">© 2024 Offshore FinTech. All rights reserved.</p>
+        <div class="flex flex-wrap gap-4 text-sm text-gray-500">
+          <a href="#" class="hover:text-green-400">Privacy Policy</a>
+          <a href="#" class="hover:text-green-400">Terms of Service</a>
+          <a href="#" class="hover:text-green-400">Security</a>
+          <a href="#" class="hover:text-green-400">Accessibility</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+</div>
+{% endblock %}

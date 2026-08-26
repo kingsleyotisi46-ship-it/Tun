@@ -1,0 +1,102 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Deposit History - Offshore FinTech{% endblock %}
+{% block page_title %}Deposit History{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+
+  <div class="flex items-center justify-between mb-6">
+    <h2 class="text-2xl font-bold text-gray-900">Your Deposit Requests</h2>
+    <a href="{% url 'deposit_request' %}" class="px-6 py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-xl font-semibold hover:shadow-lg transform hover:-translate-y-0.5 transition-all">
+      + New Deposit
+    </a>
+  </div>
+
+  {% if deposits %}
+  <div class="space-y-4">
+    {% for deposit in deposits %}
+    <div class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-shadow">
+      <div class="flex items-start justify-between mb-4">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 bg-gradient-to-br {% if deposit.status == 'approved' %}from-green-500 to-green-600{% elif deposit.status == 'rejected' %}from-red-500 to-red-600{% else %}from-yellow-500 to-yellow-600{% endif %} rounded-xl flex items-center justify-center">
+            <span class="text-2xl text-white">
+              {% if deposit.status == 'approved' %}✓{% elif deposit.status == 'rejected' %}✗{% else %}⏱{% endif %}
+            </span>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-gray-900">{{ deposit.currency }} {{ deposit.amount|floatformat:2 }}</div>
+            <div class="text-sm text-gray-600">{{ deposit.created_at|date:"M d, Y g:i A" }}</div>
+          </div>
+        </div>
+        
+        <div class="text-right">
+          <span class="inline-block px-4 py-1.5 rounded-full text-sm font-semibold
+                       {% if deposit.status == 'approved' %}bg-green-100 text-green-700
+                       {% elif deposit.status == 'rejected' %}bg-red-100 text-red-700
+                       {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+            {{ deposit.get_status_display }}
+          </span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t">
+        <div>
+          <div class="text-xs text-gray-500 mb-1">Account</div>
+          <div class="text-sm font-medium text-gray-900">
+            {% if deposit.account %}{{ deposit.account.name }}{% else %}N/A{% endif %}
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-gray-500 mb-1">Payment Method</div>
+          <div class="text-sm font-medium text-gray-900">{{ deposit.get_payment_method_display }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-gray-500 mb-1">Reference</div>
+          <div class="text-sm font-medium text-gray-900">{{ deposit.reference_number|default:"—" }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-gray-500 mb-1">Screenshot</div>
+          <div class="text-sm font-medium text-gray-900">
+            {% if deposit.screenshot %}
+            <a href="{{ deposit.screenshot.url }}" target="_blank" class="text-blue-600 hover:underline">View</a>
+            {% else %}—{% endif %}
+          </div>
+        </div>
+      </div>
+
+      {% if deposit.notes %}
+      <div class="mt-4 pt-4 border-t">
+        <div class="text-xs text-gray-500 mb-1">Your Notes</div>
+        <div class="text-sm text-gray-700">{{ deposit.notes }}</div>
+      </div>
+      {% endif %}
+
+      {% if deposit.admin_notes and deposit.status != 'pending' %}
+      <div class="mt-4 pt-4 border-t bg-gray-50 -m-6 mt-4 p-6 rounded-b-2xl">
+        <div class="text-xs text-gray-500 mb-1">Admin Notes</div>
+        <div class="text-sm text-gray-700">{{ deposit.admin_notes|default:"No additional notes" }}</div>
+        {% if deposit.verified_at %}
+        <div class="text-xs text-gray-500 mt-2">Verified: {{ deposit.verified_at|date:"M d, Y g:i A" }}</div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-white rounded-2xl shadow-lg p-12 text-center">
+    <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+      <svg class="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+      </svg>
+    </div>
+    <h3 class="text-xl font-semibold text-gray-900 mb-2">No Deposit Requests</h3>
+    <p class="text-gray-600 mb-6">You haven't submitted any deposit requests yet.</p>
+    <a href="{% url 'deposit_request' %}" class="inline-block px-8 py-3 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-xl font-semibold hover:shadow-lg transform hover:-translate-y-0.5 transition-all">
+      Submit Your First Deposit
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

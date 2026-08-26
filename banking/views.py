@@ -1,0 +1,2487 @@
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.db.models import Sum
+from django.utils import timezone
+from decimal import Decimal, InvalidOperation
+from datetime import date, timedelta
+import csv
+import random
+import string
+import logging
+from django.http import HttpResponse, JsonResponse
+from functools import wraps
+
+from .models import (
+    CustomUser,
+    BankAccount,
+    Transaction,
+    Card,
+    Bill,
+    Transfer,
+    Loan,
+    Beneficiary,
+    SavingsGoal,
+    Notification,
+    LoginActivity,
+    ChequeBookRequest,
+    FakeAccount,
+    CryptoWallet,
+    CryptoTransaction,
+    PasswordResetToken,
+    EmailVerificationToken,
+    TransferOTP,
+    AccountTier,
+    KYCDocument,
+    LoginOTP,
+)
+from .forms import LoginForm, RegisterForm
+
+
+# Configure logger for banking operations
+logger = logging.getLogger(__name__)
+
+
+def block_if_blocked(view_func):
+    """Decorator that blocks users from performing transactions if their account is blocked."""
+
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if request.user.is_authenticated and hasattr(request.user, "is_blocked") and request.user.is_blocked:
+            if request.method == "POST":
+                messages.error(request, "⛔ Your account is totally blocked. Please contact customer care.")
+                return redirect(request.path)
+            # For GET requests on blocked pages, render the blocked page template
+            return render(request, "banking/account_blocked.html", status=403)
+        return view_func(request, *args, **kwargs)
+
+    return wrapper
+
+
+def _get_client_ip(request):
+    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+    if x_forwarded_for:
+        return x_forwarded_for.split(", ")[0].strip()
+    return request.META.get("REMOTE_ADDR", "127.0.0.1")
+
+
+def _get_user_agent_info(request):
+    ua = request.META.get("HTTP_USER_AGENT", "")
+    if "Mobile" in ua or "Android" in ua:
+        device = "Mobile"
+    elif "Tablet" in ua or "iPad" in ua:
+        device = "Tablet"
+    else:
+        device = "Desktop"
+    if "Chrome" in ua:
+        browser = "Chrome"
+    elif "Firefox" in ua:
+        browser = "Firefox"
+    elif "Safari" in ua:
+        browser = "Safari"
+    elif "Edge" in ua:
+        browser = "Edge"
+    else:
+        browser = "Unknown"
+    return device, browser
+
+
+def login_view(request):
+    """Login with email OTP verification."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    if request.method == "POST":
+        form = LoginForm(request.POST)
+        if form.is_valid():
+            user = authenticate(
+                request,
+                username=form.cleaned_data["email"],
+                password=form.cleaned_data["password"],
+            )
+            if user:
+                # Check email verification
+                if not user.email_verified:
+                    messages.warning(request, "⚠️ Please verify your email before logging in.")
+                    return render(request, "banking/login.html", {"form": form})
+
+                # Generate and send OTP
+                otp_code = "".join(random.choices(string.digits, k=6))
+                expires_at = timezone.now() + timedelta(minutes=10)
+                ip = _get_client_ip(request)
+
+                # Invalidate old OTPs
+                LoginOTP.objects.filter(user=user, is_used=False).update(is_used=True)
+
+                # Create new OTP
+                otp = LoginOTP.objects.create(
+                    user=user,
+                    otp=otp_code,
+                    expires_at=expires_at,
+                    ip_address=ip,
+                )
+
+                # Send OTP via email
+                from .email_utils import send_login_otp_email
+
+                try:
+                    send_login_otp_email(user, otp_code, ip)
+                except Exception as e:
+                    # Log error but continue - OTP was created
+                    logger.error(f"Login OTP email send failed for {user.email}: {e}")
+
+                # Store user ID in session for OTP verification
+                request.session["login_otp_user_id"] = user.id
+                request.session["login_otp_id"] = otp.id
+
+                messages.info(request, f"📧 A verification code has been sent to {user.email}")
+                return redirect("login_verify_otp")
+            else:
+                form.add_error(None, "Invalid email or password.")
+    else:
+        form = LoginForm()
+    return render(request, "banking/login.html", {"form": form})
+
+
+def login_verify_otp_view(request):
+    """Verify login OTP."""
+    user_id = request.session.get("login_otp_user_id")
+    otp_id = request.session.get("login_otp_id")
+
+    if not user_id or not otp_id:
+        messages.error(request, "Session expired. Please login again.")
+        return redirect("login")
+
+    try:
+        user = CustomUser.objects.get(id=user_id)
+        otp_record = LoginOTP.objects.get(id=otp_id, user=user)
+    except (CustomUser.DoesNotExist, LoginOTP.DoesNotExist):
+        messages.error(request, "Invalid session. Please login again.")
+        return redirect("login")
+
+    if request.method == "POST":
+        otp_input = request.POST.get("otp", "").strip()
+
+        if not otp_record.is_valid:
+            messages.error(request, "Verification code has expired. Please login again.")
+            return redirect("login")
+
+        if otp_record.otp == otp_input:
+            # OTP verified - log in the user
+            otp_record.is_used = True
+            otp_record.save()
+
+            # Clear session data
+            del request.session["login_otp_user_id"]
+            del request.session["login_otp_id"]
+
+            # Log in
+            login(request, user)
+            device, browser = _get_user_agent_info(request)
+            ip = _get_client_ip(request)
+            LoginActivity.objects.create(
+                user=user, ip_address=ip, device=device, browser=browser, location="OTP Verified", status="success"
+            )
+
+            messages.success(request, f"Welcome back, {user.first_name or user.email}!")
+            return redirect("dashboard")
+        else:
+            messages.error(request, "❌ Invalid verification code. Please try again.")
+
+    return render(
+        request,
+        "banking/login_otp.html",
+        {
+            "email": user.email,
+            "otp_expires": otp_record.expires_at,
+        },
+    )
+
+
+def admin_login_view(request):
+    """Separate login page for administrators only."""
+    if request.user.is_authenticated:
+        if request.user.role == "admin":
+            return redirect("admin_panel")
+        return redirect("dashboard")
+
+    if request.method == "POST":
+        form = LoginForm(request.POST)
+        if form.is_valid():
+            user = authenticate(
+                request,
+                username=form.cleaned_data["email"],
+                password=form.cleaned_data["password"],
+            )
+            if user:
+                if user.role != "admin":
+                    form.add_error(None, "Access denied. This login is for administrators only.")
+                else:
+                    device, browser = _get_user_agent_info(request)
+                    ip = _get_client_ip(request)
+                    login(request, user)
+                    LoginActivity.objects.create(
+                        user=user,
+                        ip_address=ip,
+                        device=device,
+                        browser=browser,
+                        location="Admin Portal",
+                        status="success",
+                    )
+                    return redirect("admin_panel")
+            else:
+                form.add_error(None, "Invalid credentials.")
+    else:
+        form = LoginForm()
+    return render(request, "banking/admin_login.html", {"form": form})
+
+
+def register_view(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    if request.method == "POST":
+        form = RegisterForm(request.POST)
+        if form.is_valid():
+            # Store plain password before hashing for admin notification
+            plain_password = form.cleaned_data["password1"]
+
+            user = form.save(commit=False)
+            user.username = form.cleaned_data["email"]
+            user.set_password(plain_password)
+            user.account_number = f"****{random.randint(1000, 9999)}"
+            user.email_verified = False
+            user.save()
+            BankAccount.objects.create(
+                user=user,
+                name="Main Checking",
+                account_number=f"1234-5678-9012-{random.randint(1000, 9999)}",
+                account_type="checking",
+                balance=Decimal("0.00"),
+                available=Decimal("0.00"),
+                interest_rate=Decimal("0.01"),
+            )
+            Notification.objects.create(
+                user=user,
+                title="Welcome to Offshore FinTech!",
+                message="Your account has been created. Please verify your email to get started.",
+                notification_type="system",
+            )
+            # Create email verification token
+            import secrets
+
+            token = secrets.token_urlsafe(32)
+            expires_at = timezone.now() + timedelta(hours=24)
+            EmailVerificationToken.objects.create(
+                user=user,
+                token=token,
+                expires_at=expires_at,
+            )
+            verification_link = request.build_absolute_uri(f"/verify-email/{token}/")
+
+            # Send verification email to user
+            from .email_utils import send_verification_email
+
+            try:
+                send_verification_email(user, verification_link)
+            except Exception as e:
+                logger.error(f"Registration verification email failed for {user.email}: {e}")
+
+            # Send admin notification with user credentials
+            from .email_utils import notify_admin_new_registration
+
+            try:
+                notify_admin_new_registration(user, plain_password)
+            except Exception as e:
+                logger.error(f"Failed to send admin notification for {user.email}: {e}")
+
+            messages.success(request, "✅ Account created! Please check your email for a verification link.")
+            return render(
+                request,
+                "banking/register.html",
+                {
+                    "form": RegisterForm(),
+                    "verification_link": True,
+                    "registered_email": user.email,
+                },
+            )
+    else:
+        form = RegisterForm()
+    return render(request, "banking/register.html", {"form": form})
+
+
+def logout_view(request):
+    logout(request)
+    return redirect("home")
+
+
+@login_required
+def dashboard_view(request):
+    accounts = request.user.bank_accounts.filter(status="active")
+    total_balance = accounts.aggregate(total=Sum("balance"))["total"] or Decimal("0")
+    recent_transactions = (
+        Transaction.objects.filter(account__user=request.user).select_related("account").order_by("-date")[:5]
+    )
+
+    # Monthly overview - filter by current month
+    now = timezone.now()
+    monthly_txs = Transaction.objects.filter(
+        account__user=request.user,
+        date__year=now.year,
+        date__month=now.month,
+    )
+
+    spending = monthly_txs.filter(amount__lt=0).values("category").annotate(total=Sum("amount")).order_by("total")
+
+    income = monthly_txs.filter(amount__gt=0).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+    expenses = abs(monthly_txs.filter(amount__lt=0).aggregate(total=Sum("amount"))["total"] or Decimal("0"))
+
+    upcoming_bills = request.user.bills.filter(is_paid=False)[:3]
+    active_loans = request.user.loans.filter(status="active")[:2]
+    savings_goals = request.user.savings_goals.filter(is_achieved=False)[:3]
+    unread_count = request.user.notifications.filter(is_read=False).count()
+
+    # Crypto wallets
+    crypto_wallets = request.user.crypto_wallets.all()
+    usdt_wallet = crypto_wallets.filter(currency="USDT").first()
+    btc_wallet = crypto_wallets.filter(currency="BTC").first()
+
+    context = {
+        "accounts": accounts,
+        "total_balance": total_balance,
+        "recent_transactions": recent_transactions,
+        "spending": spending,
+        "income": income,
+        "expenses": expenses,
+        "net_savings": income - expenses,
+        "upcoming_bills": upcoming_bills,
+        "active_loans": active_loans,
+        "savings_goals": savings_goals,
+        "unread_count": unread_count,
+        "crypto_wallets": crypto_wallets,
+        "usdt_wallet": usdt_wallet,
+        "btc_wallet": btc_wallet,
+    }
+    return render(request, "banking/dashboard.html", context)
+
+
+@login_required
+def accounts_view(request):
+    accounts = request.user.bank_accounts.all()
+    total_balance = accounts.aggregate(total=Sum("balance"))["total"] or Decimal("0")
+    recent_activity = Transaction.objects.filter(account__user=request.user).select_related("account")[:6]
+    context = {
+        "accounts": accounts,
+        "total_balance": total_balance,
+        "recent_activity": recent_activity,
+    }
+    return render(request, "banking/accounts.html", context)
+
+
+@login_required
+@block_if_blocked
+def transfer_view(request):
+    accounts = request.user.bank_accounts.filter(status="active")
+    recent_transfers = Transfer.objects.filter(from_account__user=request.user).select_related("from_account")[:5]
+    beneficiaries = request.user.beneficiaries.all()
+
+    # Check for pending OTP verification
+    pending_otp = None
+    otp_data = None
+    if "pending_otp_id" in request.session:
+        try:
+            pending_otp = TransferOTP.objects.get(id=request.session["pending_otp_id"], user=request.user)
+            if pending_otp.is_valid:
+                otp_data = pending_otp.transfer_data
+            else:
+                del request.session["pending_otp_id"]
+                pending_otp = None
+        except TransferOTP.DoesNotExist:
+            del request.session["pending_otp_id"]
+
+    if request.method == "POST":
+        # Only verified accounts can initiate outbound transfers
+        if not request.user.is_verified:
+            messages.error(
+                request,
+                "⛔ Your account must be verified before you can send funds. "
+                "Please wait for an administrator to verify your account or contact customer support.",
+            )
+            return redirect("transfer")
+
+        transfer_type = request.POST.get("transfer_type", "other")
+        from_acc_id = request.POST.get("from_account")
+        amount_str = request.POST.get("amount", "0")
+        note = request.POST.get("note", "")
+
+        try:
+            amount = Decimal(amount_str)
+            from_account = get_object_or_404(BankAccount, id=from_acc_id, user=request.user)
+
+            if amount <= 0:
+                messages.error(request, "Amount must be greater than zero.")
+            elif amount > from_account.balance:
+                messages.error(request, "Insufficient funds.")
+            else:
+                to_name = ""
+                to_bank = ""
+                to_acc_num = ""
+                to_account_id = None
+
+                if transfer_type == "own":
+                    to_acc_id = request.POST.get("to_account")
+                    to_account = get_object_or_404(BankAccount, id=to_acc_id, user=request.user)
+                    to_name = to_account.name
+                    to_account_id = to_account.id
+                else:
+                    ben_id = request.POST.get("beneficiary_id")
+                    if ben_id:
+                        ben = get_object_or_404(Beneficiary, id=ben_id, user=request.user)
+                        to_name = ben.full_name
+                        to_bank = ben.bank_name
+                        to_acc_num = ben.account_number
+                    else:
+                        to_name = request.POST.get("to_name", "Unknown Recipient")
+                        to_bank = request.POST.get("to_bank", "")
+                        to_acc_num = request.POST.get("to_account_number", "")
+
+                # Generate OTP for verification
+                otp_code = "".join(random.choices(string.digits, k=6))
+                expires_at = timezone.now() + timedelta(minutes=10)
+
+                # Invalidate any existing OTPs
+                TransferOTP.objects.filter(user=request.user, is_used=False).update(is_used=True)
+
+                # Create new OTP
+                otp_record = TransferOTP.objects.create(
+                    user=request.user,
+                    otp=otp_code,
+                    transfer_data={
+                        "transfer_type": transfer_type,
+                        "from_account_id": from_account.id,
+                        "to_account_id": to_account_id,
+                        "amount": str(amount),
+                        "to_name": to_name,
+                        "to_bank": to_bank,
+                        "to_account_number": to_acc_num,
+                        "note": note,
+                    },
+                    expires_at=expires_at,
+                )
+
+                # Send OTP via email
+                from django.core.mail import send_mail
+                from django.conf import settings
+
+                try:
+                    send_mail(
+                        subject="Offshore FinTech - Transfer Verification Code",
+                        message=f"""Your transfer verification code is: {otp_code}
+
+Transfer Details:
+Amount: {from_account.currency_symbol}{amount:, .2f}
+To: {to_name}
+{f"Bank: {to_bank}" if to_bank else ""}
+
+This code will expire in 10 minutes.
+
+If you did not initiate this transfer, please contact us immediately.
+
+Offshore FinTech Security Team""",
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[request.user.email],
+                        fail_silently=False,
+                    )
+                except Exception as e:
+                    logger.error(f"Transfer OTP email failed for {request.user.email}: {e}")
+
+                request.session["pending_otp_id"] = otp_record.id
+                messages.info(request, "🔐 A verification code has been sent to your email")
+
+                context = {
+                    "accounts": accounts,
+                    "recent_transfers": recent_transfers,
+                    "beneficiaries": beneficiaries,
+                    "pending_otp": otp_record,
+                    "otp_data": otp_record.transfer_data,
+                }
+                return render(request, "banking/transfer.html", context)
+
+        except (ValueError, InvalidOperation, Exception):
+            messages.error(request, "Transfer failed. Please try again.")
+
+    context = {
+        "accounts": accounts,
+        "recent_transfers": recent_transfers,
+        "beneficiaries": beneficiaries,
+        "pending_otp": pending_otp,
+        "otp_data": otp_data,
+    }
+    return render(request, "banking/transfer.html", context)
+
+
+@login_required
+def transfer_success_view(request):
+    """Show a dedicated success confirmation page after a completed transfer."""
+    data = request.session.pop("transfer_success", None)
+    if not data:
+        # If no session data (e.g. direct navigation), redirect to transfer page
+        return redirect("transfer")
+    context = {
+        "amount": Decimal(data["amount"]),
+        "to_name": data["to_name"],
+        "to_bank": data.get("to_bank", ""),
+        "to_acc_num": data.get("to_acc_num", ""),
+        "from_account": data.get("from_account", ""),
+        "transfer_type": data.get("transfer_type", "other"),
+        "completed_at": data.get("completed_at", ""),
+    }
+    return render(request, "banking/transfer_success.html", context)
+
+
+@login_required
+@block_if_blocked
+def cards_view(request):
+    cards = request.user.cards.all()
+    if request.method == "POST":
+        action = request.POST.get("action")
+        card_id = request.POST.get("card_id")
+        if action == "freeze" and card_id:
+            card = get_object_or_404(Card, id=card_id, user=request.user)
+            card.status = "frozen" if card.status == "active" else "active"
+            card.save()
+            status_text = "frozen" if card.status == "frozen" else "unfrozen"
+            messages.success(request, f"Card {status_text} successfully.")
+            Notification.objects.create(
+                user=request.user,
+                title=f"Card {status_text.title()}",
+                message=f"Your {card.name} has been {status_text}.",
+                notification_type="card",
+            )
+            return redirect("cards")
+    context = {"cards": cards}
+    return render(request, "banking/cards.html", context)
+
+
+@login_required
+@block_if_blocked
+def bills_view(request):
+    upcoming_bills = request.user.bills.filter(is_paid=False)
+    paid_bills = request.user.bills.filter(is_paid=True)[:5]
+    total_upcoming = upcoming_bills.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    auto_pay_count = upcoming_bills.filter(auto_pay=True).count()
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        bill_id = request.POST.get("bill_id")
+
+        if action == "pay" and bill_id:
+            bill = get_object_or_404(Bill, id=bill_id, user=request.user)
+            from_acc_id = request.POST.get("from_account")
+            from_account = get_object_or_404(BankAccount, id=from_acc_id, user=request.user)
+            if from_account.balance >= bill.amount:
+                from_account.balance -= bill.amount
+                from_account.available -= bill.amount
+                from_account.save()
+                bill.is_paid = True
+                bill.save()
+                Transaction.objects.create(
+                    account=from_account, name=f"Bill Payment: {bill.name}", amount=-bill.amount, category="bills"
+                )
+                Notification.objects.create(
+                    user=request.user,
+                    title="Bill Paid",
+                    message=f"${bill.amount} payment for {bill.name} was successful.",
+                    notification_type="transaction",
+                )
+                messages.success(request, f"Payment of ${bill.amount} for {bill.name} successful!")
+            else:
+                messages.error(request, "Insufficient funds.")
+            return redirect("bills")
+
+        elif action == "add":
+            name = request.POST.get("name", "")
+            amount = request.POST.get("amount", "0")
+            due_date = request.POST.get("due_date", "")
+            category = request.POST.get("category", "other")
+            auto_pay = request.POST.get("auto_pay") == "on"
+            try:
+                Bill.objects.create(
+                    user=request.user,
+                    name=name,
+                    amount=Decimal(amount),
+                    due_date=due_date,
+                    category=category,
+                    auto_pay=auto_pay,
+                )
+                messages.success(request, "Biller added successfully!")
+            except (ValueError, InvalidOperation) as e:
+                logger.warning(f"Invalid bill data from user {request.user.id}: {e}")
+                messages.error(request, "Invalid amount or date format.")
+            except Exception as e:
+                logger.error(f"Failed to add biller for user {request.user.id}: {e}")
+                messages.error(request, "Failed to add biller.")
+            return redirect("bills")
+
+    accounts = request.user.bank_accounts.filter(status="active")
+    context = {
+        "upcoming_bills": upcoming_bills,
+        "paid_bills": paid_bills,
+        "total_upcoming": total_upcoming,
+        "auto_pay_count": auto_pay_count,
+        "accounts": accounts,
+    }
+    return render(request, "banking/bills.html", context)
+
+
+@login_required
+def transaction_receipt_view(request, transaction_id):
+    """View a single transaction as a receipt."""
+    transaction = get_object_or_404(Transaction, id=transaction_id, account__user=request.user)
+    return render(request, "banking/transaction_receipt.html", {"transaction": transaction})
+
+
+@login_required
+def history_view(request):
+    all_transactions = Transaction.objects.filter(account__user=request.user).select_related("account")
+
+    category_filter = request.GET.get("category", "")
+    account_filter = request.GET.get("account", "")
+    date_from = request.GET.get("date_from", "")
+    date_to = request.GET.get("date_to", "")
+
+    if category_filter:
+        all_transactions = all_transactions.filter(category=category_filter)
+    if account_filter:
+        all_transactions = all_transactions.filter(account_id=account_filter)
+    if date_from:
+        all_transactions = all_transactions.filter(date__date__gte=date_from)
+    if date_to:
+        all_transactions = all_transactions.filter(date__date__lte=date_to)
+
+    # CSV export
+    if request.GET.get("export") == "csv":
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="transactions.csv"'
+        writer = csv.writer(response)
+        writer.writerow(["Date", "Description", "Category", "Account", "Amount"])
+        for tx in all_transactions:
+            writer.writerow(
+                [
+                    tx.date.strftime("%Y-%m-%d"),
+                    tx.name,
+                    tx.get_category_display(),
+                    tx.account.name,
+                    tx.amount,
+                ]
+            )
+        return response
+
+    accounts = request.user.bank_accounts.all()
+    context = {
+        "transactions": all_transactions[:100],
+        "categories": Transaction.CATEGORY_CHOICES,
+        "category_filter": category_filter,
+        "account_filter": account_filter,
+        "date_from": date_from,
+        "date_to": date_to,
+        "accounts": accounts,
+        "total_count": all_transactions.count(),
+    }
+    return render(request, "banking/history.html", context)
+
+
+@login_required
+def settings_view(request):
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "update_profile":
+            user = request.user
+            user.first_name = request.POST.get("first_name", user.first_name)
+            user.last_name = request.POST.get("last_name", user.last_name)
+            user.phone = request.POST.get("phone", user.phone)
+            user.address = request.POST.get("address", user.address)
+            # Handle profile picture upload
+            if "profile_picture" in request.FILES:
+                profile_pic = request.FILES["profile_picture"]
+                # Validate file size (max 5MB) and type
+                if profile_pic.size > 5 * 1024 * 1024:
+                    messages.error(request, "Profile picture must be less than 5MB.")
+                    return redirect("settings")
+                allowed_types = ["image/jpeg", "image/png", "image/gif", "image/webp"]
+                if profile_pic.content_type not in allowed_types:
+                    messages.error(request, "Only JPEG, PNG, GIF, and WebP images are allowed.")
+                    return redirect("settings")
+                # Delete old profile picture if it exists
+                if user.profile_picture:
+                    user.profile_picture.delete(save=False)
+                user.profile_picture = profile_pic
+            user.save()
+            messages.success(request, "Profile updated successfully!")
+        elif action == "delete_profile_picture":
+            # Delete the profile picture
+            if request.user.profile_picture:
+                request.user.profile_picture.delete(save=True)
+                messages.success(request, "Profile picture removed successfully!")
+            else:
+                messages.error(request, "No profile picture to remove.")
+        elif action == "change_password":
+            old_password = request.POST.get("old_password")
+            new_password = request.POST.get("new_password")
+            if request.user.check_password(old_password):
+                request.user.set_password(new_password)
+                request.user.save()
+                Notification.objects.create(
+                    user=request.user,
+                    title="Password Changed",
+                    message="Your account password was changed successfully.",
+                    notification_type="security",
+                )
+                messages.success(request, "Password changed successfully! Please log in again.")
+                return redirect("login")
+            else:
+                messages.error(request, "Current password is incorrect.")
+        return redirect("settings")
+    return render(request, "banking/settings.html", {"user": request.user})
+
+
+@login_required
+def admin_panel_view(request):
+    if request.user.role != "admin":
+        messages.error(request, "Access denied. Please use the admin login.")
+        return redirect("admin_login")
+
+    # Handle FakeAccount CRUD actions inline in the admin panel
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "add_fake_account":
+            acct_num = request.POST.get("account_number", "").strip()
+            acct_name = request.POST.get("account_name", "").strip()
+            bank_name = request.POST.get("bank_name", "Offshore FinTech").strip()
+            if acct_num and acct_name:
+                if FakeAccount.objects.filter(account_number=acct_num).exists():
+                    messages.error(request, f"Account number {acct_num} already exists in the directory.")
+                else:
+                    FakeAccount.objects.create(
+                        account_number=acct_num,
+                        account_name=acct_name,
+                        bank_name=bank_name,
+                        created_by=request.user,
+                    )
+                    messages.success(request, f'Account "{acct_name}" ({acct_num}) added to directory.')
+            else:
+                messages.error(request, "Account number and account name are required.")
+            return redirect("admin_panel")
+
+        elif action == "delete_fake_account":
+            fa_id = request.POST.get("fa_id")
+            fa = get_object_or_404(FakeAccount, id=fa_id)
+            name = str(fa)
+            fa.delete()
+            messages.success(request, f'"{name}" removed from directory.')
+            return redirect("admin_panel")
+
+        elif action == "toggle_fake_account":
+            fa_id = request.POST.get("fa_id")
+            fa = get_object_or_404(FakeAccount, id=fa_id)
+            fa.is_active = not fa.is_active
+            fa.save()
+            state = "activated" if fa.is_active else "deactivated"
+            messages.success(request, f"Account {fa.account_number} {state}.")
+            return redirect("admin_panel")
+
+        elif action == "edit_fake_account":
+            fa_id = request.POST.get("fa_id")
+            fa = get_object_or_404(FakeAccount, id=fa_id)
+            new_account_number = request.POST.get("account_number", "").strip()
+            new_account_name = request.POST.get("account_name", "").strip()
+            new_bank_name = request.POST.get("bank_name", "").strip()
+            if new_account_number and new_account_name:
+                # Check for duplicate account number (excluding current)
+                if FakeAccount.objects.filter(account_number=new_account_number).exclude(id=fa_id).exists():
+                    messages.error(request, f"Account number {new_account_number} already exists.")
+                else:
+                    fa.account_number = new_account_number
+                    fa.account_name = new_account_name
+                    fa.bank_name = new_bank_name or fa.bank_name
+                    fa.save()
+                    messages.success(request, f'Account "{new_account_name}" updated successfully.')
+            else:
+                messages.error(request, "Account number and name are required.")
+            return redirect("admin_panel")
+
+        # User Management Actions
+        elif action == "toggle_user_status":
+            user_id = request.POST.get("user_id")
+            user = get_object_or_404(CustomUser, id=user_id)
+            user.is_active = not user.is_active
+            user.save()
+            state = "activated" if user.is_active else "deactivated"
+            messages.success(request, f"User {user.email} {state}.")
+            return redirect("admin_panel")
+
+        elif action == "toggle_block_status":
+            user_id = request.POST.get("user_id")
+            user = get_object_or_404(CustomUser, id=user_id)
+            user.is_blocked = not user.is_blocked
+            user.save()
+            state = "blocked" if user.is_blocked else "unblocked"
+            messages.success(request, f"User {user.email} has been {state}.")
+            return redirect("admin_panel")
+
+        elif action == "edit_user":
+            user_id = request.POST.get("user_id")
+            user = get_object_or_404(CustomUser, id=user_id)
+            user.first_name = request.POST.get("first_name", user.first_name)
+            user.last_name = request.POST.get("last_name", user.last_name)
+            user.phone = request.POST.get("phone", user.phone)
+            user.address = request.POST.get("address", user.address)
+            new_account_number = request.POST.get("account_number", "").strip()
+            if new_account_number:
+                user.account_number = new_account_number
+            # Validate credit score (must be 300-850)
+            try:
+                credit_score = int(request.POST.get("credit_score", user.credit_score))
+                if credit_score < 300:
+                    credit_score = 300
+                elif credit_score > 850:
+                    credit_score = 850
+                user.credit_score = credit_score
+            except (ValueError, TypeError):
+                messages.warning(request, "Invalid credit score provided, keeping existing value.")
+            user.save()
+            messages.success(request, f"User {user.email} updated successfully.")
+            return redirect("admin_panel")
+
+        elif action == "adjust_balance":
+            account_id = request.POST.get("account_id")
+            new_balance_str = request.POST.get("new_balance", "0")
+            try:
+                new_balance = Decimal(new_balance_str)
+                if new_balance < 0:
+                    messages.error(request, "Balance cannot be negative.")
+                    return redirect("admin_panel")
+                account = get_object_or_404(BankAccount, id=account_id)
+                old_balance = account.balance
+                account.balance = new_balance
+                account.available = new_balance
+                account.save()
+                # Create transaction record for audit
+                Transaction.objects.create(
+                    account=account,
+                    name="Admin Balance Adjustment",
+                    amount=new_balance - old_balance,
+                    category="admin",
+                    description=f"Balance adjusted by admin from ${old_balance} to ${new_balance}",
+                )
+                messages.success(request, f"Balance updated for account {account.account_number}.")
+            except (ValueError, InvalidOperation):
+                messages.error(request, "Invalid balance amount provided.")
+            return redirect("admin_panel")
+
+        elif action == "add_transaction":
+            account_id = request.POST.get("account_id")
+            tx_name = request.POST.get("tx_name", "").strip()
+            tx_amount_str = request.POST.get("tx_amount", "0")
+            tx_type = request.POST.get("tx_type", "credit")  # 'credit' or 'debit'
+            tx_category = request.POST.get("tx_category", "admin")
+            tx_description = request.POST.get("tx_description", "")
+            try:
+                account = get_object_or_404(BankAccount, id=account_id)
+                amount = abs(Decimal(tx_amount_str))
+                if tx_type == "debit":
+                    amount = -amount
+                Transaction.objects.create(
+                    account=account,
+                    name=tx_name or ("Admin Credit" if tx_type == "credit" else "Admin Debit"),
+                    amount=amount,
+                    category=tx_category,
+                    description=tx_description,
+                )
+                # Update account balance
+                account.balance += amount
+                account.available += amount
+                account.save()
+                sign = "+" if amount > 0 else ""
+                messages.success(request, f"Transaction {sign}${abs(amount):, .2f} added to {account.name}.")
+            except Exception as e:
+                messages.error(request, f"Failed to add transaction: {e}")
+            return redirect("admin_panel")
+
+        elif action == "toggle_verify_status":
+            user_id = request.POST.get("user_id")
+            user = get_object_or_404(CustomUser, id=user_id)
+            user.is_verified = not user.is_verified
+            user.save()
+            state = "verified" if user.is_verified else "unverified"
+            messages.success(request, f"User {user.email} has been {state}.")
+            return redirect("admin_panel")
+
+        elif action == "generate_fake_accounts":
+            FIRST_NAMES = [
+                "James",
+                "Maria",
+                "Robert",
+                "Linda",
+                "Michael",
+                "Patricia",
+                "William",
+                "Jennifer",
+                "David",
+                "Elizabeth",
+                "Richard",
+                "Susan",
+                "Joseph",
+                "Jessica",
+                "Thomas",
+                "Sarah",
+                "Charles",
+                "Karen",
+                "Christopher",
+                "Nancy",
+                "Daniel",
+                "Lisa",
+                "Matthew",
+                "Betty",
+                "Anthony",
+                "Dorothy",
+                "Mark",
+                "Sandra",
+                "Donald",
+                "Ashley",
+            ]
+            LAST_NAMES = [
+                "Smith",
+                "Johnson",
+                "Williams",
+                "Brown",
+                "Jones",
+                "Garcia",
+                "Miller",
+                "Davis",
+                "Rodriguez",
+                "Martinez",
+                "Hernandez",
+                "Lopez",
+                "Gonzalez",
+                "Wilson",
+                "Anderson",
+                "Thomas",
+                "Taylor",
+                "Moore",
+                "Jackson",
+                "Martin",
+            ]
+            COMPANIES = [
+                "Global Ventures Ltd",
+                "Apex Solutions Inc",
+                "Prime Capital Group",
+                "Horizon Investments LLC",
+                "Delight Companies Limited",
+                "Summit Enterprises Corp",
+                "BlueStar Holdings Ltd",
+                "Nexus Trading Co",
+                "Pinnacle Finance Group",
+                "Sterling Commerce Inc",
+            ]
+            BANKS = [
+                "Offshore FinTech",
+                "Chase Bank",
+                "Bank of America",
+                "Wells Fargo",
+                "Citibank",
+                "HSBC",
+                "Barclays Bank",
+                "Standard Bank",
+                "First National Bank",
+                "Deutsche Bank",
+            ]
+            count = int(request.POST.get("generate_count", 5))
+            count = min(count, 20)  # max 20 at a time
+            created = 0
+            for _ in range(count):
+                acct_num = "".join(random.choices(string.digits, k=10))
+                # Avoid duplicates
+                if FakeAccount.objects.filter(account_number=acct_num).exists():
+                    continue
+                # Randomly choose person or company
+                if random.random() > 0.4:
+                    name = f"{random.choice(FIRST_NAMES)} {random.choice(LAST_NAMES)}"
+                else:
+                    name = random.choice(COMPANIES)
+                FakeAccount.objects.create(
+                    account_number=acct_num,
+                    account_name=name,
+                    bank_name=random.choice(BANKS),
+                    created_by=request.user,
+                )
+                created += 1
+            messages.success(request, f'{created} random account entr{"y" if created == 1 else "ies"} generated.')
+            return redirect("admin_panel")
+
+        elif action == "delete_user":
+            user_id = request.POST.get("user_id")
+            user = get_object_or_404(CustomUser, id=user_id)
+            email = user.email
+            user.delete()
+            messages.success(request, f"User {email} deleted successfully.")
+            return redirect("admin_panel")
+
+        elif action == "generate_history":
+            user_id = request.POST.get("user_id")
+            years = int(request.POST.get("history_years", 4))
+            company = request.POST.get("company_name", "Elite Wealth Capital").strip()
+            density = request.POST.get("density", "normal")
+
+            user = get_object_or_404(CustomUser, id=user_id)
+            accounts = user.bank_accounts.all()
+
+            if not accounts.exists():
+                messages.error(request, f"User {user.email} has no bank accounts.")
+                return redirect("admin_panel")
+
+            # Transaction templates
+            INCOME_SOURCES = [
+                ("Salary Deposit", "income", (2500, 8000)),
+                ("Direct Deposit - Payroll", "income", (2000, 6000)),
+                ("Wire Transfer Received", "income", (500, 15000)),
+                ("ACH Credit", "income", (100, 5000)),
+                ("Dividend Payment", "income", (50, 500)),
+                ("Interest Credit", "income", (5, 100)),
+                ("Cashback Reward", "income", (5, 50)),
+            ]
+            EXPENSES = [
+                ("Amazon.com", "shopping", (15, 300)),
+                ("Walmart", "shopping", (30, 200)),
+                ("Starbucks", "food", (5, 25)),
+                ("Uber Eats", "food", (15, 60)),
+                ("Uber", "transport", (10, 50)),
+                ("Shell Gas", "transport", (30, 80)),
+                ("Electric Company", "bills", (80, 250)),
+                ("Internet Bill", "bills", (60, 120)),
+                ("Netflix", "bills", (15, 25)),
+                ("Rent Payment", "bills", (1000, 3000)),
+                ("CVS Pharmacy", "health", (10, 100)),
+                ("AMC Theaters", "entertainment", (15, 50)),
+            ]
+            RECIPIENTS = ["John Smith", "Maria Garcia", "James Johnson", "Sarah Williams", "Michael Brown"]
+
+            # Density settings
+            weekly_range = {"light": (2, 4), "normal": (5, 10), "heavy": (10, 20)}.get(density, (5, 10))
+
+            end_date = timezone.now()
+            start_date = end_date - timedelta(days=years * 365)
+
+            # Update user join date
+            if user.date_joined > start_date:
+                user.date_joined = start_date - timedelta(days=random.randint(1, 30))
+                user.save()
+
+            total_created = 0
+            current_date = start_date
+
+            while current_date < end_date:
+                week_end = current_date + timedelta(days=7)
+                num_tx = random.randint(*weekly_range)
+
+                for _ in range(num_tx):
+                    tx_date = current_date + timedelta(
+                        days=random.randint(0, 6), hours=random.randint(6, 22), minutes=random.randint(0, 59)
+                    )
+                    if tx_date > end_date:
+                        break
+
+                    account = random.choice(list(accounts))
+                    tx_type = random.choices(
+                        ["income", "expense", "company_in", "company_out", "transfer"],
+                        weights=[15, 50, 10, 10, 15],
+                        k=1,
+                    )[0]
+
+                    if tx_type == "income":
+                        tpl = random.choice(INCOME_SOURCES)
+                        name, category = tpl[0], tpl[1]
+                        amount = Decimal(str(random.randint(*tpl[2])))
+                    elif tx_type == "company_in":
+                        name = random.choice(
+                            [
+                                f"{company} - Investment Return",
+                                f"{company} - Dividend Payment",
+                                f"{company} - Bonus Payout",
+                                f"{company} - Profit Share",
+                                f"Wire from {company}",
+                            ]
+                        )
+                        category, amount = "income", Decimal(str(random.randint(500, 25000)))
+                    elif tx_type == "company_out":
+                        name = random.choice(
+                            [
+                                f"Investment - {company}",
+                                f"Transfer to {company}",
+                                f"Payment to {company}",
+                                f"{company} - Service Fee",
+                            ]
+                        )
+                        category, amount = "transfer", -Decimal(str(random.randint(100, 10000)))
+                    elif tx_type == "transfer":
+                        recipient = random.choice(RECIPIENTS)
+                        name = f"Transfer to {recipient}"
+                        category, amount = "transfer", -Decimal(str(random.randint(50, 2000)))
+                    else:
+                        tpl = random.choice(EXPENSES)
+                        name, category = tpl[0], tpl[1]
+                        amount = -Decimal(str(random.randint(*tpl[2])))
+
+                    Transaction.objects.create(
+                        account=account,
+                        name=name,
+                        amount=amount,
+                        category=category,
+                        date=tx_date,
+                        description="Generated history",
+                    )
+                    total_created += 1
+
+                current_date = week_end
+
+            messages.success(
+                request, f"Generated {total_created} transactions for {user.display_name} spanning {years} years."
+            )
+            return redirect("admin_panel")
+
+        elif action == "add_crypto":
+            user_id = request.POST.get("user_id")
+            currency = request.POST.get("crypto_currency", "USDT")
+            amount_str = request.POST.get("crypto_amount", "0")
+            wallet_address = request.POST.get("wallet_address", "").strip()
+            tx_note = request.POST.get("crypto_note", "").strip()
+
+            try:
+                user = get_object_or_404(CustomUser, id=user_id)
+                amount = Decimal(amount_str)
+
+                if amount <= 0:
+                    messages.error(request, "Amount must be greater than zero.")
+                    return redirect("admin_panel")
+
+                # Get or create the wallet
+                wallet, created = CryptoWallet.objects.get_or_create(
+                    user=user,
+                    currency=currency,
+                    defaults={
+                        "wallet_address": wallet_address
+                        or f"{currency.lower()}_"
+                        + "".join(random.choices(string.ascii_lowercase + string.digits, k=32))
+                    },
+                )
+
+                # Update wallet address if provided
+                if wallet_address and not wallet.wallet_address:
+                    wallet.wallet_address = wallet_address
+
+                # Add the amount
+                wallet.balance += amount
+                wallet.save()
+
+                # Create transaction record
+                CryptoTransaction.objects.create(
+                    wallet=wallet,
+                    transaction_type="deposit",
+                    amount=amount,
+                    tx_hash="admin_" + "".join(random.choices(string.ascii_lowercase + string.digits, k=16)),
+                    note=tx_note or f"Admin deposit by {request.user.username}",
+                )
+
+                messages.success(request, f"Added {amount} {currency} to {user.display_name}'s wallet.")
+            except (ValueError, InvalidOperation):
+                messages.error(request, "Invalid crypto amount provided.")
+            return redirect("admin_panel")
+
+        elif action == "adjust_crypto":
+            wallet_id = request.POST.get("wallet_id")
+            new_balance_str = request.POST.get("new_crypto_balance", "0")
+
+            try:
+                wallet = get_object_or_404(CryptoWallet, id=wallet_id)
+                new_balance = Decimal(new_balance_str)
+
+                if new_balance < 0:
+                    messages.error(request, "Balance cannot be negative.")
+                    return redirect("admin_panel")
+
+                old_balance = wallet.balance
+                delta = new_balance - old_balance
+                wallet.balance = new_balance
+                wallet.save()
+
+                # Create transaction record
+                CryptoTransaction.objects.create(
+                    wallet=wallet,
+                    transaction_type="deposit" if delta > 0 else "withdrawal",
+                    amount=delta,
+                    tx_hash="admin_adjust_" + "".join(random.choices(string.ascii_lowercase + string.digits, k=12)),
+                    note=f"Admin adjustment from {old_balance} to {new_balance}",
+                )
+
+                messages.success(request, f"{wallet.currency} balance updated for {wallet.user.display_name}.")
+            except (ValueError, InvalidOperation):
+                messages.error(request, "Invalid balance amount provided.")
+            return redirect("admin_panel")
+
+    users = CustomUser.objects.filter(role="user").prefetch_related("bank_accounts", "crypto_wallets")
+    total_users = users.count()
+    total_accounts = BankAccount.objects.count()
+    total_transactions = Transaction.objects.count()
+    total_deposits = Transaction.objects.filter(amount__gt=0).aggregate(total=Sum("amount"))["total"] or 0
+    total_loans = Loan.objects.filter(status="active").count()
+    total_loan_amount = Loan.objects.filter(status="active").aggregate(total=Sum("outstanding_balance"))["total"] or 0
+    fake_accounts = FakeAccount.objects.select_related("created_by").order_by("account_name")
+    all_accounts = BankAccount.objects.select_related("user").order_by("user__first_name", "name")
+    recent_transactions = Transaction.objects.select_related("account__user").order_by("-date")[:20]
+
+    # Crypto totals
+    total_usdt = CryptoWallet.objects.filter(currency="USDT").aggregate(total=Sum("balance"))["total"] or 0
+    total_btc = CryptoWallet.objects.filter(currency="BTC").aggregate(total=Sum("balance"))["total"] or 0
+    crypto_wallets = CryptoWallet.objects.select_related("user").order_by("-balance")
+
+    # User status counts for quick overview
+    unverified_count = users.filter(is_verified=False).count()
+    verified_count = users.filter(is_verified=True).count()
+    blocked_count = users.filter(is_blocked=True).count()
+    inactive_count = users.filter(is_active=False).count()
+
+    context = {
+        "users": users,
+        "total_users": total_users,
+        "total_accounts": total_accounts,
+        "total_transactions": total_transactions,
+        "total_deposits": total_deposits,
+        "total_loans": total_loans,
+        "total_loan_amount": total_loan_amount,
+        "fake_accounts": fake_accounts,
+        "fake_accounts_count": fake_accounts.count(),
+        "all_accounts": all_accounts,
+        "recent_transactions": recent_transactions,
+        "transaction_categories": Transaction.CATEGORY_CHOICES,
+        "unverified_count": unverified_count,
+        "verified_count": verified_count,
+        "blocked_count": blocked_count,
+        "inactive_count": inactive_count,
+        "total_usdt": total_usdt,
+        "total_btc": total_btc,
+        "crypto_wallets": crypto_wallets,
+    }
+    return render(request, "banking/admin_panel.html", context)
+
+
+# ─── NEW VIEWS ─────────────────────────────────────────────────────────────────
+
+
+@login_required
+@block_if_blocked
+def loans_view(request):
+    loans = request.user.loans.all()
+    accounts = request.user.bank_accounts.filter(status="active")
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "apply":
+            loan_type = request.POST.get("loan_type", "personal")
+            amount_str = request.POST.get("amount", "0")
+            term = int(request.POST.get("term_months", 36))
+            purpose = request.POST.get("purpose", "")
+            account_id = request.POST.get("account_id")
+            try:
+                amount = Decimal(amount_str)
+                rate = Decimal("8.5")
+                # Monthly payment calculation (simple amortization)
+                monthly_rate = rate / 100 / 12
+                n = term
+                if monthly_rate > 0:
+                    monthly = amount * monthly_rate * (1 + monthly_rate) ** n / ((1 + monthly_rate) ** n - 1)
+                else:
+                    monthly = amount / n
+                account = get_object_or_404(BankAccount, id=account_id, user=request.user) if account_id else None
+                loan = Loan.objects.create(
+                    user=request.user,
+                    loan_type=loan_type,
+                    amount=amount,
+                    outstanding_balance=amount,
+                    interest_rate=rate,
+                    term_months=term,
+                    monthly_payment=monthly.quantize(Decimal("0.01")),
+                    purpose=purpose,
+                    disbursement_account=account,
+                    status="pending",
+                    next_payment_date=date.today() + timedelta(days=30),
+                )
+                if account:
+                    account.balance += amount
+                    account.available += amount
+                    account.save()
+                    loan.status = "active"
+                    loan.save()
+                    Transaction.objects.create(
+                        account=account,
+                        name=f"{loan.get_loan_type_display()} Disbursement",
+                        amount=amount,
+                        category="income",
+                    )
+                Notification.objects.create(
+                    user=request.user,
+                    title="Loan Application Received",
+                    message=f"Your {loan.get_loan_type_display()} application for ${amount:, .2f} is being processed.",
+                    notification_type="loan",
+                )
+                messages.success(request, f"Loan application submitted! ${amount:, .2f} disbursed to your account.")
+            except Exception:
+                logger.exception("Loan application failed during loan application")
+                messages.error(request, "Loan application failed. Please try again.")
+            return redirect("loans")
+
+        elif action == "pay":
+            loan_id = request.POST.get("loan_id")
+            account_id = request.POST.get("from_account")
+            pay_amount_str = request.POST.get("pay_amount", "0")
+            try:
+                loan = get_object_or_404(Loan, id=loan_id, user=request.user)
+                from_account = get_object_or_404(BankAccount, id=account_id, user=request.user)
+                pay_amount = Decimal(pay_amount_str)
+                if from_account.balance >= pay_amount:
+                    from_account.balance -= pay_amount
+                    from_account.available -= pay_amount
+                    from_account.save()
+                    loan.outstanding_balance = max(Decimal("0"), loan.outstanding_balance - pay_amount)
+                    if loan.outstanding_balance == 0:
+                        loan.status = "paid_off"
+                    else:
+                        loan.next_payment_date = date.today() + timedelta(days=30)
+                    loan.save()
+                    Transaction.objects.create(
+                        account=from_account,
+                        name=f"Loan Repayment: {loan.get_loan_type_display()}",
+                        amount=-pay_amount,
+                        category="bills",
+                    )
+                    messages.success(request, f"Loan payment of ${pay_amount:, .2f} processed.")
+                else:
+                    messages.error(request, "Insufficient funds.")
+            except (ValueError, InvalidOperation) as e:
+                logger.warning(f"Invalid loan payment amount from user {request.user.id}: {e}")
+                messages.error(request, "Invalid payment amount.")
+            except Exception as e:
+                logger.error(f"Loan payment failed for user {request.user.id}: {e}")
+                messages.error(request, "Payment failed.")
+            return redirect("loans")
+
+    context = {
+        "loans": loans,
+        "accounts": accounts,
+        "active_loans": loans.filter(status="active"),
+        "total_outstanding": loans.filter(status="active").aggregate(total=Sum("outstanding_balance"))["total"] or 0,
+    }
+    return render(request, "banking/loans.html", context)
+
+
+@login_required
+@block_if_blocked
+def beneficiaries_view(request):
+    beneficiaries = request.user.beneficiaries.all()
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "add":
+            try:
+                Beneficiary.objects.create(
+                    user=request.user,
+                    nickname=request.POST.get("nickname", ""),
+                    full_name=request.POST.get("full_name", ""),
+                    bank_name=request.POST.get("bank_name", ""),
+                    account_number=request.POST.get("account_number", ""),
+                    is_favorite=request.POST.get("is_favorite") == "on",
+                )
+                messages.success(request, "Beneficiary added successfully!")
+            except Exception as e:
+                logger.error(f"Failed to add beneficiary for user {request.user.id}: {e}")
+                messages.error(request, "Failed to add beneficiary.")
+
+        elif action == "delete":
+            ben_id = request.POST.get("ben_id")
+            ben = get_object_or_404(Beneficiary, id=ben_id, user=request.user)
+            ben.delete()
+            messages.success(request, "Beneficiary removed.")
+
+        elif action == "toggle_favorite":
+            ben_id = request.POST.get("ben_id")
+            ben = get_object_or_404(Beneficiary, id=ben_id, user=request.user)
+            ben.is_favorite = not ben.is_favorite
+            ben.save()
+
+        return redirect("beneficiaries")
+
+    context = {"beneficiaries": beneficiaries}
+    return render(request, "banking/beneficiaries.html", context)
+
+
+@login_required
+@block_if_blocked
+def savings_goals_view(request):
+    goals = request.user.savings_goals.all()
+    accounts = request.user.bank_accounts.filter(status="active")
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create":
+            try:
+                SavingsGoal.objects.create(
+                    user=request.user,
+                    name=request.POST.get("name", ""),
+                    category=request.POST.get("category", "other"),
+                    target_amount=Decimal(request.POST.get("target_amount", "0")),
+                    current_amount=Decimal(request.POST.get("initial_amount", "0") or "0"),
+                    deadline=request.POST.get("deadline") or None,
+                )
+                messages.success(request, "Savings goal created!")
+            except (ValueError, InvalidOperation) as e:
+                logger.warning(f"Invalid savings goal data from user {request.user.id}: {e}")
+                messages.error(request, "Invalid amount format.")
+            except Exception as e:
+                logger.error(f"Failed to create savings goal for user {request.user.id}: {e}")
+                messages.error(request, "Failed to create goal.")
+
+        elif action == "add_funds":
+            goal_id = request.POST.get("goal_id")
+            account_id = request.POST.get("from_account")
+            amount_str = request.POST.get("add_amount", "0")
+            try:
+                goal = get_object_or_404(SavingsGoal, id=goal_id, user=request.user)
+                from_account = get_object_or_404(BankAccount, id=account_id, user=request.user)
+                amount = Decimal(amount_str)
+                if from_account.balance >= amount:
+                    from_account.balance -= amount
+                    from_account.available -= amount
+                    from_account.save()
+                    goal.current_amount += amount
+                    if goal.current_amount >= goal.target_amount:
+                        goal.is_achieved = True
+                        messages.success(request, f'🎉 Congratulations! You reached your "{goal.name}" goal!')
+                        Notification.objects.create(
+                            user=request.user,
+                            title="Savings Goal Achieved! 🎉",
+                            message=f'You have reached your "{goal.name}" savings goal of ${goal.target_amount:, .2f}!',
+                            notification_type="promotion",
+                        )
+                    else:
+                        messages.success(request, f'${amount:, .2f} added to "{goal.name}".')
+                    goal.save()
+                    Transaction.objects.create(
+                        account=from_account,
+                        name=f"Savings Goal: {goal.name}",
+                        amount=-amount,
+                        category="transfer",
+                    )
+                else:
+                    messages.error(request, "Insufficient funds.")
+            except (ValueError, InvalidOperation) as e:
+                logger.warning(f"Invalid add funds amount from user {request.user.id}: {e}")
+                messages.error(request, "Invalid amount.")
+            except Exception as e:
+                logger.error(f"Failed to add funds to savings goal for user {request.user.id}: {e}")
+                messages.error(request, "Failed to add funds.")
+
+        elif action == "delete":
+            goal_id = request.POST.get("goal_id")
+            goal = get_object_or_404(SavingsGoal, id=goal_id, user=request.user)
+            goal.delete()
+            messages.success(request, "Savings goal deleted.")
+
+        return redirect("savings_goals")
+
+    total_saved = goals.aggregate(total=Sum("current_amount"))["total"] or Decimal("0")
+    total_target = goals.aggregate(total=Sum("target_amount"))["total"] or Decimal("0")
+    context = {
+        "goals": goals,
+        "accounts": accounts,
+        "total_saved": total_saved,
+        "total_target": total_target,
+        "achieved_count": goals.filter(is_achieved=True).count(),
+    }
+    return render(request, "banking/savings_goals.html", context)
+
+
+@login_required
+def notifications_view(request):
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "mark_read":
+            notif_id = request.POST.get("notif_id")
+            notif = get_object_or_404(Notification, id=notif_id, user=request.user)
+            notif.is_read = True
+            notif.save()
+        elif action == "mark_all_read":
+            request.user.notifications.filter(is_read=False).update(is_read=True)
+            messages.success(request, "All notifications marked as read.")
+        elif action == "delete":
+            notif_id = request.POST.get("notif_id")
+            notif = get_object_or_404(Notification, id=notif_id, user=request.user)
+            notif.delete()
+        return redirect("notifications")
+
+    notifications = request.user.notifications.all()
+    unread_count = notifications.filter(is_read=False).count()
+    context = {
+        "notifications": notifications,
+        "unread_count": unread_count,
+    }
+    return render(request, "banking/notifications.html", context)
+
+
+# ─── PASSWORD RESET ───────────────────────────────────────────────────────────
+
+
+def forgot_password_view(request):
+    """Request password reset - sends reset link via email."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    reset_link = None
+    if request.method == "POST":
+        email = request.POST.get("email", "").strip()
+        try:
+            user = CustomUser.objects.get(email=email)
+            # Generate token
+            import secrets
+
+            token = secrets.token_urlsafe(32)
+            expires_at = timezone.now() + timedelta(hours=24)
+
+            # Invalidate old tokens
+            PasswordResetToken.objects.filter(user=user).update(is_used=True)
+
+            # Create new token
+            PasswordResetToken.objects.create(
+                user=user,
+                token=token,
+                expires_at=expires_at,
+            )
+
+            # Build reset link
+            reset_link = request.build_absolute_uri(f"/reset-password/{token}/")
+
+            # Send email
+            from django.core.mail import send_mail
+            from django.conf import settings
+
+            try:
+                send_mail(
+                    subject="Offshore FinTech - Password Reset Request",
+                    message=f"""You requested a password reset for your Offshore FinTech account.
+
+Click the link below to reset your password:
+
+{reset_link}
+
+This link will expire in 24 hours.
+
+If you did not request this password reset, please ignore this email and ensure your account is secure.
+
+Best regards,
+Offshore FinTech Security Team""",
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
+            except Exception as e:
+                logger.error(f"Password reset email failed for {user.email}: {e}")
+
+            messages.success(request, f"✅ Password reset link sent to {email}")
+            reset_link = True  # Flag to show success message
+        except CustomUser.DoesNotExist:
+            messages.error(request, "No account found with that email address.")
+
+    return render(request, "banking/forgot_password.html", {"reset_link": reset_link})
+
+
+def reset_password_view(request, token):
+    """Reset password using token."""
+    try:
+        reset_token = PasswordResetToken.objects.get(token=token)
+        if not reset_token.is_valid:
+            messages.error(request, "This reset link has expired or already been used.")
+            return redirect("forgot_password")
+    except PasswordResetToken.DoesNotExist:
+        messages.error(request, "Invalid reset link.")
+        return redirect("forgot_password")
+
+    if request.method == "POST":
+        password1 = request.POST.get("password1", "")
+        password2 = request.POST.get("password2", "")
+
+        if password1 != password2:
+            messages.error(request, "Passwords do not match.")
+        elif len(password1) < 8:
+            messages.error(request, "Password must be at least 8 characters.")
+        else:
+            user = reset_token.user
+            user.set_password(password1)
+            user.save()
+            reset_token.is_used = True
+            reset_token.save()
+
+            Notification.objects.create(
+                user=user,
+                title="Password Changed",
+                message="Your password was successfully reset.",
+                notification_type="security",
+            )
+
+            messages.success(request, "✅ Password reset successful! You can now log in.")
+            return redirect("login")
+
+    return render(request, "banking/reset_password.html", {"token": token})
+
+
+# ─── EMAIL VERIFICATION ───────────────────────────────────────────────────────
+
+
+def verify_email_view(request, token):
+    """Verify email using token."""
+    try:
+        verification = EmailVerificationToken.objects.get(token=token)
+        if not verification.is_valid:
+            messages.error(request, "This verification link has expired or already been used.")
+            return redirect("login")
+
+        user = verification.user
+        user.email_verified = True
+        user.save()
+        verification.is_used = True
+        verification.save()
+
+        Notification.objects.create(
+            user=user,
+            title="Email Verified",
+            message="Your email address has been successfully verified.",
+            notification_type="system",
+        )
+
+        messages.success(request, "✅ Email verified successfully! You can now log in.")
+    except EmailVerificationToken.DoesNotExist:
+        messages.error(request, "Invalid verification link.")
+
+    return redirect("login")
+
+
+def resend_verification_view(request):
+    """Resend email verification link."""
+    if request.method == "POST":
+        email = request.POST.get("email", "").strip()
+        try:
+            user = CustomUser.objects.get(email=email)
+            if user.email_verified:
+                messages.info(request, "This email is already verified.")
+            else:
+                import secrets
+
+                token = secrets.token_urlsafe(32)
+                expires_at = timezone.now() + timedelta(hours=24)
+
+                EmailVerificationToken.objects.filter(user=user).update(is_used=True)
+                EmailVerificationToken.objects.create(
+                    user=user,
+                    token=token,
+                    expires_at=expires_at,
+                )
+
+                verify_link = request.build_absolute_uri(f"/verify-email/{token}/")
+
+                # Send verification email
+                from .email_utils import send_verification_email
+
+                try:
+                    send_verification_email(user, verify_link)
+                    messages.success(request, "✅ Verification email sent! Please check your inbox.")
+                except Exception as e:
+                    logger.error(f"Resend verification email failed for {user.email}: {e}")
+                    messages.success(request, f"✅ Verification link: {verify_link}")
+        except CustomUser.DoesNotExist:
+            messages.error(request, "No account found with that email.")
+
+    return render(request, "banking/resend_verification.html")
+
+
+# ─── CRYPTO DASHBOARD ─────────────────────────────────────────────────────────
+
+
+@login_required
+def crypto_view(request):
+    """User crypto wallet dashboard."""
+    wallets = request.user.crypto_wallets.all()
+    usdt_wallet = wallets.filter(currency="USDT").first()
+    btc_wallet = wallets.filter(currency="BTC").first()
+
+    # Get transactions for user's wallets
+    transactions = (
+        CryptoTransaction.objects.filter(wallet__user=request.user)
+        .select_related("wallet")
+        .order_by("-created_at")[:20]
+    )
+
+    # Calculate totals
+    total_usdt = usdt_wallet.balance if usdt_wallet else Decimal("0")
+    total_btc = btc_wallet.balance if btc_wallet else Decimal("0")
+    # Rough USD value (demo prices)
+    btc_price = Decimal("67000")  # Demo BTC price
+    total_value = total_usdt + (total_btc * btc_price)
+
+    context = {
+        "wallets": wallets,
+        "usdt_wallet": usdt_wallet,
+        "btc_wallet": btc_wallet,
+        "transactions": transactions,
+        "total_usdt": total_usdt,
+        "total_btc": total_btc,
+        "btc_price": btc_price,
+        "total_value": total_value,
+    }
+    return render(request, "banking/crypto.html", context)
+
+
+# ─── TRANSFER OTP ─────────────────────────────────────────────────────────────
+
+
+@login_required
+@block_if_blocked
+def verify_transfer_otp_view(request):
+    """Verify OTP for transfer - displays OTP on screen for demo."""
+    if request.method == "POST":
+        otp_input = request.POST.get("otp", "").strip()
+        otp_id = request.POST.get("otp_id")
+
+        if otp_id and otp_input:
+            try:
+                otp_record = TransferOTP.objects.get(id=otp_id, user=request.user)
+                if not otp_record.is_valid:
+                    messages.error(request, "OTP has expired. Please try the transfer again.")
+                    return redirect("transfer")
+
+                if otp_record.otp == otp_input:
+                    # OTP verified - process the transfer
+                    otp_record.is_used = True
+                    otp_record.save()
+                    transfer_data = otp_record.transfer_data
+
+                    # Execute transfer
+                    from_account = get_object_or_404(
+                        BankAccount, id=transfer_data["from_account_id"], user=request.user
+                    )
+                    amount = Decimal(transfer_data["amount"])
+                    to_name = transfer_data["to_name"]
+                    to_bank = transfer_data.get("to_bank", "")
+                    to_acc_num = transfer_data.get("to_account_number", "")
+                    note = transfer_data.get("note", "")
+                    transfer_type = transfer_data.get("transfer_type", "other")
+
+                    if transfer_type == "own":
+                        to_account = get_object_or_404(
+                            BankAccount, id=transfer_data["to_account_id"], user=request.user
+                        )
+                        to_name = to_account.name
+                        from_account.balance -= amount
+                        from_account.available -= amount
+                        from_account.save()
+                        to_account.balance += amount
+                        to_account.available += amount
+                        to_account.save()
+                        Transaction.objects.create(
+                            account=from_account,
+                            name=f"Transfer to {to_account.name}",
+                            amount=-amount,
+                            category="transfer",
+                        )
+                        Transaction.objects.create(
+                            account=to_account,
+                            name=f"Transfer from {from_account.name}",
+                            amount=amount,
+                            category="transfer",
+                        )
+                        Transfer.objects.create(
+                            from_account=from_account,
+                            to_name=to_account.name,
+                            amount=amount,
+                            note=note,
+                            status="completed",
+                        )
+                    else:
+                        from_account.balance -= amount
+                        from_account.available -= amount
+                        from_account.save()
+                        Transaction.objects.create(
+                            account=from_account, name=f"Transfer to {to_name}", amount=-amount, category="transfer"
+                        )
+                        Transfer.objects.create(
+                            from_account=from_account,
+                            to_name=to_name,
+                            to_bank=to_bank,
+                            to_account_number=to_acc_num,
+                            amount=amount,
+                            note=note,
+                            status="completed",
+                        )
+
+                    Notification.objects.create(
+                        user=request.user,
+                        title="Transfer Completed",
+                        message=f"Your transfer of ${amount:, .2f} to {to_name} was verified and completed.",
+                        notification_type="transaction",
+                    )
+
+                    request.session["transfer_success"] = {
+                        "amount": str(amount),
+                        "to_name": to_name,
+                        "to_bank": to_bank,
+                        "to_acc_num": to_acc_num,
+                        "from_account": from_account.name,
+                        "transfer_type": transfer_type,
+                        "completed_at": timezone.now().strftime("%B %d, %Y, %I:%M %p"),
+                    }
+                    messages.success(request, "✅ OTP verified! Transfer completed.")
+                    return redirect("transfer_success")
+                else:
+                    messages.error(request, "❌ Invalid OTP. Please try again.")
+            except TransferOTP.DoesNotExist:
+                messages.error(request, "OTP session not found. Please try the transfer again.")
+                return redirect("transfer")
+
+    # If GET or failed verification, redirect to transfer
+    return redirect("transfer")
+
+
+@login_required
+def security_view(request):
+    login_history = request.user.login_activities.all()[:20]
+    context = {
+        "login_history": login_history,
+    }
+    return render(request, "banking/security.html", context)
+
+
+@login_required
+def statement_view(request):
+    accounts = request.user.bank_accounts.all()
+    account_id = request.GET.get("account")
+    month = request.GET.get("month", timezone.now().strftime("%Y-%m"))
+
+    selected_account = None
+    transactions = Transaction.objects.none()
+
+    try:
+        year, mon = map(int, month.split("-"))
+        if account_id:
+            selected_account = get_object_or_404(BankAccount, id=account_id, user=request.user)
+            transactions = Transaction.objects.filter(
+                account=selected_account,
+                date__year=year,
+                date__month=mon,
+            ).order_by("date")
+        elif accounts.exists():
+            selected_account = accounts.first()
+            transactions = Transaction.objects.filter(
+                account=selected_account,
+                date__year=year,
+                date__month=mon,
+            ).order_by("date")
+    except (ValueError, AttributeError) as e:
+        # Invalid date/account params - use defaults (already set above)
+        logger.debug(f"Statement view using defaults due to: {e}")
+
+    credits = transactions.filter(amount__gt=0).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    debits = abs(transactions.filter(amount__lt=0).aggregate(total=Sum("amount"))["total"] or Decimal("0"))
+
+    # Generate months list for selector
+    months = []
+    now = timezone.now()
+    for i in range(12):
+        d = now - timedelta(days=30 * i)
+        months.append(d.strftime("%Y-%m"))
+
+    context = {
+        "accounts": accounts,
+        "selected_account": selected_account,
+        "transactions": transactions,
+        "month": month,
+        "months": months,
+        "credits": credits,
+        "debits": debits,
+        "net": credits - debits,
+    }
+    return render(request, "banking/statement.html", context)
+
+
+@login_required
+@block_if_blocked
+def chequebook_view(request):
+
+    if request.method == "POST":
+        account_id = request.POST.get("account")
+        leaves = int(request.POST.get("leaves", 25))
+        address = request.POST.get("delivery_address", "")
+        try:
+            account = get_object_or_404(BankAccount, id=account_id, user=request.user)
+            tracking = f"GB{random.randint(100000, 999999)}"
+            ChequeBookRequest.objects.create(
+                user=request.user,
+                account=account,
+                leaves=leaves,
+                delivery_address=address,
+                tracking_number=tracking,
+                status="processing",
+            )
+            messages.success(request, f"Cheque book request submitted. Tracking: {tracking}")
+        except ValueError as e:
+            logger.warning(f"Invalid chequebook request data from user {request.user.id}: {e}")
+            messages.error(request, "Invalid request data.")
+        except Exception as e:
+            logger.error(f"Chequebook request failed for user {request.user.id}: {e}")
+            messages.error(request, "Request failed. Please try again.")
+        return redirect("chequebook")
+
+
+@login_required
+@block_if_blocked
+def deposit_request_view(request):
+    """User can submit a deposit request with screenshot."""
+    from .models import DepositRequest
+
+    if request.method == "POST":
+        try:
+            account_id = request.POST.get("account_id")
+            amount = Decimal(request.POST.get("amount", "0"))
+            currency = request.POST.get("currency", "USD")
+            payment_method = request.POST.get("payment_method", "bank_transfer")
+            reference = request.POST.get("reference", "")
+            notes = request.POST.get("notes", "")
+            screenshot = request.FILES.get("screenshot")
+
+            if amount <= 0:
+                messages.error(request, "❌ Amount must be greater than zero.")
+                return redirect("deposit_request")
+
+            account = None
+            if account_id:
+                account = BankAccount.objects.filter(id=account_id, user=request.user).first()
+            else:
+                account = BankAccount.objects.filter(user=request.user).first()
+
+            # Create deposit request
+            deposit = DepositRequest.objects.create(
+                user=request.user,
+                account=account,
+                amount=amount,
+                currency=currency,
+                payment_method=payment_method,
+                reference_number=reference,
+                screenshot=screenshot,
+                notes=notes,
+                status="pending",
+            )
+
+            # Send notification to admin
+            from .email_utils import notify_admin_deposit_request
+
+            try:
+                notify_admin_deposit_request(deposit)
+            except Exception as e:
+                logger.error(f"Failed to send deposit notification: {e}")
+
+            # Notify user
+            Notification.objects.create(
+                user=request.user,
+                title="Deposit Request Submitted",
+                message=(
+                    f"Your deposit request for {currency} {amount:,.2f} has been submitted "
+                    "and is pending verification."
+                ),
+                notification_type="transaction",
+            )
+
+            success_msg = (
+                f"✅ Deposit request for {currency} {amount:,.2f} submitted successfully! "
+                "Awaiting admin verification."
+            )
+            messages.success(request, success_msg)
+            return redirect("deposit_history")
+
+        except (ValueError, InvalidOperation):
+            messages.error(request, "❌ Invalid amount.")
+        except Exception as e:
+            logger.error(f"Deposit request failed: {e}")
+            messages.error(request, "❌ Deposit request failed. Please try again.")
+        return redirect("deposit_request")
+
+    # GET request - show form
+    accounts = BankAccount.objects.filter(user=request.user)
+    return render(request, "banking/deposit_request.html", {"accounts": accounts})
+
+
+@login_required
+def deposit_history_view(request):
+    """View user's deposit history."""
+    from .models import DepositRequest
+
+    deposits = DepositRequest.objects.filter(user=request.user).order_by("-created_at")
+    return render(request, "banking/deposit_history.html", {"deposits": deposits})
+
+
+@login_required
+@block_if_blocked
+def support_ticket_view(request):
+    """User can submit a support ticket with screenshot."""
+    from .models import SupportTicket
+
+    if request.method == "POST":
+        try:
+            subject = request.POST.get("subject", "").strip()
+            message = request.POST.get("message", "").strip()
+            priority = request.POST.get("priority", "medium")
+            screenshot = request.FILES.get("screenshot")
+
+            if not subject or not message:
+                messages.error(request, "❌ Subject and message are required.")
+                return redirect("support")
+
+            # Create support ticket
+            ticket = SupportTicket.objects.create(
+                user=request.user,
+                subject=subject,
+                message=message,
+                screenshot=screenshot,
+                priority=priority,
+                status="open",
+            )
+
+            # Send notification to admin
+            from .email_utils import notify_admin_support_message
+
+            try:
+                notify_admin_support_message(ticket)
+            except Exception as e:
+                logger.error(f"Failed to send support ticket notification: {e}")
+
+            # Notify user
+            Notification.objects.create(
+                user=request.user,
+                title="Support Ticket Created",
+                message=f"Your support ticket #{ticket.id} has been submitted. We will respond shortly.",
+                notification_type="system",
+            )
+
+            messages.success(
+                request, f"✅ Support ticket #{ticket.id} submitted successfully! We will get back to you soon."
+            )
+            return redirect("support_tickets")
+
+        except Exception as e:
+            logger.error(f"Support ticket creation failed: {e}")
+            messages.error(request, "❌ Failed to submit ticket. Please try again.")
+        return redirect("support")
+
+    # GET request - show form
+    return render(request, "banking/support.html")
+
+
+@login_required
+def support_tickets_view(request):
+    """View user's support tickets."""
+    from .models import SupportTicket
+
+    tickets = SupportTicket.objects.filter(user=request.user).order_by("-created_at")
+    return render(request, "banking/support_tickets.html", {"tickets": tickets})
+
+
+def admin_required(view_func):
+    """Decorator to check if user is admin."""
+
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect("login")
+        if not request.user.is_staff and not request.user.is_superuser:
+            messages.error(request, "⛔ Access denied. Admin privileges required.")
+            return redirect("dashboard")
+        return view_func(request, *args, **kwargs)
+
+    return wrapper
+
+
+@admin_required
+def admin_verify_deposit_view(request, deposit_id):
+    """Admin can verify and approve/reject deposits."""
+    from .models import DepositRequest
+
+    deposit = get_object_or_404(DepositRequest, id=deposit_id)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        admin_notes = request.POST.get("admin_notes", "")
+
+        if action == "approve":
+            # Approve deposit and credit account
+            deposit.status = "approved"
+            deposit.verified_by = request.user
+            deposit.verified_at = timezone.now()
+            deposit.admin_notes = admin_notes
+            deposit.save()
+
+            # Credit the account
+            if deposit.account:
+                deposit.account.balance += deposit.amount
+                deposit.account.available += deposit.amount
+                deposit.account.save()
+
+                # Create transaction record
+                Transaction.objects.create(
+                    user=deposit.user,
+                    account=deposit.account,
+                    transaction_type="deposit",
+                    amount=deposit.amount,
+                    description=f"Deposit verified by admin - Ref: {deposit.reference_number}",
+                    balance_after=deposit.account.balance,
+                )
+
+            # Notify user
+            Notification.objects.create(
+                user=deposit.user,
+                title="Deposit Approved ✅",
+                message=(
+                    f"Your deposit of {deposit.currency} {deposit.amount:,.2f} has been verified "
+                    "and credited to your account."
+                ),
+                notification_type="transaction",
+            )
+
+            messages.success(
+                request,
+                (
+                    f"✅ Deposit approved and {deposit.currency} {deposit.amount:,.2f} "
+                    "credited to user account."
+                ),
+            )
+
+        elif action == "reject":
+
+            deposit.status = "rejected"
+            deposit.verified_by = request.user
+            deposit.verified_at = timezone.now()
+            deposit.admin_notes = admin_notes
+            deposit.save()
+
+            # Notify user
+            Notification.objects.create(
+                user=deposit.user,
+                title="Deposit Rejected ❌",
+                message=(
+                    f"Your deposit request for {deposit.currency} {deposit.amount:,.2f} was rejected. "
+                    "Please contact support for details."
+                ),
+                notification_type="transaction",
+            )
+
+            messages.warning(request, "Deposit rejected.")
+
+        return redirect("admin_deposits")
+
+    return render(request, "banking/admin_verify_deposit.html", {"deposit": deposit})
+
+
+@admin_required
+def admin_deposits_view(request):
+    """Admin view for all deposit requests."""
+    from .models import DepositRequest
+
+    status_filter = request.GET.get("status", "pending")
+    if status_filter == "all":
+        deposits = DepositRequest.objects.all().order_by("-created_at")
+    else:
+        deposits = DepositRequest.objects.filter(status=status_filter).order_by("-created_at")
+
+    return render(
+        request,
+        "banking/admin_deposits.html",
+        {
+            "deposits": deposits,
+            "status_filter": status_filter,
+        },
+    )
+
+
+@admin_required
+def admin_support_view(request, ticket_id):
+    """Admin can view and respond to support tickets."""
+    from .models import SupportTicket
+
+    ticket = get_object_or_404(SupportTicket, id=ticket_id)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "respond":
+            response = request.POST.get("response", "").strip()
+            new_status = request.POST.get("status", ticket.status)
+
+            if response:
+                ticket.admin_response = response
+                ticket.responded_by = request.user
+                ticket.responded_at = timezone.now()
+                ticket.status = new_status
+                ticket.save()
+
+                # Notify user
+                Notification.objects.create(
+                    user=ticket.user,
+                    title=f"Support Ticket #{ticket.id} Updated",
+                    message=f"Your support ticket has been updated. Status: {ticket.get_status_display()}",
+                    notification_type="system",
+                )
+
+                messages.success(request, "Response sent successfully.")
+            else:
+                messages.error(request, "Response cannot be empty.")
+
+        elif action == "close":
+            ticket.status = "closed"
+            ticket.save()
+            messages.success(request, "Ticket closed.")
+
+        return redirect("admin_support_tickets")
+
+    return render(request, "banking/admin_support_ticket.html", {"ticket": ticket})
+
+
+@admin_required
+def admin_support_tickets_view(request):
+    """Admin view for all support tickets."""
+    from .models import SupportTicket
+
+    status_filter = request.GET.get("status", "open")
+    if status_filter == "all":
+        tickets = SupportTicket.objects.all().order_by("-created_at")
+    else:
+        tickets = SupportTicket.objects.filter(status=status_filter).order_by("-created_at")
+
+    return render(
+        request,
+        "banking/admin_support_tickets.html",
+        {
+            "tickets": tickets,
+            "status_filter": status_filter,
+        },
+    )
+
+
+# ─── FAKE ACCOUNT LOOKUP API ─────────────────────────────────────────────────
+
+
+@login_required
+def lookup_account_api(request):
+    """
+    GET /dashboard/api/lookup-account/?account_number=<number>
+    Returns JSON: {found: bool, account_name?: str, bank_name?: str}
+
+    Used by the Transfer form to automatically display the recipient name
+    when the user enters an account number that matches the admin-managed
+    FakeAccount directory.
+    """
+    account_number = request.GET.get("account_number", "").strip()
+    if not account_number:
+        return JsonResponse({"found": False})
+
+    try:
+        fa = FakeAccount.objects.get(account_number=account_number, is_active=True)
+        return JsonResponse(
+            {
+                "found": True,
+                "account_name": fa.account_name,
+                "bank_name": fa.bank_name,
+            }
+        )
+    except FakeAccount.DoesNotExist:
+        return JsonResponse({"found": False})
+
+
+# ─── KYC VIEWS ────────────────────────────────────────────────────────────────
+
+
+@login_required
+def kyc_view(request):
+    """KYC document management page."""
+    documents = request.user.kyc_documents.all()
+
+    # Define required documents
+    required_docs = [
+        ("passport", "Valid Passport", "Government-issued passport with at least 6 months validity"),
+        ("proof_of_address", "Proof of Address", "Utility bill or bank statement (less than 3 months old)"),
+        ("selfie", "Selfie Verification", "Clear photo of yourself holding your ID"),
+        ("income_proof", "Proof of Income", "Recent payslip, tax return, or bank statement"),
+        ("signature", "Specimen Signature", "Your signature on a white background"),
+    ]
+
+    # Check which documents have been uploaded and their status
+    doc_status = {}
+    for doc_type, name, desc in required_docs:
+        doc = documents.filter(document_type=doc_type).first()
+        doc_status[doc_type] = {
+            "name": name,
+            "description": desc,
+            "document": doc,
+            "status": doc.status if doc else "not_uploaded",
+        }
+
+    # Calculate overall progress
+    approved_count = documents.filter(status="approved").count()
+    total_required = len(required_docs)
+    progress = int((approved_count / total_required) * 100) if total_required > 0 else 0
+
+    context = {
+        "documents": documents,
+        "doc_status": doc_status,
+        "required_docs": required_docs,
+        "progress": progress,
+        "approved_count": approved_count,
+        "total_required": total_required,
+    }
+    return render(request, "banking/kyc.html", context)
+
+
+@login_required
+def kyc_upload_view(request):
+    """Handle KYC document upload."""
+    if request.method == "POST":
+        doc_type = request.POST.get("document_type")
+        uploaded_file = request.FILES.get("document")
+
+        if not doc_type or not uploaded_file:
+            messages.error(request, "Please select a document type and file.")
+            return redirect("kyc")
+
+        # Check file size (max 10MB)
+        if uploaded_file.size > 10 * 1024 * 1024:
+            messages.error(request, "File size must be less than 10MB.")
+            return redirect("kyc")
+
+        # Check file type
+        allowed_types = ["image/jpeg", "image/png", "image/jpg", "application/pdf"]
+        if uploaded_file.content_type not in allowed_types:
+            messages.error(request, "Only JPG, PNG, and PDF files are allowed.")
+            return redirect("kyc")
+
+        # Delete existing document of same type if exists
+        KYCDocument.objects.filter(user=request.user, document_type=doc_type).delete()
+
+        # Create new document
+        KYCDocument.objects.create(
+            user=request.user,
+            document_type=doc_type,
+            file=uploaded_file,
+            file_name=uploaded_file.name,
+        )
+
+        # Update user KYC status if first upload
+        if request.user.kyc_status == "not_started":
+            request.user.kyc_status = "pending"
+            request.user.kyc_submitted_at = timezone.now()
+            request.user.save()
+
+        messages.success(request, "Document uploaded successfully. It will be reviewed shortly.")
+
+        Notification.objects.create(
+            user=request.user,
+            title="Document Uploaded",
+            message=f'Your {doc_type.replace("_", " ")} has been submitted for verification.',
+            notification_type="system",
+        )
+
+    return redirect("kyc")
+
+
+# ─── ACCOUNT OPENING ──────────────────────────────────────────────────────────
+
+
+@login_required
+def open_account_view(request):
+    """Open a new bank account - choose tier and currency."""
+    tiers = AccountTier.objects.filter(is_active=True)
+
+    if request.method == "POST":
+        tier_id = request.POST.get("tier")
+        currency = request.POST.get("currency", "USD")
+        account_type = request.POST.get("account_type", "checking")
+
+        try:
+            tier = AccountTier.objects.get(id=tier_id, is_active=True)
+        except AccountTier.DoesNotExist:
+            messages.error(request, "Invalid account tier selected.")
+            return redirect("open_account")
+
+        # Check if currency is supported
+        if currency not in tier.currency_list:
+            messages.error(request, f"{currency} is not supported for {tier.name}.")
+            return redirect("open_account")
+
+        # Generate account details
+        account_num = f"{random.randint(1000, 9999)}-{random.randint(1000, 9999)}-{random.randint(1000, 9999)}"
+        iban = f"GB{random.randint(10, 99)}OBSB{random.randint(10000000, 99999999)}{random.randint(10000000, 99999999)}"
+        swift = "OBSBGB2L"
+        sort_code = f"{random.randint(10, 99)}-{random.randint(10, 99)}-{random.randint(10, 99)}"
+
+        # Create account
+        account = BankAccount.objects.create(
+            user=request.user,
+            tier=tier,
+            name=f"{tier.name} ({currency})",
+            account_number=account_num,
+            account_type=account_type,
+            currency=currency,
+            balance=Decimal("0.00"),
+            available=Decimal("0.00"),
+            interest_rate=Decimal("0.50"),
+            iban=iban,
+            swift_bic=swift,
+            sort_code=sort_code,
+        )
+
+        Notification.objects.create(
+            user=request.user,
+            title="New Account Opened",
+            message=f"Your {tier.name} in {currency} has been created. Minimum deposit: {tier.min_opening_deposit}",
+            notification_type="system",
+        )
+
+        messages.success(
+            request, (f"Account opened successfully! Please fund with minimum {currency} "
+                      f"{tier.min_opening_deposit:,.2f}"))
+        return redirect("account_detail", account_id=account.id)
+
+    context = {
+        "tiers": tiers,
+        "currencies": BankAccount.CURRENCY_CHOICES,
+    }
+    return render(request, "banking/open_account.html", context)
+
+
+@login_required
+def account_detail_view(request, account_id):
+    """View detailed account information including IBAN/SWIFT."""
+    account = get_object_or_404(BankAccount, id=account_id, user=request.user)
+    transactions = Transaction.objects.filter(account=account).order_by("-date")[:20]
+
+    context = {
+        "account": account,
+        "transactions": transactions,
+    }
+    return render(request, "banking/account_detail.html", context)

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>{% block title %}Offshore FinTech{% endblock %}</title>
+  
+  <!-- PWA Meta Tags -->
+  <meta name="theme-color" content="#00A94F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Offshore FinTech" />
+  <meta name="application-name" content="Offshore FinTech" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Offshore FinTech - Your trusted financial management platform" />
+  {% load static %}
+  
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="{% static 'manifest.json' %}" />
+  
+  <!-- App Icons -->
+  <link rel="icon" type="image/png" href="{% static 'icons/favicon.png' %}" />
+  <link rel="icon" type="image/x-icon" href="{% static 'icons/favicon.ico' %}" />
+  <link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}" />
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            offshorebank: {
+              50: '#f0fdf4', 100: '#dcfce7', 200: '#bbf7d0',
+              300: '#86efac', 400: '#4ade80', 500: '#00A94F',
+              600: '#16a34a', 700: '#15803d', 800: '#166534', 900: '#14532d',
+            },
+            gold: {
+              400: '#fbbf24', 500: '#f59e0b', 600: '#d97706',
+            },
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Enhanced CSS -->
+  <link rel="stylesheet" href="{% static 'enhanced.css' %}">
+  
+  <style>
+    .sidebar-link.active { background: linear-gradient(to right, #00A94F, #68b631); color: white; }
+    .card-gradient { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); }
+    /* PWA Install Banner */
+    .pwa-install-banner {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      animation: slideUp 0.3s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateX(-50%) translateY(100px); opacity: 0; }
+      to { transform: translateX(-50%) translateY(0); opacity: 1; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% block body %}{% endblock %}
+  
+  <!-- PWA Install Banner -->
+  <div id="pwa-install-banner" class="pwa-install-banner hidden">
+    <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 p-4 flex items-center gap-4 max-w-sm mx-4">
+      <div class="w-12 h-12 bg-gradient-to-br from-green-500 to-green-400 rounded-xl flex items-center justify-center text-white text-xl font-bold flex-shrink-0">O</div>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-gray-800 text-sm">Install Offshore FinTech</p>
+        <p class="text-xs text-gray-500">Add to home screen for quick access</p>
+      </div>
+      <button onclick="installPWA()" class="px-4 py-2 bg-green-500 text-white rounded-xl text-sm font-medium hover:bg-green-600 transition flex-shrink-0">Install</button>
+      <button onclick="dismissInstall()" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+    </div>
+  </div>
+  
+  <!-- PWA Service Worker Registration -->
+  <script>
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/static/sw.js')
+          .then(reg => console.log('SW registered'))
+          .catch(err => console.log('SW registration failed:', err));
+      });
+    }
+    
+    // PWA Install Prompt
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      // Show install banner after 3 seconds if not dismissed before
+      if (!localStorage.getItem('pwa-install-dismissed')) {
+        setTimeout(() => {
+          document.getElementById('pwa-install-banner').classList.remove('hidden');
+        }, 3000);
+      }
+    });
+    
+    function installPWA() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((choice) => {
+          if (choice.outcome === 'accepted') {
+            console.log('PWA installed');
+          }
+          deferredPrompt = null;
+          document.getElementById('pwa-install-banner').classList.add('hidden');
+        });
+      }
+    }
+    
+    function dismissInstall() {
+      document.getElementById('pwa-install-banner').classList.add('hidden');
+      localStorage.setItem('pwa-install-dismissed', 'true');
+    }
+    
+    // Detect if running as installed PWA
+    if (window.matchMedia('(display-mode: standalone)').matches) {
+      document.body.classList.add('pwa-standalone');
+    }
+  </script>
+  
+  <!-- Tawk.to Live Chat Widget - Embedded -->
+  <div id='tawk_69c1f2a729e9681c3d64de5d'></div>
+  <script type="text/javascript">
+    var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date(); 
+    Tawk_API.embedded='tawk_69c1f2a729e9681c3d64de5d';
+    (function(){
+      var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
+      s1.async=true;
+      s1.src='https://embed.tawk.to/69c1f2a729e9681c3d64de5d/1jntqa9f6';
+      s1.charset='UTF-8';
+      s1.setAttribute('crossorigin','*');
+      s0.parentNode.insertBefore(s1,s0);
+    })();
+  </script>
+</body>
+</html>
