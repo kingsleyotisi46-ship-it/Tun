@@ -79,8 +79,6 @@ self.addEventListener('push', (event) => {
     const data = event.data.json();
     self.registration.showNotification(data.title || 'Offshore Bank', {
       body: data.body || 'You have a new notification',
-      icon: '/static/icons/icon-192.png',
-      badge: '/static/icons/icon-72.png',
       vibrate: [100, 50, 100],
       data: { url: data.url || '/dashboard/notifications/' }
     });
