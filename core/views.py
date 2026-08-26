@@ -1,9 +1,44 @@
 from django.shortcuts import render
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 
 
 def health_view(request):
     return JsonResponse({"status": "ok"})
+
+
+def robots_view(request):
+    sitemap_url = request.build_absolute_uri("/sitemap.xml")
+    return HttpResponse(
+        f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /admin-login/\n"
+        f"Disallow: /dashboard/\nDisallow: /login/\nDisallow: /register/\n"
+        f"Sitemap: {sitemap_url}\n",
+        content_type="text/plain",
+    )
+
+
+def sitemap_view(request):
+    public_paths = (
+        "/",
+        "/about/",
+        "/personal/",
+        "/business/",
+        "/credit-cards/",
+        "/loans/",
+        "/rates/",
+        "/contact/",
+        "/privacy/",
+        "/terms/",
+    )
+    urls = "\n".join(
+        f"  <url><loc>{request.build_absolute_uri(path)}</loc></url>" for path in public_paths
+    )
+    return HttpResponse(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{urls}\n"
+        "</urlset>\n",
+        content_type="application/xml",
+    )
 
 
 def home_view(request):

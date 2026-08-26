@@ -2,6 +2,8 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("robots.txt", views.robots_view, name="robots"),
+    path("sitemap.xml", views.sitemap_view, name="sitemap"),
     path("health/", views.health_view, name="health"),
     path("", views.home_view, name="home"),
     path("about/", views.about_view, name="about"),
