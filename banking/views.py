@@ -302,6 +302,12 @@ def register_view(request):
                     "form": RegisterForm(),
                     "verification_link": True,
                     "registered_email": user.email,
+                    "trustpilot_invitation": {
+                        "recipientEmail": user.email,
+                        "recipientName": user.get_full_name(),
+                        "referenceId": user.account_number,
+                        "source": "InvitationScript",
+                    },
                 },
             )
     else:
