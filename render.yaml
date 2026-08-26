@@ -36,7 +36,7 @@ services:
         value: "s21kTEVOutkSSaP3LIYJUKyj8u+iDBW+tlvmIQX4bY8="
       
       - key: ALLOWED_HOSTS
-        value: ".onrender.com offshorefintech.com www.offshorefintech.com localhost 127.0.0.1"
+        value: ".onrender.com offshorefintech.com www.offshorefintech.com offshorebank.us www.offshorebank.us localhost 127.0.0.1"
       
       # Security Headers & Settings
       - key: SECURE_SSL_REDIRECT
@@ -110,4 +110,4 @@ services:
       
       # Render Specific
       - key: RENDER_EXTERNAL_HOSTNAME
-        value: "offshorefintech.onrender.com"
+        value: "offshorebank.us"

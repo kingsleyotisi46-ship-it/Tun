@@ -10,7 +10,8 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-offshorebank-dev-key-
 DEBUG = os.environ.get("DEBUG", "True") == "True"
 
 ALLOWED_HOSTS = os.environ.get(
-    "ALLOWED_HOSTS", "localhost 127.0.0.1 0.0.0.0 10.1.0.127 testserver .offshorefintech.com"
+    "ALLOWED_HOSTS",
+    "localhost 127.0.0.1 0.0.0.0 10.1.0.127 testserver .offshorefintech.com .offshorebank.us",
 ).split()
 
 INSTALLED_APPS = [
@@ -139,6 +140,8 @@ if not DEBUG:
         "https://offshorebank.onrender.com",
         "https://offshorefintech.com",
         "https://www.offshorefintech.com",
+        "https://offshorebank.us",
+        "https://www.offshorebank.us",
     ]
 
     # Render terminates TLS at the edge and forwards as HTTP internally.

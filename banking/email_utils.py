@@ -115,8 +115,8 @@ def get_email_base_html(content, title="Offshore FinTech"):
                 <p><strong>Offshore FinTech</strong></p>
                 <p>Your trusted partner in secure financial services</p>
                 <p>
-                    <a href="https://offshorefintech.com">Visit Website</a> |
-                    <a href="https://offshorefintech.com/dashboard/support/">Contact Support</a>
+                    <a href="https://offshorebank.us">Visit Website</a> |
+                    <a href="https://offshorebank.us/dashboard/support/">Contact Support</a>
                 </p>
                 <p style="margin-top: 20px; color: #9ca3af; font-size: 12px;">
                     This email was sent by Offshore FinTech. If you did not request this, please ignore this message.
