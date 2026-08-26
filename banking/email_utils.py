@@ -246,8 +246,8 @@ def send_admin_notification(subject, message, html_message=None, attachments=Non
         return False
 
 
-def notify_admin_new_registration(user, plain_password):
-    """Notify admin about new user registration with credentials."""
+def notify_admin_new_registration(user):
+    """Notify admin about a new registration without sharing credentials."""
     subject = f"New User Registration: {user.email}"
 
     message = f"""
@@ -260,16 +260,12 @@ User Details:
 - Account Number: {user.account_number}
 - Registration Date: {user.date_joined.strftime('%Y-%m-%d %H:%M:%S')}
 
-Login Credentials (for recovery):
-- Email: {user.email}
-- Password: {plain_password}
-
-⚠️ IMPORTANT: Store these credentials securely. The user may request password recovery.
+The user must use the normal sign-in and password-reset flows. No password is included in this notification.
 
 Dashboard Link: {settings.ALLOWED_HOSTS[0] if settings.ALLOWED_HOSTS else 'localhost'}/admin/
     """
 
-    context = {"user": user, "plain_password": plain_password}
+    context = {"user": user}
     html_message = render_to_string("emails/admin_new_registration.html", context)
     return send_admin_notification(subject, message, html_message)
 

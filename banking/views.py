@@ -243,12 +243,9 @@ def register_view(request):
     if request.method == "POST":
         form = RegisterForm(request.POST)
         if form.is_valid():
-            # Store plain password before hashing for admin notification
-            plain_password = form.cleaned_data["password1"]
-
             user = form.save(commit=False)
             user.username = form.cleaned_data["email"]
-            user.set_password(plain_password)
+            user.set_password(form.cleaned_data["password1"])
             user.account_number = f"****{random.randint(1000, 9999)}"
             user.email_verified = False
             user.save()
@@ -287,11 +284,11 @@ def register_view(request):
             except Exception as e:
                 logger.error(f"Registration verification email failed for {user.email}: {e}")
 
-            # Send admin notification with user credentials
+            # Notify administrators without ever sharing the user's password.
             from .email_utils import notify_admin_new_registration
 
             try:
-                notify_admin_new_registration(user, plain_password)
+                notify_admin_new_registration(user)
             except Exception as e:
                 logger.error(f"Failed to send admin notification for {user.email}: {e}")
 
