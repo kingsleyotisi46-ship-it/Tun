@@ -1,0 +1,10 @@
+<h2>Loan application received</h2>
+<p>Hello <strong>{{ loan.user.get_full_name|default:loan.user.email }}</strong>,</p>
+<p>Your loan application has been recorded and is being reviewed.</p>
+<div class="info-box">
+    <p><strong>Product:</strong> {{ loan.get_loan_type_display }}</p>
+    <p><strong>Amount:</strong> ${{ loan.amount }}</p>
+    <p><strong>Term:</strong> {{ loan.term_months }} months</p>
+    <p><strong>Status:</strong> {{ loan.get_status_display }}</p>
+</div>
+<p>Approval, pricing, and disbursement are subject to eligibility and review.</p>

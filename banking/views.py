@@ -1333,6 +1333,10 @@ def loans_view(request):
                     message=f"Your {loan.get_loan_type_display()} application for ${amount:, .2f} is being processed.",
                     notification_type="loan",
                 )
+                from .email_utils import notify_admin_loan_application, send_loan_application_email
+
+                notify_admin_loan_application(loan)
+                send_loan_application_email(loan)
                 messages.success(request, f"Loan application submitted! ${amount:, .2f} disbursed to your account.")
             except Exception:
                 logger.exception("Loan application failed during loan application")
@@ -1363,6 +1367,9 @@ def loans_view(request):
                         amount=-pay_amount,
                         category="bills",
                     )
+                    from .email_utils import send_loan_payment_email
+
+                    send_loan_payment_email(loan, pay_amount)
                     messages.success(request, f"Loan payment of ${pay_amount:, .2f} processed.")
                 else:
                     messages.error(request, "Insufficient funds.")
@@ -1996,6 +2003,10 @@ def deposit_request_view(request):
             except Exception as e:
                 logger.error(f"Failed to send deposit notification: {e}")
 
+            from .email_utils import send_deposit_submitted_email
+
+            send_deposit_submitted_email(deposit)
+
             # Notify user
             Notification.objects.create(
                 user=request.user,
@@ -2161,6 +2172,9 @@ def admin_verify_deposit_view(request, deposit_id):
                 ),
                 notification_type="transaction",
             )
+            from .email_utils import send_deposit_status_email
+
+            send_deposit_status_email(deposit, approved=True)
 
             messages.success(
                 request,
@@ -2188,6 +2202,9 @@ def admin_verify_deposit_view(request, deposit_id):
                 ),
                 notification_type="transaction",
             )
+            from .email_utils import send_deposit_status_email
+
+            send_deposit_status_email(deposit, approved=False)
 
             messages.warning(request, "Deposit rejected.")
 

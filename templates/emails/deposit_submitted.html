@@ -1,0 +1,10 @@
+<h2>Deposit request received</h2>
+<p>Hello <strong>{{ deposit.user.get_full_name|default:deposit.user.email }}</strong>,</p>
+<p>We received your request to add funds to your Offshore FinTech account.</p>
+<div class="info-box">
+    <p><strong>Amount:</strong> {{ deposit.currency }} {{ deposit.amount }}</p>
+    <p><strong>Payment method:</strong> {{ deposit.get_payment_method_display }}</p>
+    <p><strong>Reference:</strong> {{ deposit.reference_number|default:"Not provided" }}</p>
+    <p><strong>Status:</strong> Awaiting verification</p>
+</div>
+<p>We will notify you when the request has been reviewed. Funds are not available until verification is complete.</p>

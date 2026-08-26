@@ -213,6 +213,113 @@ Offshore FinTech Security Team
         return False
 
 
+def send_user_notification(user, subject, template_name, context, plain_message):
+    """Send a branded HTML and plain-text notification to a user."""
+    content = render_to_string(template_name, context)
+    html_message = get_email_base_html(content, subject)
+    try:
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=plain_message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[user.email],
+        )
+        email.attach_alternative(html_message, "text/html")
+        email.send(fail_silently=False)
+        logger.info("User notification sent to %s: %s", user.email, subject)
+        return True
+    except Exception as e:
+        logger.error("Failed to send user notification to %s: %s", user.email, e)
+        return False
+
+
+def send_deposit_submitted_email(deposit):
+    """Notify a user that a deposit request is awaiting review."""
+    return send_user_notification(
+        deposit.user,
+        "Deposit request received",
+        "emails/deposit_submitted.html",
+        {"deposit": deposit},
+        (
+            f"Your deposit request for {deposit.currency} {deposit.amount:,.2f} "
+            "has been received and is awaiting verification."
+        ),
+    )
+
+
+def send_deposit_status_email(deposit, approved):
+    """Notify a user when an administrator approves or rejects a deposit."""
+    status = "approved" if approved else "rejected"
+    return send_user_notification(
+        deposit.user,
+        f"Deposit request {status}",
+        "emails/deposit_status.html",
+        {"deposit": deposit, "approved": approved},
+        (
+            f"Your deposit request for {deposit.currency} {deposit.amount:,.2f} "
+            f"was {status}. Review your account for the latest details."
+        ),
+    )
+
+
+def send_loan_application_email(loan):
+    """Notify a user that a loan application was recorded."""
+    return send_user_notification(
+        loan.user,
+        "Loan application received",
+        "emails/loan_application.html",
+        {"loan": loan},
+        (
+            f"Your {loan.get_loan_type_display()} application for "
+            f"${loan.amount:,.2f} has been received."
+        ),
+    )
+
+
+def send_loan_payment_email(loan, amount):
+    """Notify a user that a loan payment was recorded."""
+    return send_user_notification(
+        loan.user,
+        "Loan payment received",
+        "emails/loan_payment.html",
+        {"loan": loan, "payment_amount": amount},
+        (
+            f"Your loan payment of ${amount:,.2f} was recorded. "
+            f"Remaining balance: ${loan.outstanding_balance:,.2f}."
+        ),
+    )
+
+
+def notify_admin_loan_application(loan):
+    """Notify administrators about a new loan application."""
+    subject = f"Loan Application: {loan.user.email}"
+    message = (
+        f"User: {loan.user.get_full_name()} ({loan.user.email})\n"
+        f"Loan: {loan.get_loan_type_display()}\n"
+        f"Amount: ${loan.amount:,.2f}\n"
+        f"Term: {loan.term_months} months\n"
+        f"Status: {loan.get_status_display()}\n"
+        f"Purpose: {loan.purpose or 'Not provided'}"
+    )
+    html_message = render_to_string("emails/admin_loan_application.html", {"loan": loan})
+    return send_admin_notification(subject, message, html_message)
+
+
+def notify_admin_withdrawal_request(user, currency, amount, destination):
+    """Notify administrators about a withdrawal request from an existing flow."""
+    subject = f"Withdrawal Request: {user.email}"
+    message = (
+        f"User: {user.get_full_name()} ({user.email})\n"
+        f"Amount: {currency} {amount:,.2f}\n"
+        f"Destination: {destination}"
+    )
+    html_message = render_to_string(
+        "emails/admin_withdrawal_request.html",
+        {"user": user, "currency": currency, "amount": amount, "destination": destination},
+    )
+    return send_admin_notification(subject, message, html_message)
+
+
 def send_admin_notification(subject, message, html_message=None, attachments=None):
     """Send email notification to admin."""
     try:
