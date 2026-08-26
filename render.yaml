@@ -1,0 +1,113 @@
+services:
+  - type: web
+    name: offshorefintech
+    env: python
+    region: oregon
+    plan: starter
+    
+    # Build Process
+    buildCommand: |
+      pip install --upgrade pip
+      pip install -r requirements.txt
+      python manage.py collectstatic --noinput
+      python manage.py migrate
+      python manage.py init_production
+    
+    # Start Command with Production Settings
+    startCommand: gunicorn offshorebank.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 --access-logfile - --error-logfile -
+    
+    # Health Check
+    healthCheckPath: /health/
+    
+    # Auto-Deploy Settings
+    autoDeploy: true
+    
+    # Environment Variables
+    envVars:
+      # Python Configuration
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      
+      # Django Core Settings
+      - key: DEBUG
+        value: "False"
+      
+      - key: SECRET_KEY
+        value: "s21kTEVOutkSSaP3LIYJUKyj8u+iDBW+tlvmIQX4bY8="
+      
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com offshorefintech.com www.offshorefintech.com localhost 127.0.0.1"
+      
+      # Security Headers & Settings
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      
+      - key: SECURE_HSTS_SECONDS
+        value: "31536000"
+      
+      - key: SECURE_HSTS_INCLUDE_SUBDOMAINS
+        value: "True"
+      
+      - key: SECURE_HSTS_PRELOAD
+        value: "True"
+      
+      - key: SESSION_COOKIE_SECURE
+        value: "True"
+      
+      - key: CSRF_COOKIE_SECURE
+        value: "True"
+      
+      - key: SECURE_BROWSER_XSS_FILTER
+        value: "True"
+      
+      - key: SECURE_CONTENT_TYPE_NOSNIFF
+        value: "True"
+      
+      - key: X_FRAME_OPTIONS
+        value: "DENY"
+      
+      # Cloudinary Media Storage
+      - key: USE_CLOUDINARY
+        value: "True"
+      
+      - key: CLOUDINARY_CLOUD_NAME
+        value: "dh5ikf5un"
+      
+      - key: CLOUDINARY_API_KEY
+        value: "275111743251425"
+      
+      - key: CLOUDINARY_API_SECRET
+        value: "RpaWZ-K7mUwlR7hLweGfCmq3MsA"
+      
+      # Neon PostgreSQL Database
+      - key: DATABASE_URL
+        value: "postgresql://neondb_owner:npg_yskc7VuTS2Mt@ep-lucky-night-aprsyo8b-pooler.c-7.us-east-1.aws.neon.tech/my-bank?sslmode=require&channel_binding=require"
+      
+      # Zoho Mail SMTP Configuration
+      - key: EMAIL_BACKEND
+        value: "django.core.mail.backends.smtp.EmailBackend"
+      
+      - key: EMAIL_HOST
+        value: "smtp.zoho.com"
+      
+      - key: EMAIL_PORT
+        value: "587"
+      
+      - key: EMAIL_USE_TLS
+        value: "True"
+      
+      - key: EMAIL_HOST_USER
+        value: "support@offshorefintech.com"
+      
+      - key: EMAIL_HOST_PASSWORD
+        value: "SFT2YHsDMz9A"
+      
+      - key: DEFAULT_FROM_EMAIL
+        value: "Offshore FinTech <support@offshorefintech.com>"
+      
+      - key: ADMIN_EMAIL
+        value: "support@offshorefintech.com"
+      
+      # Render Specific
+      - key: RENDER_EXTERNAL_HOSTNAME
+        value: "offshorefintech.onrender.com"
