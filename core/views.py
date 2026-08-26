@@ -60,3 +60,19 @@ def contact_view(request):
     if request.method == "POST" and request.POST.get("action") == "contact":
         contact_sent = True
     return render(request, "core/contact.html", {"contact_sent": contact_sent})
+
+
+def privacy_view(request):
+    return render(request, "core/privacy.html")
+
+
+def terms_view(request):
+    return render(request, "core/terms.html")
+
+
+def error_404(request, exception):
+    return render(request, "errors/404.html", status=404)
+
+
+def error_500(request):
+    return render(request, "errors/500.html", status=500)

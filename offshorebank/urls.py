@@ -9,6 +9,9 @@ urlpatterns = [
     path("", include("banking.urls")),
 ]
 
+handler404 = "core.views.error_404"
+handler500 = "core.views.error_500"
+
 # Serve media files only in development (R2 serves directly in production)
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -33,6 +33,9 @@ env/
 
 # Environment variables
 .env
+.env.*
+CREDENTIALS.md
+backup_data.json
 
 # Testing
 .coverage
