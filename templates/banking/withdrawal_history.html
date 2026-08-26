@@ -1,0 +1,25 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Withdrawal History - Offshore FinTech{% endblock %}
+{% block page_title %}Withdrawal History{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-lg p-8">
+  <div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold text-gray-900">Withdrawal history</h2>
+    <a href="{% url 'withdrawal_request' %}" class="px-4 py-2 bg-green-600 text-white rounded-xl">New request</a>
+  </div>
+  <div class="space-y-3">
+    {% for withdrawal in withdrawals %}
+      <div class="border border-gray-100 rounded-xl p-4 flex flex-col md:flex-row md:justify-between gap-2">
+        <div>
+          <p class="font-semibold text-gray-900">{{ withdrawal.currency }} {{ withdrawal.amount|floatformat:2 }}</p>
+          <p class="text-sm text-gray-500">{{ withdrawal.destination }}</p>
+        </div>
+        <div class="text-sm text-gray-500">{{ withdrawal.get_status_display }} · {{ withdrawal.created_at|date:"M j, Y" }}</div>
+      </div>
+    {% empty %}
+      <p class="text-gray-500">No withdrawal requests yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

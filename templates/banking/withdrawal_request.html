@@ -1,0 +1,59 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Withdraw Funds - Offshore FinTech{% endblock %}
+{% block page_title %}Withdraw Funds{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+  {% if messages %}
+    {% for message in messages %}
+      <div class="rounded-xl border p-4 {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-700{% else %}bg-green-50 border-green-200 text-green-700{% endif %}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="bg-white rounded-2xl shadow-lg p-8">
+    <h2 class="text-2xl font-bold text-gray-900 mb-2">Request a withdrawal</h2>
+    <p class="text-gray-600 mb-6">Submit a request for administrator review. Your balance is only debited after approval.</p>
+    <form method="post" class="space-y-5">
+      {% csrf_token %}
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">From account</label>
+        <select name="account_id" required class="w-full px-4 py-3 border border-gray-300 rounded-xl">
+          {% for account in accounts %}
+            <option value="{{ account.id }}">{{ account.name }} - {{ account.currency }} {{ account.available|floatformat:2 }} available</option>
+          {% empty %}
+            <option disabled>No active accounts available</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Amount</label>
+        <input type="number" name="amount" min="0.01" step="0.01" required class="w-full px-4 py-3 border border-gray-300 rounded-xl" placeholder="0.00">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Withdrawal destination</label>
+        <input type="text" name="destination" maxlength="255" required class="w-full px-4 py-3 border border-gray-300 rounded-xl" placeholder="Account, wallet, or approved destination">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Notes</label>
+        <textarea name="notes" rows="3" maxlength="500" class="w-full px-4 py-3 border border-gray-300 rounded-xl" placeholder="Optional details"></textarea>
+      </div>
+      <button type="submit" class="w-full bg-green-600 text-white py-4 rounded-xl font-semibold hover:bg-green-700">Submit withdrawal request</button>
+    </form>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow p-6">
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-xl font-semibold text-gray-900">Recent requests</h3>
+      <a href="{% url 'withdrawal_history' %}" class="text-green-600 font-medium">View history</a>
+    </div>
+    {% for withdrawal in withdrawals %}
+      <div class="flex justify-between border-t border-gray-100 py-3">
+        <span>{{ withdrawal.currency }} {{ withdrawal.amount|floatformat:2 }}</span>
+        <span class="text-sm text-gray-500">{{ withdrawal.get_status_display }}</span>
+      </div>
+    {% empty %}
+      <p class="text-gray-500">No withdrawal requests yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

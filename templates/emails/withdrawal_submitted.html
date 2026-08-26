@@ -1,0 +1,9 @@
+<h2>Withdrawal request received</h2>
+<p>Hello <strong>{{ withdrawal.user.get_full_name|default:withdrawal.user.email }}</strong>,</p>
+<p>We received your request to withdraw funds from your Offshore FinTech account.</p>
+<div class="info-box">
+    <p><strong>Amount:</strong> {{ withdrawal.currency }} {{ withdrawal.amount }}</p>
+    <p><strong>Destination:</strong> {{ withdrawal.destination }}</p>
+    <p><strong>Status:</strong> Awaiting review</p>
+</div>
+<p>Funds remain reserved for review and will only be released after the request is approved.</p>

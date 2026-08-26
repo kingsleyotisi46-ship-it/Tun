@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db import transaction as db_transaction
 from django.db.models import Sum
 from django.utils import timezone
 from decimal import Decimal, InvalidOperation
@@ -35,6 +36,7 @@ from .models import (
     AccountTier,
     KYCDocument,
     LoginOTP,
+    WithdrawalRequest,
 )
 from .forms import LoginForm, RegisterForm
 
@@ -2048,6 +2050,62 @@ def deposit_history_view(request):
 
 @login_required
 @block_if_blocked
+def withdrawal_request_view(request):
+    if request.method == "POST":
+        try:
+            account = get_object_or_404(
+                BankAccount, id=request.POST.get("account_id"), user=request.user, status="active"
+            )
+            amount = Decimal(request.POST.get("amount", "0"))
+            destination = request.POST.get("destination", "").strip()
+            notes = request.POST.get("notes", "").strip()
+            pending = WithdrawalRequest.objects.filter(
+                account=account, status="pending"
+            ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+            if amount <= 0:
+                raise ValueError("Amount must be greater than zero.")
+            if not destination:
+                raise ValueError("A withdrawal destination is required.")
+            if pending + amount > account.available:
+                raise ValueError("Insufficient available funds.")
+
+            withdrawal = WithdrawalRequest.objects.create(
+                user=request.user,
+                account=account,
+                amount=amount,
+                currency=account.currency,
+                destination=destination,
+                notes=notes,
+            )
+            from .email_utils import notify_admin_withdrawal_request, send_withdrawal_submitted_email
+
+            notify_admin_withdrawal_request(request.user, account.currency, amount, destination)
+            send_withdrawal_submitted_email(withdrawal)
+            Notification.objects.create(
+                user=request.user,
+                title="Withdrawal Request Submitted",
+                message=f"Your request to withdraw {account.currency} {amount:,.2f} is awaiting review.",
+                notification_type="transaction",
+            )
+            messages.success(request, "Withdrawal request submitted and sent for review.")
+            return redirect("withdrawal_history")
+        except (TypeError, ValueError, InvalidOperation) as e:
+            messages.error(request, str(e))
+
+    accounts = request.user.bank_accounts.filter(status="active")
+    withdrawals = request.user.withdrawal_requests.select_related("account")[:10]
+    return render(request, "banking/withdrawal_request.html", {"accounts": accounts, "withdrawals": withdrawals})
+
+
+@login_required
+def withdrawal_history_view(request):
+    withdrawals = request.user.withdrawal_requests.select_related("account").all()
+    return render(request, "banking/withdrawal_history.html", {"withdrawals": withdrawals})
+
+
+@login_required
+@block_if_blocked
 def support_ticket_view(request):
     """User can submit a support ticket with screenshot."""
     from .models import SupportTicket
@@ -2232,6 +2290,75 @@ def admin_deposits_view(request):
             "status_filter": status_filter,
         },
     )
+
+
+@admin_required
+def admin_withdrawals_view(request):
+    withdrawals = WithdrawalRequest.objects.select_related("user", "account").all()
+    return render(request, "banking/admin_withdrawals.html", {"withdrawals": withdrawals})
+
+
+@admin_required
+def admin_verify_withdrawal_view(request, withdrawal_id):
+    withdrawal = get_object_or_404(
+        WithdrawalRequest.objects.select_related("user", "account"), id=withdrawal_id
+    )
+    if request.method == "POST":
+        action = request.POST.get("action")
+        admin_notes = request.POST.get("admin_notes", "").strip()
+        if action not in {"approve", "reject"}:
+            messages.error(request, "Invalid withdrawal action.")
+            return redirect("admin_withdrawals")
+
+        with db_transaction.atomic():
+            withdrawal = WithdrawalRequest.objects.select_for_update().select_related("account", "user").get(
+                id=withdrawal_id
+            )
+            if not withdrawal.is_pending:
+                messages.warning(request, "This withdrawal has already been reviewed.")
+                return redirect("admin_withdrawals")
+
+            if action == "approve":
+                account = withdrawal.account
+                if not account or account.available < withdrawal.amount:
+                    withdrawal.status = "rejected"
+                    admin_notes = "Rejected because available funds were insufficient."
+                    approved = False
+                else:
+                    account.balance -= withdrawal.amount
+                    account.available -= withdrawal.amount
+                    account.save(update_fields=["balance", "available"])
+                    Transaction.objects.create(
+                        account=account,
+                        name="Withdrawal",
+                        amount=-withdrawal.amount,
+                        category="transfer",
+                        description=f"Withdrawal request #{withdrawal.id}",
+                    )
+                    withdrawal.status = "approved"
+                    approved = True
+            else:
+                approved = False
+
+            withdrawal.reviewed_by = request.user
+            withdrawal.reviewed_at = timezone.now()
+            withdrawal.admin_notes = admin_notes
+            withdrawal.save(update_fields=["status", "reviewed_by", "reviewed_at", "admin_notes", "updated_at"])
+
+        from .email_utils import send_withdrawal_status_email
+
+        send_withdrawal_status_email(withdrawal)
+        Notification.objects.create(
+            user=withdrawal.user,
+            title=f"Withdrawal {'Approved' if approved else 'Rejected'}",
+            message=f"Your withdrawal request for {withdrawal.currency} {withdrawal.amount:,.2f} was "
+            f"{'approved' if approved else 'rejected'}.",
+            notification_type="transaction",
+        )
+        messages.success(request, f"Withdrawal {'approved' if approved else 'rejected'}.")
+        return redirect("admin_withdrawals")
+
+    return render(request, "banking/admin_verify_withdrawal.html", {"withdrawal": withdrawal})
 
 
 @admin_required

@@ -680,6 +680,43 @@ class DepositRequest(models.Model):
         return self.status == "pending"
 
 
+class WithdrawalRequest(models.Model):
+    """User withdrawal requests that require administrator review."""
+
+    STATUS_CHOICES = [
+        ("pending", "Pending Review"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+    ]
+
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="withdrawal_requests")
+    account = models.ForeignKey(
+        "BankAccount", on_delete=models.SET_NULL, null=True, blank=True, related_name="withdrawals"
+    )
+    amount = models.DecimalField(max_digits=15, decimal_places=2)
+    currency = models.CharField(max_length=3, default="USD")
+    destination = models.CharField(max_length=255)
+    notes = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    reviewed_by = models.ForeignKey(
+        CustomUser, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_withdrawals"
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    admin_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user.email} - {self.currency} {self.amount:,.2f} ({self.get_status_display()})"
+
+    @property
+    def is_pending(self):
+        return self.status == "pending"
+
+
 class SupportTicket(models.Model):
     """Support tickets with optional screenshot attachments."""
 

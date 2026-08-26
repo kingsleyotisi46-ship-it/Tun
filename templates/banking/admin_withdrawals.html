@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Withdrawal Review - Offshore FinTech{% endblock %}
+{% block body %}
+<div class="min-h-screen bg-gray-100 p-6">
+  <div class="max-w-6xl mx-auto">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-2xl font-bold text-gray-900">Withdrawal requests</h1>
+      <a href="{% url 'admin_panel' %}" class="text-blue-600">Back to admin</a>
+    </div>
+    <div class="bg-white rounded-2xl shadow overflow-hidden">
+      {% for withdrawal in withdrawals %}
+        <div class="border-b border-gray-100 p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <p class="font-semibold text-gray-900">{{ withdrawal.user.email }} · {{ withdrawal.currency }} {{ withdrawal.amount|floatformat:2 }}</p>
+            <p class="text-sm text-gray-500">{{ withdrawal.destination }} · {{ withdrawal.get_status_display }}</p>
+          </div>
+          {% if withdrawal.is_pending %}
+            <a href="{% url 'admin_verify_withdrawal' withdrawal.id %}" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-center">Review</a>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="p-6 text-gray-500">No withdrawal requests.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

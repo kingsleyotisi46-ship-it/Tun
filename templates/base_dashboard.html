@@ -67,6 +67,9 @@
       <a href="{% url 'transfer' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'transfer' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
         <span class="text-lg">💸</span><span>Transfer</span>
       </a>
+      <a href="{% url 'withdrawal_request' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'withdrawal_request' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+        <span class="text-lg">💵</span><span>Withdraw Funds</span>
+      </a>
       <a href="{% url 'beneficiaries' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'beneficiaries' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
         <span class="text-lg">👥</span><span>Beneficiaries</span>
       </a>
@@ -111,6 +114,9 @@
       {% if request.user.role == 'admin' %}
       <a href="{% url 'admin_panel' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'admin_panel' %}bg-gradient-to-r from-blue-600 to-cyan-600 text-white{% else %}hover:bg-white/10 text-gray-300{% endif %}">
         <span class="text-lg">👑</span><span>Admin Panel</span>
+      </a>
+      <a href="{% url 'admin_withdrawals' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'admin_withdrawals' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+        <span class="text-lg">✅</span><span>Withdrawal Reviews</span>
       </a>
       {% endif %}
     </nav>

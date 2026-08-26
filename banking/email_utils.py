@@ -262,6 +262,34 @@ def send_deposit_status_email(deposit, approved):
     )
 
 
+def send_withdrawal_submitted_email(withdrawal):
+    """Notify a user that a withdrawal request is awaiting review."""
+    return send_user_notification(
+        withdrawal.user,
+        "Withdrawal request received",
+        "emails/withdrawal_submitted.html",
+        {"withdrawal": withdrawal},
+        (
+            f"Your withdrawal request for {withdrawal.currency} {withdrawal.amount:,.2f} "
+            "has been received and is awaiting review."
+        ),
+    )
+
+
+def send_withdrawal_status_email(withdrawal):
+    """Notify a user when an administrator approves or rejects a withdrawal."""
+    return send_user_notification(
+        withdrawal.user,
+        f"Withdrawal request {withdrawal.get_status_display().lower()}",
+        "emails/withdrawal_status.html",
+        {"withdrawal": withdrawal, "approved": withdrawal.status == "approved"},
+        (
+            f"Your withdrawal request for {withdrawal.currency} {withdrawal.amount:,.2f} "
+            f"was {withdrawal.get_status_display().lower()}."
+        ),
+    )
+
+
 def send_loan_application_email(loan):
     """Notify a user that a loan application was recorded."""
     return send_user_notification(
