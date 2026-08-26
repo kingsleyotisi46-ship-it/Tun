@@ -195,6 +195,44 @@
     border-left: 4px solid #ef4444;
 }
 
+/* Customer story popup */
+.customer-story-popup {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 9998;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 22rem;
+    padding: 0.75rem;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.875rem;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+}
+
+.customer-story-popup.hidden {
+    display: none;
+}
+
+.customer-story-image {
+    width: 3rem;
+    height: 3rem;
+    flex: 0 0 3rem;
+    border-radius: 9999px;
+    object-fit: cover;
+}
+
+.customer-story-close {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.45rem;
+    color: #6b7280;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
 /* Skeleton loading */
 .skeleton {
     background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);

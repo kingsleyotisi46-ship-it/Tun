@@ -129,11 +129,9 @@
     }
   </script>
   
-  <!-- Tawk.to Live Chat Widget - Embedded -->
-  <div id='tawk_69c1f2a729e9681c3d64de5d'></div>
+  <!-- Tawk.to Live Chat Widget -->
   <script type="text/javascript">
     var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date(); 
-    Tawk_API.embedded='tawk_69c1f2a729e9681c3d64de5d';
     (function(){
       var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
       s1.async=true;
@@ -141,6 +139,59 @@
       s1.charset='UTF-8';
       s1.setAttribute('crossorigin','*');
       s0.parentNode.insertBefore(s1,s0);
+    })();
+  </script>
+
+  <!-- Customer story popup -->
+  <div id="customer-story-popup" class="customer-story-popup hidden" aria-live="polite">
+    <button type="button" class="customer-story-close" aria-label="Close customer story">&times;</button>
+    <img id="customer-story-image" class="customer-story-image" alt="" />
+    <div>
+      <p class="text-xs uppercase tracking-wide text-green-600 font-semibold">Customer story</p>
+      <p id="customer-story-quote" class="text-sm text-gray-700 mt-1"></p>
+      <p id="customer-story-name" class="text-xs text-gray-500 mt-2"></p>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const stories = [
+        {
+          name: 'Maya R. - Personal banking customer',
+          quote: 'The account tools make it easy to see my spending and plan ahead.',
+          image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=96&h=96&fit=crop&crop=face'
+        },
+        {
+          name: 'Daniel K. - Small business customer',
+          quote: 'I can review balances and transfer details quickly from one dashboard.',
+          image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=96&h=96&fit=crop&crop=face'
+        },
+        {
+          name: 'Aisha T. - Personal banking customer',
+          quote: 'The support options are clear when I need help with my account.',
+          image: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=96&h=96&fit=crop&crop=face'
+        }
+      ];
+      const popup = document.getElementById('customer-story-popup');
+      const close = popup.querySelector('.customer-story-close');
+      let index = 0;
+      let timer;
+
+      function showStory() {
+        const story = stories[index];
+        document.getElementById('customer-story-image').src = story.image;
+        document.getElementById('customer-story-image').alt = story.name;
+        document.getElementById('customer-story-quote').textContent = story.quote;
+        document.getElementById('customer-story-name').textContent = story.name;
+        popup.classList.remove('hidden');
+        index = (index + 1) % stories.length;
+        timer = window.setTimeout(() => popup.classList.add('hidden'), 9000);
+      }
+
+      close.addEventListener('click', () => {
+        window.clearTimeout(timer);
+        popup.classList.add('hidden');
+      });
+      window.setTimeout(showStory, 5000);
     })();
   </script>
 </body>
