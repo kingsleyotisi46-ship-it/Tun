@@ -1585,34 +1585,43 @@ def forgot_password_view(request):
             # Build reset link
             reset_link = request.build_absolute_uri(f"/reset-password/{token}/")
 
-            # Send email
-            from django.core.mail import send_mail
+            # Send branded HTML email with a plain-text fallback.
             from django.conf import settings
+            from django.core.mail import send_mail
+            from django.template.loader import render_to_string
+            from .email_utils import get_email_base_html
 
             try:
-                send_mail(
-                    subject="Offshore FinTech - Password Reset Request",
-                    message=f"""You requested a password reset for your Offshore FinTech account.
+                plain_message = f"""You requested a password reset for your Offshore FinTech account.
 
-Click the link below to reset your password:
+Use this link to reset your password:
 
 {reset_link}
 
-This link will expire in 24 hours.
-
-If you did not request this password reset, please ignore this email and ensure your account is secure.
+This link will expire in 24 hours. If you did not request this, please ignore this email.
 
 Best regards,
-Offshore FinTech Security Team""",
+Offshore FinTech Security Team"""
+                html_message = get_email_base_html(
+                    render_to_string(
+                        "emails/password_reset.html",
+                        {"user": user, "reset_link": reset_link},
+                    ),
+                )
+                send_mail(
+                    subject="Offshore FinTech - Password Reset Request",
+                    message=plain_message,
                     from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[user.email],
+                    html_message=html_message,
                     fail_silently=False,
                 )
             except Exception as e:
                 logger.error(f"Password reset email failed for {user.email}: {e}")
-
-            messages.success(request, f"✅ Password reset link sent to {email}")
-            reset_link = True  # Flag to show success message
+                messages.error(request, "We couldn't send the reset email right now. Please try again later.")
+            else:
+                messages.success(request, f"✅ Password reset link sent to {email}")
+                reset_link = True
         except CustomUser.DoesNotExist:
             messages.error(request, "No account found with that email address.")
 
