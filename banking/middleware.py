@@ -84,10 +84,10 @@ class SecurityHeadersMiddleware:
         if not settings.DEBUG:
             response['Content-Security-Policy'] = (
                 "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://*.tawk.to; "
-                "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; "
-                "img-src 'self' data: https:; "
-                "font-src 'self' data:; "
+                "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://embed.tawk.to https://*.tawk.to; "
+                "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://*.tawk.to; "
+                "img-src 'self' data: https: https://*.tawk.to; "
+                "font-src 'self' data: https://*.tawk.to; "
                 "connect-src 'self' https://*.tawk.to wss://*.tawk.to; "
                 "frame-src https://*.tawk.to;"
             )
