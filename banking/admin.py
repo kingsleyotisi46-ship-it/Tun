@@ -23,11 +23,31 @@ from .models import (
 
 @admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin):
-    list_display = ["username", "email", "first_name", "last_name", "role", "credit_score", "is_staff"]
+    list_display = [
+        "username",
+        "email",
+        "first_name",
+        "last_name",
+        "role",
+        "credit_score",
+        "available_balance",
+        "is_staff",
+    ]
     list_filter = ["role", "is_staff", "is_active"]
     fieldsets = UserAdmin.fieldsets + (
         ("Account Info", {"fields": ("account_number", "role", "phone", "address", "date_of_birth", "credit_score")}),
     )
+
+    @admin.display(description="Available balance")
+    def available_balance(self, user):
+        accounts = user.bank_accounts.all()
+        if not accounts:
+            return "—"
+
+        return ", ".join(
+            f"{account.currency_symbol}{account.available:,.2f}"
+            for account in accounts
+        )
 
 
 @admin.register(BankAccount)
