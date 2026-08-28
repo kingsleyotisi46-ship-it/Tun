@@ -4,16 +4,12 @@ from django.core.mail import send_mail, EmailMultiAlternatives
 from django.conf import settings
 from django.template.loader import render_to_string
 import logging
-import os
 
 logger = logging.getLogger(__name__)
 
-# Admin email - update this to your actual domain email
-ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "support@offshorefintech.com")
-
-
 def get_email_base_html(content, title="Offshore FinTech"):
     """Get base HTML template for emails with branding."""
+    logo_url = f"{settings.SITE_URL}/static/icons/icon-192.png"
     return f"""
     <!DOCTYPE html>
     <html>
@@ -47,6 +43,13 @@ def get_email_base_html(content, title="Offshore FinTech"):
                 margin: 0;
                 font-size: 28px;
                 font-weight: 600;
+            }}
+            .brand-logo {{
+                display: block;
+                width: 72px;
+                height: 72px;
+                margin: 0 auto 16px;
+                border-radius: 16px;
             }}
             .content {{
                 padding: 40px 30px;
@@ -105,6 +108,7 @@ def get_email_base_html(content, title="Offshore FinTech"):
     <body>
         <div class="container">
             <div class="header">
+                <img class="brand-logo" src="{logo_url}" alt="Offshore FinTech logo">
                 <h1>💎 Offshore FinTech</h1>
                 <p style="margin: 5px 0 0 0; opacity: 0.9;">Secure Financial Services</p>
             </div>
@@ -356,7 +360,7 @@ def send_admin_notification(subject, message, html_message=None, attachments=Non
                 subject=f"[ADMIN ALERT] {subject}",
                 body=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                to=[ADMIN_EMAIL],
+                to=[settings.ADMIN_EMAIL],
             )
             email.attach_alternative(html_message, "text/html")
 
@@ -371,7 +375,7 @@ def send_admin_notification(subject, message, html_message=None, attachments=Non
                 subject=f"[ADMIN ALERT] {subject}",
                 message=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[ADMIN_EMAIL],
+                recipient_list=[settings.ADMIN_EMAIL],
                 fail_silently=False,
             )
         logger.info(f"Admin notification sent: {subject}")
