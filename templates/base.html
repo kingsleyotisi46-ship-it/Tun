@@ -160,7 +160,7 @@
     <button type="button" class="customer-story-close" aria-label="Close customer story">&times;</button>
     <img id="customer-story-image" class="customer-story-image" alt="" />
     <div>
-      <p class="text-xs uppercase tracking-wide text-green-600 font-semibold">Customer story</p>
+      <p class="text-xs uppercase tracking-wide text-green-600 font-semibold">Customer experience</p>
       <p id="customer-story-quote" class="text-sm text-gray-700 mt-1"></p>
       <p id="customer-story-name" class="text-xs text-gray-500 mt-2"></p>
     </div>
@@ -169,19 +169,29 @@
     (() => {
       const stories = [
         {
-          name: 'Maya R. - Personal banking customer',
-          quote: 'The account tools make it easy to see my spending and plan ahead.',
+          name: 'Olivia M. 🇬🇧 - United Kingdom',
+          quote: 'The account overview gives me a simple way to keep track of everyday spending.',
           image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=96&h=96&fit=crop&crop=face'
         },
         {
-          name: 'Daniel K. - Small business customer',
-          quote: 'I can review balances and transfer details quickly from one dashboard.',
+          name: 'Kwame A. 🇬🇭 - Ghana',
+          quote: 'I can find my balance, recent activity, and support options without searching through menus.',
           image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=96&h=96&fit=crop&crop=face'
         },
         {
-          name: 'Aisha T. - Personal banking customer',
-          quote: 'The support options are clear when I need help with my account.',
+          name: 'Sofia R. 🇨🇦 - Canada',
+          quote: 'The dashboard layout helps me review my account details quickly on my phone.',
           image: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=96&h=96&fit=crop&crop=face'
+        },
+        {
+          name: 'Luca B. 🇮🇹 - Italy',
+          quote: 'The transaction history makes it easier to understand what has happened in my account.',
+          image: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=96&h=96&fit=crop&crop=face'
+        },
+        {
+          name: 'Priya S. 🇮🇳 - India',
+          quote: 'The help area is easy to find whenever I have a question about my account.',
+          image: 'https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?w=96&h=96&fit=crop&crop=face'
         }
       ];
       const popup = document.getElementById('customer-story-popup');
