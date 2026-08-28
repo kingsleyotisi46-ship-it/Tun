@@ -9,7 +9,8 @@ logger = logging.getLogger(__name__)
 
 def get_email_base_html(content, title="Offshore FinTech"):
     """Get base HTML template for emails with branding."""
-    logo_url = f"{settings.SITE_URL}/static/icons/icon-192.png"
+    site_url = getattr(settings, "SITE_URL", "https://offshorebank.us").rstrip("/")
+    logo_url = f"{site_url}/static/icons/icon-192.png"
     return f"""
     <!DOCTYPE html>
     <html>
