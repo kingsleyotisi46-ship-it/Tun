@@ -148,7 +148,7 @@ The repository ships with a ready-to-use `render.yaml` (Infrastructure as Code).
 6. Once the deploy turns **Live**, click the URL shown (e.g. `https://offshorefintech.onrender.com`) to open the app.
 7. **Important**: Login with the default admin credentials and change the password immediately:
    - Email: `admin@offshorefintech.com`
-   - Password: `ChangeMe123!`
+   - Password: Set privately during deployment; change it immediately after first login.
 
 ### Manual service setup (alternative)
 
@@ -177,13 +177,13 @@ After deployment, an admin account is automatically created:
 
 | Role  | Email                      | Password        | Note |
 |-------|----------------------------|-----------------|------|
-| Admin | admin@offshorefintech.com  | ChangeMe123!    | **Change password immediately after first login** |
+| Admin | admin@offshorefintech.com  | Set privately    | **Change password immediately after first login** |
 
 For local development with demo data:
 | Role  | Email                      | Password    |
 |-------|----------------------------|-------------|
 | User  | john@example.com           | password123 |
-| Admin | admin@offshorefintech.com  | admin123    |
+| Admin | admin@offshorefintech.com  | Set privately    |
 
 *(Demo users only available if you run `python manage.py seed_demo_data`)*
 

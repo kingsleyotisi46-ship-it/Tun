@@ -48,7 +48,7 @@ All environment variables configured in `render.yaml`:
 ## 🔐 Default Admin Account
 
 **Email:** admin@offshorebank.us  
-**Password:** ChangeMe123!
+**Password:** Set privately during deployment.
 
 ⚠️ **IMPORTANT:** Change this password immediately after first login!
 
@@ -124,7 +124,7 @@ Render will automatically:
 
 ### 2. Verify After Deployment
 - Visit: https://offshorebank.us/admin/
-- Login with: admin@offshorebank.us / ChangeMe123!
+- Login with: admin@offshorebank.us and the privately configured password.
 - Change admin password
 - Verify email notifications work
 - Test deposit/support features

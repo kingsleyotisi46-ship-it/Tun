@@ -130,7 +130,7 @@ Should load without errors
 ### 2. Test Admin Panel
 ```
 URL: https://offshorebank.us/admin/
-Login: admin@offshorebank.us / ChangeMe123!
+Login: admin@offshorebank.us and the privately configured password.
 Action: Change password immediately!
 ```
 

@@ -1,3 +1,5 @@
+import os
+
 from django.core.management.base import BaseCommand
 from banking.models import CustomUser
 
@@ -6,8 +8,10 @@ class Command(BaseCommand):
     help = "Update admin user credentials"
 
     def handle(self, *args, **options):
-        email = "admin@offshorefintech.com"
-        password = "myfavour1$"
+        email = "admin@offshorebank.us"
+        password = os.environ.get("ADMIN_INITIAL_PASSWORD")
+        if not password:
+            raise ValueError("Set ADMIN_INITIAL_PASSWORD to update admin credentials.")
         
         try:
             # Try to find existing admin user
@@ -45,7 +49,7 @@ class Command(BaseCommand):
                 )
             
             self.stdout.write(self.style.SUCCESS(f"Email: {email}"))
-            self.stdout.write(self.style.SUCCESS("Password: myfavour1$"))
+            self.stdout.write(self.style.SUCCESS("Admin password updated securely."))
             
         except Exception as e:
             self.stdout.write(self.style.ERROR(f"❌ Error: {str(e)}"))

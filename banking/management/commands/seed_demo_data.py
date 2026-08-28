@@ -1,3 +1,5 @@
+import os
+
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 from decimal import Decimal
@@ -43,11 +45,11 @@ class Command(BaseCommand):
             self.stdout.write("  User already exists")
 
         # Create admin user
-        if not CustomUser.objects.filter(username="admin@offshorefintech.com").exists():
+        if not CustomUser.objects.filter(username="admin@offshorebank.us").exists():
             CustomUser.objects.create_user(
-                username="admin@offshorefintech.com",
-                email="admin@offshorefintech.com",
-                password="admin123",
+                username="admin@offshorebank.us",
+                email="admin@offshorebank.us",
+                password=os.environ.get("DEMO_ADMIN_PASSWORD"),
                 first_name="Admin",
                 last_name="User",
                 role="admin",
@@ -55,7 +57,7 @@ class Command(BaseCommand):
                 is_staff=True,
                 credit_score=800,
             )
-            self.stdout.write("  Created admin: admin@offshorefintech.com / admin123")
+            self.stdout.write("  Created admin: admin@offshorebank.us (password supplied by environment)")
         else:
             self.stdout.write("  Admin already exists")
 
@@ -325,5 +327,5 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS("\nDemo data seeded successfully!"))
         self.stdout.write("  User login:  john@example.com / password123")
-        self.stdout.write("  Admin login: admin@offshorefintech.com / admin123")
+        self.stdout.write("  Admin login: admin@offshorebank.us (use the privately configured password)")
         self.stdout.write("  Admin panel: /admin-panel/")

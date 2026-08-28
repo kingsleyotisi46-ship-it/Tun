@@ -94,7 +94,7 @@ Render will automatically:
 ### Admin Access:
 - **URL:** https://offshorebank.us/admin/
 - **Email:** admin@offshorebank.us
-- **Password:** ChangeMe123!
+- **Password:** Set privately during deployment.
 - ⚠️ **Change password after first login!**
 
 ### Email (Admin Notifications):
