@@ -98,16 +98,19 @@ services:
         value: "True"
       
       - key: EMAIL_HOST_USER
-        value: "support@offshorefintech.com"
+        value: "support@offshorebank.us"
       
       - key: EMAIL_HOST_PASSWORD
-        value: "SFT2YHsDMz9A"
+        sync: false
       
       - key: DEFAULT_FROM_EMAIL
-        value: "Offshore FinTech <support@offshorefintech.com>"
+        value: "Offshore FinTech <support@offshorebank.us>"
       
       - key: ADMIN_EMAIL
-        value: "support@offshorefintech.com"
+        value: "admin@offshorebank.us"
+
+      - key: SITE_URL
+        value: "https://offshorebank.us"
       
       # Render Specific
       - key: RENDER_EXTERNAL_HOSTNAME

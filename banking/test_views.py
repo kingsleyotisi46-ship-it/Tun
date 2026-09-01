@@ -2,11 +2,12 @@
 Unit tests for banking views
 """
 import pytest
+from unittest.mock import patch
 from decimal import Decimal
 from django.test import Client
 from django.urls import reverse
 from django.contrib.auth import get_user_model
-from banking.models import BankAccount, Transaction
+from banking.models import BankAccount, PasswordResetToken, Transaction
 
 User = get_user_model()
 
@@ -154,7 +155,7 @@ class TestFormValidation:
         })
         # Should reject negative amount
         assert response.status_code == 200
-    
+
     def test_transfer_invalid_recipient(self, authenticated_client, bank_account):
         response = authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
@@ -162,5 +163,18 @@ class TestFormValidation:
             'to_name': '123',  # Invalid name
             'to_account_number': '9876543210'
         })
-        # Should reject invalid name
+        # Should show error
         assert response.status_code == 200
+
+
+@pytest.mark.django_db
+class TestPasswordResetViews:
+    """Test password reset email handling."""
+
+    def test_email_failure_is_reported(self, client, user):
+        with patch("django.core.mail.send_mail", side_effect=RuntimeError("SMTP unavailable")):
+            response = client.post(reverse("forgot_password"), {"email": user.email})
+
+        assert response.status_code == 200
+        assert any("couldn't send the reset email" in str(message) for message in response.context["messages"])
+        assert PasswordResetToken.objects.filter(user=user).count() == 1

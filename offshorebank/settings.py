@@ -165,8 +165,9 @@ EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 587))
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() == "true"
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Offshore FinTech <support@offshorefintech.com>")
-ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "support@offshorefintech.com")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Offshore FinTech <support@offshorebank.us>")
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@offshorebank.us")
+SITE_URL = os.environ.get("SITE_URL", "https://offshorebank.us").rstrip("/")
 
 # For development without SMTP credentials, use console backend
 if not EMAIL_HOST_USER:

@@ -1,5 +1,6 @@
 from django.shortcuts import render
 from django.http import HttpResponse, JsonResponse
+from django.conf import settings
 
 
 def health_view(request):
@@ -7,12 +8,12 @@ def health_view(request):
 
 
 def robots_view(request):
-    sitemap_url = request.build_absolute_uri("/sitemap.xml")
+    sitemap_url = f"{settings.SITE_URL}/sitemap.xml"
     return HttpResponse(
         f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /admin-login/\n"
         f"Disallow: /dashboard/\nDisallow: /login/\nDisallow: /register/\n"
         f"Sitemap: {sitemap_url}\n",
-        content_type="text/plain",
+        content_type="text/plain; charset=utf-8",
     )
 
 
@@ -30,14 +31,14 @@ def sitemap_view(request):
         "/terms/",
     )
     urls = "\n".join(
-        f"  <url><loc>{request.build_absolute_uri(path)}</loc></url>" for path in public_paths
+        f"  <url><loc>{settings.SITE_URL}{path}</loc></url>" for path in public_paths
     )
     return HttpResponse(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         f"{urls}\n"
         "</urlset>\n",
-        content_type="application/xml",
+        content_type="application/xml; charset=utf-8",
     )
 
 
