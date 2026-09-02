@@ -873,6 +873,24 @@ class EmailVerificationToken(models.Model):
         return not self.is_used and not self.is_expired
 
 
+class Passkey(models.Model):
+    """WebAuthn credential used for secure transfer approval."""
+
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="passkeys")
+    credential_id = models.TextField(unique=True)
+    public_key = models.TextField()
+    sign_count = models.BigIntegerField(default=0)
+    name = models.CharField(max_length=80, blank=True, default="Passkey")
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Passkey for {self.user.email}"
+
+
 class TransferOTP(models.Model):
     """One-time password for transfer verification - displayed in browser for demo."""
 

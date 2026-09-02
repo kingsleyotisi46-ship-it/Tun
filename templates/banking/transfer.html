@@ -55,6 +55,15 @@
       <p class="text-xs text-green-200">Please check your inbox and enter the 6-digit code below</p>
     </div>
 
+    {% if passkeys %}
+    <div class="pt-4 border-t border-white/20">
+      <p class="text-sm text-blue-200 mb-2">Or verify using a passkey</p>
+      <button type="button" id="use-passkey-button" class="w-full bg-white/20 hover:bg-white/30 text-white py-3 rounded-xl font-semibold transition">
+        Use Passkey
+      </button>
+    </div>
+    {% endif %}
+
     <!-- OTP Input Form -->
     <form method="post" action="{% url 'verify_transfer_otp' %}" class="space-y-4">
       {% csrf_token %}
@@ -76,6 +85,30 @@
     </form>
   </div>
   {% else %}
+
+  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+    <div class="flex items-center justify-between gap-4 mb-4">
+      <div>
+        <h3 class="text-lg font-semibold text-gray-800">Passkeys</h3>
+        <p class="text-sm text-gray-500">Use a passkey to approve transfers without a one-time email code.</p>
+      </div>
+      <button type="button" id="register-passkey-button" class="px-5 py-2.5 bg-green-600 text-white rounded-xl font-medium hover:bg-green-700 transition">
+        Register Passkey
+      </button>
+    </div>
+    {% if passkeys %}
+    <div class="space-y-2">
+      {% for passkey in passkeys %}
+      <div class="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+        <span class="text-sm font-medium text-gray-700">{{ passkey.name|default:"Passkey" }}</span>
+        <span class="text-xs text-gray-500">Created {{ passkey.created_at|date:"M j, Y" }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-sm text-gray-500 mt-2">No passkeys registered yet.</p>
+    {% endif %}
+  </div>
 
   <!-- Account Status Banner -->
   {% if not request.user.is_verified %}
@@ -201,12 +234,17 @@
           {% for tx in recent_transfers %}
           <div class="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
             <div>
-              <p class="font-medium text-sm text-gray-800">{{ tx.to_name }}</p>
+              <p class="font-medium text-sm text-gray-800">{{ tx.counterparty_name }}</p>
               <p class="text-xs text-gray-400">{{ tx.date|date:"N j" }}</p>
             </div>
             <div class="text-right">
+              {% if tx.is_incoming %}
+              <p class="font-semibold text-sm text-green-600">+${{ tx.amount|floatformat:2 }}</p>
+              <span class="text-xs text-green-600">Received</span>
+              {% else %}
               <p class="font-semibold text-sm text-gray-800">-${{ tx.amount|floatformat:2 }}</p>
               <span class="text-xs text-green-600">✓ {{ tx.status }}</span>
+              {% endif %}
             </div>
           </div>
           {% empty %}
@@ -429,6 +467,142 @@ function selectBeneficiary(id, nickname, fullname, bank, account) {
     });
   }
 })();
+
+function getCSRFToken() {
+  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+function encodeBase64Url(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function registerPasskey() {
+  const button = document.getElementById('register-passkey-button');
+  if (!button) return;
+  if (!window.PublicKeyCredential) {
+    alert('This browser does not support WebAuthn passkeys.');
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Registering...';
+
+  try {
+    const start = await fetch('{% url "passkey_registration_begin" %}', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { 'X-CSRFToken': getCSRFToken() }
+    });
+    const challenge = await start.json();
+    if (!challenge.success) {
+      throw new Error(challenge.error || 'Unable to start passkey registration.');
+    }
+
+    const credential = await navigator.credentials.create({ publicKey: challenge.options });
+    const payload = {
+      id: credential.id,
+      rawId: encodeBase64Url(credential.rawId),
+      type: credential.type,
+      response: {
+        clientDataJSON: encodeBase64Url(credential.response.clientDataJSON),
+        attestationObject: encodeBase64Url(credential.response.attestationObject),
+        transports: credential.response.getTransports ? credential.response.getTransports() : [],
+      },
+      clientExtensionResults: credential.getClientExtensionResults ? credential.getClientExtensionResults() : {},
+    };
+
+    const complete = await fetch('{% url "passkey_registration_complete" %}', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCSRFToken(),
+      },
+      body: JSON.stringify(payload),
+    });
+    const result = await complete.json();
+    if (!result.success) {
+      throw new Error(result.error || 'Passkey registration failed.');
+    }
+    window.location.reload();
+  } catch (error) {
+    alert(error.message || 'Passkey registration failed.');
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Register Passkey';
+    }
+  }
+}
+
+async function verifyTransferWithPasskey() {
+  const button = document.getElementById('use-passkey-button');
+  if (!button) return;
+  if (!window.PublicKeyCredential) {
+    alert('This browser does not support WebAuthn passkeys.');
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Checking passkey...';
+
+  try {
+    const start = await fetch('{% url "transfer_passkey_assertion_begin" %}', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { 'X-CSRFToken': getCSRFToken() },
+    });
+    const challenge = await start.json();
+    if (!challenge.success) {
+      throw new Error(challenge.error || 'No passkey is available for this transfer.');
+    }
+
+    const credential = await navigator.credentials.get({ publicKey: challenge.options });
+    const payload = {
+      id: credential.id,
+      rawId: encodeBase64Url(credential.rawId),
+      type: credential.type,
+      response: {
+        clientDataJSON: encodeBase64Url(credential.response.clientDataJSON),
+        authenticatorData: encodeBase64Url(credential.response.authenticatorData),
+        signature: encodeBase64Url(credential.response.signature),
+        userHandle: credential.response.userHandle ? encodeBase64Url(credential.response.userHandle) : null,
+      },
+      clientExtensionResults: credential.getClientExtensionResults ? credential.getClientExtensionResults() : {},
+    };
+
+    const complete = await fetch('{% url "transfer_passkey_assertion_complete" %}', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCSRFToken(),
+      },
+      body: JSON.stringify(payload),
+    });
+    const result = await complete.json();
+    if (!result.success) {
+      throw new Error(result.error || 'Passkey verification failed.');
+    }
+    window.location.href = result.redirect_url || '{% url "transfer" %}';
+  } catch (error) {
+    alert(error.message || 'Passkey verification failed.');
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Use Passkey';
+    }
+  }
+}
+
+document.getElementById('register-passkey-button')?.addEventListener('click', registerPasskey);
+document.getElementById('use-passkey-button')?.addEventListener('click', verifyTransferWithPasskey);
 </script>
 {% endif %}
 {% endblock %}

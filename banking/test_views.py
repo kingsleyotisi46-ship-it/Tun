@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.test import Client
 from django.urls import reverse
 from django.contrib.auth import get_user_model
-from banking.models import BankAccount, PasswordResetToken, Transaction
+from banking.models import BankAccount, PasswordResetToken, Transaction, Transfer
 
 User = get_user_model()
 
@@ -103,6 +103,37 @@ class TestTransferViews:
         response = client.get(reverse('transfer'))
         assert response.status_code == 302
     
+    def test_transfer_page_shows_incoming_internal_transfers(self, authenticated_client, user, bank_account):
+        sender = User.objects.create_user(
+            username='sender@example.com',
+            email='sender@example.com',
+            password='TestPass123!',
+            first_name='Sender',
+            last_name='User',
+            is_verified=True,
+        )
+        sender_account = BankAccount.objects.create(
+            user=sender,
+            account_number='1111111111',
+            account_type='checking',
+            balance=Decimal('500.00'),
+            currency='USD',
+        )
+        Transfer.objects.create(
+            from_account=sender_account,
+            to_name=user.get_full_name() or user.email,
+            to_bank='Offshore FinTech',
+            to_account_number=bank_account.account_number,
+            amount=Decimal('125.00'),
+            status='completed',
+        )
+
+        response = authenticated_client.get(reverse('transfer'))
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert 'Sender User' in content
+        assert '+$125.00' in content
+
     def test_transfer_page_loads(self, authenticated_client, bank_account):
         response = authenticated_client.get(reverse('transfer'))
         assert response.status_code == 200
@@ -116,6 +147,20 @@ class TestTransferViews:
         })
         # Should show error
         assert response.status_code == 200
+
+    def test_passkey_registration_begin_returns_challenge(self, authenticated_client):
+        response = authenticated_client.get(reverse('passkey_registration_begin'))
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload['success'] is True
+        assert 'challenge' in payload['options']
+        assert 'webauthn_registration_challenge' in authenticated_client.session
+
+    def test_transfer_passkey_assertion_begin_requires_pending_transfer(self, authenticated_client):
+        response = authenticated_client.get(reverse('transfer_passkey_assertion_begin'))
+        assert response.status_code == 400
+        payload = response.json()
+        assert payload['success'] is False
 
 
 @pytest.mark.django_db

@@ -2,17 +2,37 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.conf import settings
 from django.db import transaction as db_transaction
 from django.db.models import Sum
 from django.utils import timezone
 from decimal import Decimal, InvalidOperation
 from datetime import date, timedelta
 import csv
+import json
+import dataclasses
 import random
+import secrets
 import string
 import logging
+from enum import Enum
 from django.http import HttpResponse, JsonResponse
+from django.urls import reverse
 from functools import wraps
+
+from webauthn import (
+    generate_registration_options,
+    generate_authentication_options,
+    verify_registration_response,
+    verify_authentication_response,
+)
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
+from webauthn.helpers.structs import (
+    AuthenticatorSelectionCriteria,
+    PublicKeyCredentialDescriptor,
+    ResidentKeyRequirement,
+    UserVerificationRequirement,
+)
 
 from .models import (
     CustomUser,
@@ -37,6 +57,7 @@ from .models import (
     KYCDocument,
     LoginOTP,
     WithdrawalRequest,
+    Passkey,
 )
 from .forms import LoginForm, RegisterForm
 
@@ -87,6 +108,48 @@ def _get_user_agent_info(request):
     else:
         browser = "Unknown"
     return device, browser
+
+
+def _webauthn_rp_id(request):
+    host = request.get_host().split(":", 1)[0]
+    return host or "localhost"
+
+
+def _webauthn_expected_origins(request):
+    origins = {f"{request.scheme}://{request.get_host()}"}
+    site_url = getattr(settings, "SITE_URL", "").rstrip("/")
+    if site_url:
+        origins.add(site_url)
+    host = request.get_host().lower()
+    if "localhost" in host or "127.0.0.1" in host or "0.0.0.0" in host:
+        origins.update({"http://localhost", "http://localhost:8000", "http://127.0.0.1:8000"})
+    return list(origins)
+
+
+def _jsonify_webauthn(value):
+    if isinstance(value, bytes):
+        return bytes_to_base64url(value)
+    if isinstance(value, Enum):
+        return value.value
+    if dataclasses.is_dataclass(value):
+        payload = {}
+        for field in dataclasses.fields(value):
+            payload[field.name] = _jsonify_webauthn(getattr(value, field.name))
+        return payload
+    if isinstance(value, dict):
+        return {str(key): _jsonify_webauthn(val) for key, val in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonify_webauthn(item) for item in value]
+    return value
+
+
+def _load_json_body(request):
+    if not request.body:
+        return None
+    try:
+        return json.loads(request.body.decode("utf-8"))
+    except (TypeError, ValueError):
+        return None
 
 
 def _account_number_variants(account_number):
@@ -431,8 +494,40 @@ def accounts_view(request):
 @block_if_blocked
 def transfer_view(request):
     accounts = request.user.bank_accounts.filter(status="active")
-    recent_transfers = Transfer.objects.filter(from_account__user=request.user).select_related("from_account")[:5]
+    account_numbers = list(accounts.values_list("account_number", flat=True))
+    outgoing_transfers = list(
+        Transfer.objects.filter(from_account__user=request.user).select_related("from_account")
+    )
+    incoming_transfers = list(
+        Transfer.objects.filter(to_account_number__in=account_numbers, to_bank="Offshore FinTech")
+        .exclude(from_account__user=request.user)
+        .select_related("from_account")
+    )
+    recent_transfers = []
+    for transfer in outgoing_transfers:
+        recent_transfers.append(
+            {
+                "counterparty_name": transfer.to_name,
+                "date": transfer.date,
+                "amount": transfer.amount,
+                "status": transfer.status,
+                "is_incoming": False,
+            }
+        )
+    for transfer in incoming_transfers:
+        sender_name = transfer.from_account.user.get_full_name() or transfer.from_account.user.email
+        recent_transfers.append(
+            {
+                "counterparty_name": sender_name,
+                "date": transfer.date,
+                "amount": transfer.amount,
+                "status": transfer.status,
+                "is_incoming": True,
+            }
+        )
+    recent_transfers = sorted(recent_transfers, key=lambda item: item["date"], reverse=True)[:5]
     beneficiaries = request.user.beneficiaries.all()
+    passkeys = request.user.passkeys.all().order_by("-created_at")
 
     # Check for pending OTP verification
     pending_otp = None
@@ -560,6 +655,7 @@ Offshore FinTech Security Team""",
                     "accounts": accounts,
                     "recent_transfers": recent_transfers,
                     "beneficiaries": beneficiaries,
+                    "passkeys": passkeys,
                     "pending_otp": otp_record,
                     "otp_data": otp_record.transfer_data,
                 }
@@ -572,6 +668,7 @@ Offshore FinTech Security Team""",
         "accounts": accounts,
         "recent_transfers": recent_transfers,
         "beneficiaries": beneficiaries,
+        "passkeys": passkeys,
         "pending_otp": pending_otp,
         "otp_data": otp_data,
     }
@@ -596,6 +693,279 @@ def transfer_success_view(request):
         "completed_at": data.get("completed_at", ""),
     }
     return render(request, "banking/transfer_success.html", context)
+
+
+def _execute_verified_transfer(request, otp_record, verification_method):
+    """Complete a pending transfer after a valid passkey or OTP verification."""
+    otp_record.is_used = True
+    otp_record.save()
+    transfer_data = otp_record.transfer_data
+
+    from_account = get_object_or_404(BankAccount, id=transfer_data["from_account_id"], user=request.user)
+    amount = Decimal(transfer_data["amount"])
+    to_name = transfer_data["to_name"]
+    to_bank = transfer_data.get("to_bank", "")
+    to_acc_num = transfer_data.get("to_account_number", "")
+    note = transfer_data.get("note", "")
+    transfer_type = transfer_data.get("transfer_type", "other")
+
+    if transfer_type in ("own", "internal"):
+        to_account = get_object_or_404(BankAccount, id=transfer_data["to_account_id"], status="active")
+        if transfer_type == "own" and to_account.user_id != request.user.id:
+            messages.error(request, "Invalid destination account.")
+            return False
+        to_name = to_account.name
+        from_account.balance -= amount
+        from_account.available -= amount
+        from_account.save()
+        to_account.balance += amount
+        to_account.available += amount
+        to_account.save()
+        Transaction.objects.create(
+            account=from_account,
+            name=f"Transfer to {to_account.name}",
+            amount=-amount,
+            category="transfer",
+        )
+        Transaction.objects.create(
+            account=to_account,
+            name=f"Transfer from {from_account.name}",
+            amount=amount,
+            category="transfer",
+        )
+        Transfer.objects.create(
+            from_account=from_account,
+            to_name=to_account.user.get_full_name() or to_account.name,
+            to_bank="Offshore FinTech" if transfer_type == "internal" else "",
+            to_account_number=to_account.account_number if transfer_type == "internal" else "",
+            amount=amount,
+            note=note,
+            status="completed",
+        )
+        if transfer_type == "internal":
+            Notification.objects.create(
+                user=to_account.user,
+                title="Funds Received",
+                message=f"You received ${amount:,.2f} from {request.user.get_full_name() or request.user.email}.",
+                notification_type="transaction",
+            )
+            from .email_utils import send_transfer_received_email
+
+            if not send_transfer_received_email(
+                recipient=to_account.user,
+                sender=request.user,
+                amount=amount,
+                account=to_account,
+                note=note,
+            ):
+                logger.warning(
+                    "Payment credited but recipient email notification failed for %s",
+                    to_account.user.email,
+                )
+    else:
+        from_account.balance -= amount
+        from_account.available -= amount
+        from_account.save()
+        Transaction.objects.create(
+            account=from_account,
+            name=f"Transfer to {to_name}",
+            amount=-amount,
+            category="transfer",
+        )
+        Transfer.objects.create(
+            from_account=from_account,
+            to_name=to_name,
+            to_bank=to_bank,
+            to_account_number=to_acc_num,
+            amount=amount,
+            note=note,
+            status="completed",
+        )
+
+    Notification.objects.create(
+        user=request.user,
+        title="Transfer Completed",
+        message=f"Your transfer of ${amount:,.2f} to {to_name} was verified and completed.",
+        notification_type="transaction",
+    )
+
+    request.session["transfer_success"] = {
+        "amount": str(amount),
+        "to_name": to_name,
+        "to_bank": to_bank,
+        "to_acc_num": to_acc_num,
+        "from_account": from_account.name,
+        "transfer_type": transfer_type,
+        "reference": f"TRX-{timezone.now():%Y%m%d%H%M%S}-{request.user.id}",
+        "completed_at": timezone.now().strftime("%B %d, %Y, %I:%M %p"),
+    }
+    request.session.pop("pending_otp_id", None)
+    request.session.pop("webauthn_assertion_challenge", None)
+    if verification_method:
+        messages.success(request, f"✅ {verification_method} verified! Transfer completed.")
+    return True
+
+
+@login_required
+@block_if_blocked
+def passkey_registration_begin_view(request):
+    """Create a WebAuthn registration challenge for this user."""
+    challenge = secrets.token_bytes(32)
+    options = generate_registration_options(
+        rp_id=_webauthn_rp_id(request),
+        rp_name="Offshore FinTech",
+        user_name=request.user.email,
+        user_id=str(request.user.id).encode("utf-8"),
+        user_display_name=request.user.display_name or request.user.email,
+        challenge=challenge,
+        timeout=60000,
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.PREFERRED,
+            user_verification=UserVerificationRequirement.REQUIRED,
+        ),
+    )
+    request.session["webauthn_registration_challenge"] = bytes_to_base64url(challenge)
+    return JsonResponse({"success": True, "options": _jsonify_webauthn(options)})
+
+
+@login_required
+@block_if_blocked
+def passkey_registration_complete_view(request):
+    """Verify a WebAuthn registration response and store the passkey."""
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "Method not allowed."}, status=405)
+
+    challenge = request.session.get("webauthn_registration_challenge")
+    if not challenge:
+        return JsonResponse({"success": False, "error": "Registration session expired. Please try again."}, status=400)
+
+    payload = _load_json_body(request)
+    if not payload:
+        return JsonResponse({"success": False, "error": "Invalid request payload."}, status=400)
+
+    try:
+        verified = verify_registration_response(
+            credential=payload,
+            expected_challenge=base64url_to_bytes(challenge),
+            expected_rp_id=_webauthn_rp_id(request),
+            expected_origin=_webauthn_expected_origins(request),
+            require_user_presence=True,
+            require_user_verification=True,
+        )
+    except ValueError as exc:
+        logger.warning("Passkey registration failed for %s: %s", request.user.email, exc)
+        return JsonResponse({"success": False, "error": "Passkey registration failed. Please try again."}, status=400)
+
+    credential_id = bytes_to_base64url(verified.credential_id)
+    public_key = bytes_to_base64url(verified.credential_public_key)
+    passkey, created = Passkey.objects.get_or_create(
+        user=request.user,
+        credential_id=credential_id,
+        defaults={"public_key": public_key, "sign_count": int(verified.sign_count), "name": "Passkey"},
+    )
+    if not created:
+        passkey.public_key = public_key
+        passkey.sign_count = int(verified.sign_count)
+        passkey.name = passkey.name or "Passkey"
+        passkey.last_used_at = timezone.now()
+        passkey.save(update_fields=["public_key", "sign_count", "name", "last_used_at"])
+    else:
+        passkey.last_used_at = timezone.now()
+        passkey.save(update_fields=["last_used_at"])
+
+    request.session.pop("webauthn_registration_challenge", None)
+    return JsonResponse({"success": True, "passkey_id": passkey.id, "created": created})
+
+
+@login_required
+@block_if_blocked
+def transfer_passkey_assertion_begin_view(request):
+    """Create a WebAuthn assertion challenge for the current pending transfer."""
+    otp_id = request.session.get("pending_otp_id")
+    if not otp_id:
+        return JsonResponse({"success": False, "error": "No pending transfer to verify."}, status=400)
+
+    try:
+        otp_record = TransferOTP.objects.get(id=otp_id, user=request.user, is_used=False)
+    except TransferOTP.DoesNotExist:
+        return JsonResponse({"success": False, "error": "No pending transfer to verify."}, status=400)
+
+    passkeys = list(Passkey.objects.filter(user=request.user).order_by("created_at"))
+    if not passkeys:
+        return JsonResponse({"success": False, "error": "No passkeys are registered for this account."}, status=400)
+
+    challenge = secrets.token_bytes(32)
+    request.session["webauthn_assertion_challenge"] = bytes_to_base64url(challenge)
+    allow_credentials = [
+        PublicKeyCredentialDescriptor(
+            id=base64url_to_bytes(passkey.credential_id),
+            type="public-key",
+        )
+        for passkey in passkeys
+    ]
+    options = generate_authentication_options(
+        rp_id=_webauthn_rp_id(request),
+        challenge=challenge,
+        allow_credentials=allow_credentials,
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+
+    otp_record.transfer_data.setdefault("verification_method", "passkey")
+    return JsonResponse({"success": True, "options": _jsonify_webauthn(options)})
+
+
+@login_required
+@block_if_blocked
+def transfer_passkey_assertion_complete_view(request):
+    """Verify a passkey assertion and complete the pending transfer."""
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "Method not allowed."}, status=405)
+
+    otp_id = request.session.get("pending_otp_id")
+    challenge = request.session.get("webauthn_assertion_challenge")
+    if not otp_id or not challenge:
+        return JsonResponse({"success": False, "error": "Transfer verification session expired."}, status=400)
+
+    payload = _load_json_body(request)
+    if not payload:
+        return JsonResponse({"success": False, "error": "Invalid request payload."}, status=400)
+
+    try:
+        otp_record = TransferOTP.objects.get(id=otp_id, user=request.user, is_used=False)
+    except TransferOTP.DoesNotExist:
+        return JsonResponse({"success": False, "error": "Transfer verification record not found."}, status=400)
+
+    credential_id = payload.get("id")
+    if not credential_id:
+        return JsonResponse({"success": False, "error": "No credential identifier supplied."}, status=400)
+
+    passkey = Passkey.objects.filter(user=request.user, credential_id=credential_id).first()
+    if not passkey:
+        return JsonResponse({"success": False, "error": "That passkey is not registered to this account."}, status=400)
+
+    try:
+        verified = verify_authentication_response(
+            credential=payload,
+            expected_challenge=base64url_to_bytes(challenge),
+            expected_rp_id=_webauthn_rp_id(request),
+            expected_origin=_webauthn_expected_origins(request),
+            credential_public_key=base64url_to_bytes(passkey.public_key),
+            credential_current_sign_count=passkey.sign_count,
+            require_user_verification=True,
+        )
+    except ValueError as exc:
+        logger.warning("Passkey assertion failed for user %s: %s", request.user.email, exc)
+        return JsonResponse({"success": False, "error": "Passkey verification failed. Please try again."}, status=400)
+
+    passkey.sign_count = verified.new_sign_count
+    passkey.last_used_at = timezone.now()
+    passkey.save(update_fields=["sign_count", "last_used_at"])
+    request.session.pop("webauthn_assertion_challenge", None)
+
+    if not _execute_verified_transfer(request, otp_record, "Passkey"):
+        return JsonResponse({"success": False, "error": "Transfer could not be completed."}, status=400)
+
+    return JsonResponse({"success": True, "redirect_url": reverse("transfer_success")})
 
 
 @login_required
@@ -1832,7 +2202,7 @@ def crypto_view(request):
 @login_required
 @block_if_blocked
 def verify_transfer_otp_view(request):
-    """Verify OTP for transfer - displays OTP on screen for demo."""
+    """Verify an email OTP for a pending transfer."""
     if request.method == "POST":
         otp_input = request.POST.get("otp", "").strip()
         otp_id = request.POST.get("otp_id")
@@ -1840,127 +2210,22 @@ def verify_transfer_otp_view(request):
         if otp_id and otp_input:
             try:
                 otp_record = TransferOTP.objects.get(id=otp_id, user=request.user)
-                if not otp_record.is_valid:
-                    messages.error(request, "OTP has expired. Please try the transfer again.")
-                    return redirect("transfer")
-
-                if otp_record.otp == otp_input:
-                    # OTP verified - process the transfer
-                    otp_record.is_used = True
-                    otp_record.save()
-                    transfer_data = otp_record.transfer_data
-
-                    # Execute transfer
-                    from_account = get_object_or_404(
-                        BankAccount, id=transfer_data["from_account_id"], user=request.user
-                    )
-                    amount = Decimal(transfer_data["amount"])
-                    to_name = transfer_data["to_name"]
-                    to_bank = transfer_data.get("to_bank", "")
-                    to_acc_num = transfer_data.get("to_account_number", "")
-                    note = transfer_data.get("note", "")
-                    transfer_type = transfer_data.get("transfer_type", "other")
-
-                    if transfer_type in ("own", "internal"):
-                        to_account = get_object_or_404(
-                            BankAccount,
-                            id=transfer_data["to_account_id"],
-                            status="active",
-                        )
-                        if transfer_type == "own" and to_account.user_id != request.user.id:
-                            messages.error(request, "Invalid destination account.")
-                            return redirect("transfer")
-                        to_name = to_account.name
-                        from_account.balance -= amount
-                        from_account.available -= amount
-                        from_account.save()
-                        to_account.balance += amount
-                        to_account.available += amount
-                        to_account.save()
-                        Transaction.objects.create(
-                            account=from_account,
-                            name=f"Transfer to {to_account.name}",
-                            amount=-amount,
-                            category="transfer",
-                        )
-                        Transaction.objects.create(
-                            account=to_account,
-                            name=f"Transfer from {from_account.name}",
-                            amount=amount,
-                            category="transfer",
-                        )
-                        Transfer.objects.create(
-                            from_account=from_account,
-                            to_name=to_account.user.get_full_name() or to_account.name,
-                            to_bank="Offshore FinTech" if transfer_type == "internal" else "",
-                            to_account_number=to_account.account_number if transfer_type == "internal" else "",
-                            amount=amount,
-                            note=note,
-                            status="completed",
-                        )
-                        if transfer_type == "internal":
-                            Notification.objects.create(
-                                user=to_account.user,
-                                title="Funds Received",
-                                message=f"You received ${amount:,.2f} from {request.user.get_full_name() or request.user.email}.",
-                                notification_type="transaction",
-                            )
-                            from .email_utils import send_transfer_received_email
-
-                            if not send_transfer_received_email(
-                                recipient=to_account.user,
-                                sender=request.user,
-                                amount=amount,
-                                account=to_account,
-                                note=note,
-                            ):
-                                logger.warning(
-                                    "Payment credited but recipient email notification failed for %s",
-                                    to_account.user.email,
-                                )
-                    else:
-                        from_account.balance -= amount
-                        from_account.available -= amount
-                        from_account.save()
-                        Transaction.objects.create(
-                            account=from_account, name=f"Transfer to {to_name}", amount=-amount, category="transfer"
-                        )
-                        Transfer.objects.create(
-                            from_account=from_account,
-                            to_name=to_name,
-                            to_bank=to_bank,
-                            to_account_number=to_acc_num,
-                            amount=amount,
-                            note=note,
-                            status="completed",
-                        )
-
-                    Notification.objects.create(
-                        user=request.user,
-                        title="Transfer Completed",
-                        message=f"Your transfer of ${amount:,.2f} to {to_name} was verified and completed.",
-                        notification_type="transaction",
-                    )
-
-                    request.session["transfer_success"] = {
-                        "amount": str(amount),
-                        "to_name": to_name,
-                        "to_bank": to_bank,
-                        "to_acc_num": to_acc_num,
-                        "from_account": from_account.name,
-                        "transfer_type": transfer_type,
-                        "reference": f"TRX-{timezone.now():%Y%m%d%H%M%S}-{request.user.id}",
-                        "completed_at": timezone.now().strftime("%B %d, %Y, %I:%M %p"),
-                    }
-                    messages.success(request, "✅ OTP verified! Transfer completed.")
-                    return redirect("transfer_success")
-                else:
-                    messages.error(request, "❌ Invalid OTP. Please try again.")
             except TransferOTP.DoesNotExist:
                 messages.error(request, "OTP session not found. Please try the transfer again.")
                 return redirect("transfer")
 
-    # If GET or failed verification, redirect to transfer
+            if not otp_record.is_valid:
+                messages.error(request, "OTP has expired. Please try the transfer again.")
+                return redirect("transfer")
+
+            if otp_record.otp == otp_input:
+                if not _execute_verified_transfer(request, otp_record, "OTP"):
+                    messages.error(request, "Transfer verification failed. Please try again.")
+                    return redirect("transfer")
+                return redirect("transfer_success")
+
+            messages.error(request, "❌ Invalid OTP. Please try again.")
+
     return redirect("transfer")
 
 

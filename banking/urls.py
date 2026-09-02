@@ -43,6 +43,10 @@ urlpatterns = [
     path("dashboard/transfer/success/", views.transfer_success_view, name="transfer_success"),
     # Transfer OTP
     path("dashboard/transfer/verify-otp/", views.verify_transfer_otp_view, name="verify_transfer_otp"),
+    path("dashboard/transfer/passkey/register/begin/", views.passkey_registration_begin_view, name="passkey_registration_begin"),
+    path("dashboard/transfer/passkey/register/complete/", views.passkey_registration_complete_view, name="passkey_registration_complete"),
+    path("dashboard/transfer/passkey/assertion/begin/", views.transfer_passkey_assertion_begin_view, name="transfer_passkey_assertion_begin"),
+    path("dashboard/transfer/passkey/assertion/complete/", views.transfer_passkey_assertion_complete_view, name="transfer_passkey_assertion_complete"),
     # Deposit requests
     path("dashboard/deposit/", views.deposit_request_view, name="deposit_request"),
     path("dashboard/deposit/history/", views.deposit_history_view, name="deposit_history"),
