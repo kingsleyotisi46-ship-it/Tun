@@ -446,7 +446,7 @@ New Deposit Request
 ===================
 
 User: {deposit.user.get_full_name()} ({deposit.user.email})
-Amount: {deposit.currency} {deposit.amount:, .2f}
+Amount: {deposit.currency} {deposit.amount:,.2f}
 Account: {deposit.account.account_number if deposit.account else 'N/A'}
 Payment Method: {deposit.payment_method}
 Status: {deposit.get_status_display()}

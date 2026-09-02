@@ -77,7 +77,7 @@ EMAIL_HOST = smtp.zoho.com
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = support@offshorebank.us
-EMAIL_HOST_PASSWORD = SFT2YHsDMz9A (configured in render.yaml)
+EMAIL_HOST_PASSWORD = [configured securely in Render]
 DEFAULT_FROM_EMAIL = Offshore Bank <support@offshorebank.us>
 ADMIN_EMAIL = support@offshorebank.us
 ```
@@ -368,7 +368,7 @@ ADMIN_EMAIL = support@offshorebank.us
 ```bash
 cd C:\Users\micha\OneDrive\Desktop\my-bank
 $env:EMAIL_HOST_USER="support@offshorebank.us"
-$env:EMAIL_HOST_PASSWORD="SFT2YHsDMz9A"
+$env:EMAIL_HOST_PASSWORD="your-zoho-app-password"
 python test_emails.py
 ```
 

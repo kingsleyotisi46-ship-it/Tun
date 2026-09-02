@@ -41,7 +41,7 @@ EMAIL_HOST_USER=support@offshorebank.us
 # OR your Gmail: youremail@gmail.com
 
 EMAIL_HOST_PASSWORD=your-app-password-here
-# Paste the app password you generated
+# Paste the app password you generated. Never commit it to source control.
 
 DEFAULT_FROM_EMAIL=Offshore Bank <support@offshorebank.us>
 # OR: Your Bank <youremail@gmail.com>

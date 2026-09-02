@@ -28,7 +28,7 @@ DATABASE_URL=postgresql://neondb_owner:npg_yskc7VuTS2Mt@ep-lucky-night-aprsyo8b-
 ### 2. **Email (Zoho)**
 ```
 EMAIL_HOST_USER=support@offshorebank.us
-EMAIL_HOST_PASSWORD=SFT2YHsDMz9A
+EMAIL_HOST_PASSWORD=your-zoho-app-password
 ```
 **Get Zoho App Password:** https://accounts.zoho.com/home#security/app-passwords
 
@@ -75,7 +75,7 @@ python -c "from django.core.management.utils import get_random_secret_key; print
    | `DATABASE_URL` | `postgresql://...` | From Neon dashboard |
    | `CLOUDINARY_API_KEY` | `275111743251425` | From `.env.neon` file |
    | `CLOUDINARY_API_SECRET` | `RpaWZ-K7m...` | From `.env.neon` file |
-   | `EMAIL_HOST_PASSWORD` | `SFT2YHsDMz9A` | Zoho app password |
+   | `EMAIL_HOST_PASSWORD` | *(set securely in Render)* | Zoho app password |
    
    **Note:** `SECRET_KEY` is auto-generated - no action needed!
 

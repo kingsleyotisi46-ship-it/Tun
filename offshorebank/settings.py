@@ -166,12 +166,32 @@ EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() == "true"
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Offshore FinTech <support@offshorebank.us>")
-ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@offshorebank.us")
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
 SITE_URL = os.environ.get("SITE_URL", "https://offshorebank.us").rstrip("/")
 
-# For development without SMTP credentials, use console backend
-if not EMAIL_HOST_USER:
+# Local development may use the console backend when SMTP credentials are absent.
+if DEBUG and not EMAIL_HOST_USER:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+if not DEBUG:
+    missing_email_settings = [
+        name
+        for name, value in {
+            "EMAIL_HOST_USER": EMAIL_HOST_USER,
+            "EMAIL_HOST_PASSWORD": EMAIL_HOST_PASSWORD,
+            "ADMIN_EMAIL": ADMIN_EMAIL,
+        }.items()
+        if not value
+    ]
+    if missing_email_settings:
+        raise ImproperlyConfigured(
+            "Production email configuration is incomplete. Set: "
+            + ", ".join(missing_email_settings)
+        )
+    if EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend":
+        raise ImproperlyConfigured(
+            "Production email must use django.core.mail.backends.smtp.EmailBackend."
+        )
 
 # Additional Security Settings
 SESSION_COOKIE_HTTPONLY = True
