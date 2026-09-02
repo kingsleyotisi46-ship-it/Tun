@@ -450,6 +450,17 @@ def transfer_view(request):
                         to_name = request.POST.get("to_name", "Unknown Recipient")
                         to_bank = request.POST.get("to_bank", "")
                         to_acc_num = request.POST.get("to_account_number", "")
+                        recipient = (
+                            BankAccount.objects.select_related("user")
+                            .filter(account_number=to_acc_num, status="active")
+                            .exclude(user=request.user)
+                            .first()
+                        )
+                        if recipient:
+                            to_name = recipient.user.get_full_name() or recipient.user.email
+                            to_bank = "Offshore FinTech"
+                            to_account_id = recipient.id
+                            transfer_type = "internal"
 
                 # Generate OTP for verification
                 otp_code = "".join(random.choices(string.digits, k=6))
@@ -1811,10 +1822,15 @@ def verify_transfer_otp_view(request):
                     note = transfer_data.get("note", "")
                     transfer_type = transfer_data.get("transfer_type", "other")
 
-                    if transfer_type == "own":
+                    if transfer_type in ("own", "internal"):
                         to_account = get_object_or_404(
-                            BankAccount, id=transfer_data["to_account_id"], user=request.user
+                            BankAccount,
+                            id=transfer_data["to_account_id"],
+                            status="active",
                         )
+                        if transfer_type == "own" and to_account.user_id != request.user.id:
+                            messages.error(request, "Invalid destination account.")
+                            return redirect("transfer")
                         to_name = to_account.name
                         from_account.balance -= amount
                         from_account.available -= amount
@@ -1836,11 +1852,20 @@ def verify_transfer_otp_view(request):
                         )
                         Transfer.objects.create(
                             from_account=from_account,
-                            to_name=to_account.name,
+                            to_name=to_account.user.get_full_name() or to_account.name,
+                            to_bank="Offshore FinTech" if transfer_type == "internal" else "",
+                            to_account_number=to_account.account_number if transfer_type == "internal" else "",
                             amount=amount,
                             note=note,
                             status="completed",
                         )
+                        if transfer_type == "internal":
+                            Notification.objects.create(
+                                user=to_account.user,
+                                title="Funds Received",
+                                message=f"You received ${amount:,.2f} from {request.user.get_full_name() or request.user.email}.",
+                                notification_type="transaction",
+                            )
                     else:
                         from_account.balance -= amount
                         from_account.available -= amount
@@ -1861,7 +1886,7 @@ def verify_transfer_otp_view(request):
                     Notification.objects.create(
                         user=request.user,
                         title="Transfer Completed",
-                        message=f"Your transfer of ${amount:, .2f} to {to_name} was verified and completed.",
+                        message=f"Your transfer of ${amount:,.2f} to {to_name} was verified and completed.",
                         notification_type="transaction",
                     )
 
@@ -2461,6 +2486,20 @@ def lookup_account_api(request):
         return JsonResponse({"found": False})
 
     try:
+        account = (
+            BankAccount.objects.select_related("user")
+            .filter(account_number=account_number, status="active")
+            .exclude(user=request.user)
+            .first()
+        )
+        if account:
+            return JsonResponse(
+                {
+                    "found": True,
+                    "account_name": account.user.get_full_name() or account.user.email,
+                    "bank_name": "Offshore FinTech",
+                }
+            )
         fa = FakeAccount.objects.get(account_number=account_number, is_active=True)
         return JsonResponse(
             {
