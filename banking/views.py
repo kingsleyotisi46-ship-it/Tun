@@ -89,6 +89,43 @@ def _get_user_agent_info(request):
     return device, browser
 
 
+def _account_number_variants(account_number):
+    """Return the common unformatted/formatted forms of a numeric account number."""
+    value = (account_number or "").strip()
+    digits = value.replace("-", "").replace(" ", "")
+    variants = {value}
+    if digits.isdigit():
+        variants.add(digits)
+        if len(digits) == 16:
+            variants.add("-".join(digits[index : index + 4] for index in range(0, 16, 4)))
+    return variants
+
+
+def _find_internal_recipient(account_number, exclude_user=None):
+    """Resolve a recipient by either their bank account or user account number."""
+    variants = _account_number_variants(account_number)
+    account = (
+        BankAccount.objects.select_related("user")
+        .filter(account_number__in=variants, status="active")
+        .exclude(user=exclude_user)
+        .first()
+    )
+    if account:
+        return account
+
+    user_query = CustomUser.objects.filter(account_number__in=variants)
+    if exclude_user:
+        user_query = user_query.exclude(id=exclude_user.id)
+    user = user_query.first()
+    if user:
+        return (
+            BankAccount.objects.select_related("user")
+            .filter(user=user, status="active")
+            .first()
+        )
+    return None
+
+
 def login_view(request):
     """Login with email OTP verification."""
     if request.user.is_authenticated:
@@ -248,13 +285,19 @@ def register_view(request):
             user = form.save(commit=False)
             user.username = form.cleaned_data["email"]
             user.set_password(form.cleaned_data["password1"])
-            user.account_number = f"****{random.randint(1000, 9999)}"
+            account_number = "".join(random.choices(string.digits, k=16))
+            while (
+                CustomUser.objects.filter(account_number=account_number).exists()
+                or BankAccount.objects.filter(account_number=account_number).exists()
+            ):
+                account_number = "".join(random.choices(string.digits, k=16))
+            user.account_number = account_number
             user.email_verified = False
             user.save()
             BankAccount.objects.create(
                 user=user,
                 name="Main Checking",
-                account_number=f"1234-5678-9012-{random.randint(1000, 9999)}",
+                account_number=account_number,
                 account_type="checking",
                 balance=Decimal("0.00"),
                 available=Decimal("0.00"),
@@ -450,12 +493,7 @@ def transfer_view(request):
                         to_name = request.POST.get("to_name", "Unknown Recipient")
                         to_bank = request.POST.get("to_bank", "")
                         to_acc_num = request.POST.get("to_account_number", "")
-                        recipient = (
-                            BankAccount.objects.select_related("user")
-                            .filter(account_number=to_acc_num, status="active")
-                            .exclude(user=request.user)
-                            .first()
-                        )
+                        recipient = _find_internal_recipient(to_acc_num, exclude_user=request.user)
                         if recipient:
                             to_name = recipient.user.get_full_name() or recipient.user.email
                             to_bank = "Offshore FinTech"
@@ -2480,20 +2518,15 @@ def lookup_account_api(request):
     Returns JSON: {found: bool, account_name?: str, bank_name?: str}
 
     Used by the Transfer form to automatically display the recipient name
-    when the user enters an account number that matches the admin-managed
-    FakeAccount directory.
+    when the user enters a real internal account number or an admin-managed
+    FakeAccount directory number.
     """
     account_number = request.GET.get("account_number", "").strip()
     if not account_number:
         return JsonResponse({"found": False})
 
     try:
-        account = (
-            BankAccount.objects.select_related("user")
-            .filter(account_number=account_number, status="active")
-            .exclude(user=request.user)
-            .first()
-        )
+        account = _find_internal_recipient(account_number, exclude_user=request.user)
         if account:
             return JsonResponse(
                 {
