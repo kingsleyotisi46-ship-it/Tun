@@ -554,6 +554,7 @@ def transfer_success_view(request):
         "to_acc_num": data.get("to_acc_num", ""),
         "from_account": data.get("from_account", ""),
         "transfer_type": data.get("transfer_type", "other"),
+        "reference": data.get("reference", ""),
         "completed_at": data.get("completed_at", ""),
     }
     return render(request, "banking/transfer_success.html", context)
@@ -1897,6 +1898,7 @@ def verify_transfer_otp_view(request):
                         "to_acc_num": to_acc_num,
                         "from_account": from_account.name,
                         "transfer_type": transfer_type,
+                        "reference": f"TRX-{timezone.now():%Y%m%d%H%M%S}-{request.user.id}",
                         "completed_at": timezone.now().strftime("%B %d, %Y, %I:%M %p"),
                     }
                     messages.success(request, "✅ OTP verified! Transfer completed.")
