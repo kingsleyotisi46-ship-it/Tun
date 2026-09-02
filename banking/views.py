@@ -480,12 +480,12 @@ def transfer_view(request):
                 from django.conf import settings
 
                 try:
-                    send_mail(
+                    sent = send_mail(
                         subject="Offshore FinTech - Transfer Verification Code",
                         message=f"""Your transfer verification code is: {otp_code}
 
 Transfer Details:
-Amount: {from_account.currency_symbol}{amount:, .2f}
+Amount: {from_account.currency_symbol}{amount:,.2f}
 To: {to_name}
 {f"Bank: {to_bank}" if to_bank else ""}
 
@@ -498,11 +498,14 @@ Offshore FinTech Security Team""",
                         recipient_list=[request.user.email],
                         fail_silently=False,
                     )
+                    if not sent:
+                        raise RuntimeError("Transfer OTP email was not accepted by the configured email backend.")
+                    messages.info(request, "🔐 A verification code has been sent to your email")
                 except Exception as e:
                     logger.error(f"Transfer OTP email failed for {request.user.email}: {e}")
+                    messages.error(request, "We could not send the verification code. Please try again shortly.")
 
                 request.session["pending_otp_id"] = otp_record.id
-                messages.info(request, "🔐 A verification code has been sent to your email")
 
                 context = {
                     "accounts": accounts,
