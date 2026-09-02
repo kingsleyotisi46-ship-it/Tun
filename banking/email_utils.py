@@ -323,6 +323,29 @@ def send_loan_payment_email(loan, amount):
     )
 
 
+def send_transfer_received_email(recipient, sender, amount, account, note=""):
+    """Notify an internal recipient that funds were credited to their account."""
+    sender_name = sender.get_full_name() or sender.email
+    return send_user_notification(
+        recipient,
+        "Payment received",
+        "emails/transfer_received.html",
+        {
+            "recipient": recipient,
+            "recipient_name": recipient.get_full_name() or recipient.email,
+            "sender": sender,
+            "sender_name": sender_name,
+            "amount": amount,
+            "account": account,
+            "note": note,
+        },
+        (
+            f"You received ${amount:,.2f} from {sender_name}. "
+            f"The funds were credited to your {account.name} account."
+        ),
+    )
+
+
 def notify_admin_loan_application(loan):
     """Notify administrators about a new loan application."""
     subject = f"Loan Application: {loan.user.email}"

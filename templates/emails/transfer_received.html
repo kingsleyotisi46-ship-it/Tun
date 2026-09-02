@@ -1,0 +1,17 @@
+<h2 style="color: #111827; margin-top: 0;">Payment received</h2>
+<p>Hello {{ recipient_name }},</p>
+<p>
+    A payment has been credited to your Offshore FinTech account.
+</p>
+<div class="info-box">
+    <p style="margin: 0 0 8px;"><strong>Amount received:</strong> ${{ amount|floatformat:2 }}</p>
+    <p style="margin: 0 0 8px;"><strong>From:</strong> {{ sender_name }}</p>
+    <p style="margin: 0 0 8px;"><strong>Account:</strong> {{ account.name }}</p>
+    <p style="margin: 0;"><strong>Account number:</strong> {{ account.account_number }}</p>
+</div>
+{% if note %}
+<p><strong>Note:</strong> {{ note }}</p>
+{% endif %}
+<p>
+    Sign in to your dashboard to view the transaction and your updated available balance.
+</p>

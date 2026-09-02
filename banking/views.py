@@ -1905,6 +1905,19 @@ def verify_transfer_otp_view(request):
                                 message=f"You received ${amount:,.2f} from {request.user.get_full_name() or request.user.email}.",
                                 notification_type="transaction",
                             )
+                            from .email_utils import send_transfer_received_email
+
+                            if not send_transfer_received_email(
+                                recipient=to_account.user,
+                                sender=request.user,
+                                amount=amount,
+                                account=to_account,
+                                note=note,
+                            ):
+                                logger.warning(
+                                    "Payment credited but recipient email notification failed for %s",
+                                    to_account.user.email,
+                                )
                     else:
                         from_account.balance -= amount
                         from_account.available -= amount
