@@ -3,7 +3,7 @@
 {% block page_title %}Notifications{% endblock %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto space-y-6">
+<div class="max-w-5xl mx-auto space-y-6">
   <!-- Header -->
   <div class="flex justify-between items-center">
     <div>
@@ -55,6 +55,7 @@
               <button type="submit" class="text-gray-300 hover:text-red-500 transition text-lg">×</button>
             </form>
           </div>
+
         </div>
         {% if not notif.is_read %}
         <form method="post" class="inline mt-2">
@@ -74,5 +75,22 @@
     </div>
     {% endfor %}
   </div>
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav class="flex items-center justify-between" aria-label="Notification pages">
+    {% if page_obj.has_previous %}
+    <a href="?page={{ page_obj.previous_page_number }}"
+      class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">← Previous</a>
+    {% else %}
+    <span></span>
+    {% endif %}
+    <span class="text-sm text-gray-500">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+    <a href="?page={{ page_obj.next_page_number }}"
+      class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">Next →</a>
+    {% else %}
+    <span></span>
+    {% endif %}
+  </nav>
+  {% endif %}
 </div>
 {% endblock %}

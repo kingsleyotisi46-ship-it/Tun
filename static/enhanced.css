@@ -13,11 +13,6 @@
         padding-right: 1rem !important;
     }
     
-    /* Stack grid items on mobile */
-    .grid {
-        grid-template-columns: 1fr !important;
-    }
-    
     /* Adjust card padding */
     .card {
         padding: 1rem !important;
@@ -61,13 +56,6 @@
     /* Improve navigation */
     .nav-item {
         padding: 0.75rem 1rem !important;
-    }
-}
-
-/* Tablet responsive */
-@media (min-width: 769px) and (max-width: 1024px) {
-    .grid {
-        grid-template-columns: repeat(2, 1fr) !important;
     }
 }
 

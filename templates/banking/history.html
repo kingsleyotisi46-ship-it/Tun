@@ -3,7 +3,17 @@
 {% block page_title %}Transaction History{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-6 max-w-6xl mx-auto">
+  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+    <div>
+      <h2 class="text-2xl font-bold text-gray-800">Full transaction history</h2>
+      <p class="text-sm text-gray-500 mt-1">Browse transactions from any date, including up to five years ago.</p>
+    </div>
+    {% if not date_from and not date_to %}
+    <a href="?date_from={{ five_years_ago }}{% if category_filter %}&category={{ category_filter }}{% endif %}{% if account_filter %}&account={{ account_filter }}{% endif %}"
+      class="text-sm font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap">Show last 5 years</a>
+    {% endif %}
+  </div>
   <!-- Filters -->
   <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
     <form method="get" class="flex flex-wrap gap-4 items-end">
@@ -42,7 +52,7 @@
 
   <!-- Results Header -->
   <div class="flex justify-between items-center">
-    <p class="text-gray-600">Showing <span class="font-semibold">{{ transactions|length }}</span> of <span class="font-semibold">{{ total_count }}</span> transactions</p>
+    <p class="text-gray-600">Showing <span class="font-semibold">{{ page_obj.start_index }}–{{ page_obj.end_index }}</span> of <span class="font-semibold">{{ total_count }}</span> transactions</p>
     <a href="?category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}&export=csv"
       class="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-200 transition">
       ⬇️ Export CSV
@@ -60,6 +70,7 @@
             <p class="font-medium text-gray-800">{{ tx.name }}</p>
             <p class="text-sm text-gray-500">{{ tx.account.name }} · {{ tx.date|date:"N j, Y, P" }}</p>
           </div>
+
         </div>
         <div class="flex items-center gap-4">
           <span class="hidden md:inline px-3 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">{{ tx.get_category_display }}</span>
@@ -78,5 +89,22 @@
       {% endfor %}
     </div>
   </div>
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav class="flex items-center justify-between" aria-label="Transaction history pages">
+    {% if page_obj.has_previous %}
+    <a href="?page={{ page_obj.previous_page_number }}&category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}"
+      class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">← Previous</a>
+    {% else %}
+    <span></span>
+    {% endif %}
+    <span class="text-sm text-gray-500">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+    <a href="?page={{ page_obj.next_page_number }}&category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}"
+      class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">Next →</a>
+    {% else %}
+    <span></span>
+    {% endif %}
+  </nav>
+  {% endif %}
 </div>
 {% endblock %}

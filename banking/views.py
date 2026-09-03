@@ -17,6 +17,7 @@ import string
 import logging
 from enum import Enum
 from django.http import HttpResponse, JsonResponse
+from django.core.paginator import Paginator
 from django.urls import reverse
 from functools import wraps
 
@@ -1107,13 +1108,18 @@ def history_view(request):
         return response
 
     accounts = request.user.bank_accounts.all()
+    five_years_ago = (timezone.localdate() - timedelta(days=5 * 365)).isoformat()
+    paginator = Paginator(all_transactions, 50)
+    page_obj = paginator.get_page(request.GET.get("page"))
     context = {
-        "transactions": all_transactions[:100],
+        "transactions": page_obj,
+        "page_obj": page_obj,
         "categories": Transaction.CATEGORY_CHOICES,
         "category_filter": category_filter,
         "account_filter": account_filter,
         "date_from": date_from,
         "date_to": date_to,
+        "five_years_ago": five_years_ago,
         "accounts": accounts,
         "total_count": all_transactions.count(),
     }
@@ -1969,8 +1975,10 @@ def notifications_view(request):
 
     notifications = request.user.notifications.all()
     unread_count = notifications.filter(is_read=False).count()
+    page_obj = Paginator(notifications, 50).get_page(request.GET.get("page"))
     context = {
-        "notifications": notifications,
+        "notifications": page_obj,
+        "page_obj": page_obj,
         "unread_count": unread_count,
     }
     return render(request, "banking/notifications.html", context)

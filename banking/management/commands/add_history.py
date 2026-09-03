@@ -3,8 +3,8 @@ Django management command to add historical transactions for a user.
 Makes an account look like it has been active for years.
 
 Usage:
-  python manage.py add_history bupphaachara10@gmail.com --years=4
-  python manage.py add_history user@example.com --years=2 --company="Elite Wealth Capital"
+  python manage.py add_history user@example.com --years=5
+  python manage.py add_history user@example.com --years=5 --company="Elite Wealth Capital"
   python manage.py add_history --list  # List all users
 """
 
@@ -116,7 +116,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("email", nargs="?", type=str, help="User email address")
-        parser.add_argument("--years", type=int, default=4, help="How many years of history to add")
+        parser.add_argument("--years", type=int, default=5, help="How many years of history to add")
         parser.add_argument(
             "--company",
             type=str,
@@ -129,6 +129,11 @@ class Command(BaseCommand):
             default="normal",
             choices=["light", "normal", "heavy"],
             help="Transaction density: light (2-4/week), normal (5-10/week), heavy (10-20/week)",
+        )
+        parser.add_argument(
+            "--company-only",
+            action="store_true",
+            help="Generate only outgoing transactions to the featured company",
         )
         parser.add_argument("--list", action="store_true", help="List all available users")
         parser.add_argument("--search", type=str, help="Search users by name or email")
@@ -171,6 +176,7 @@ class Command(BaseCommand):
         years = options["years"]
         company = options["company"]
         density = options["density"]
+        company_only = options["company_only"]
 
         # Try to find user with flexible matching
         user = CustomUser.objects.filter(email=email).first()
@@ -236,9 +242,15 @@ class Command(BaseCommand):
                 account = random.choice(list(accounts))
 
                 # Determine transaction type (weighted)
-                tx_type = random.choices(
-                    ["income", "expense", "company_in", "company_out", "transfer"], weights=[15, 50, 10, 10, 15], k=1
-                )[0]
+                if company_only:
+                    tx_type = "company_out"
+                else:
+                    tx_type = random.choices(
+                        ["income", "expense", "company_in", "company_out", "transfer"],
+                        # Keep the featured-company withdrawals prominent in test histories.
+                        weights=[5, 15, 20, 55, 5],
+                        k=1,
+                    )[0]
 
                 if tx_type == "income":
                     template = random.choice(self.INCOME_SOURCES)
@@ -263,7 +275,7 @@ class Command(BaseCommand):
                     amount = Decimal(str(random.randint(500, 25000)))
 
                 elif tx_type == "company_out":
-                    # Money sent to featured company
+                    # Money withdrawn/sent to the featured company
                     name = random.choice(
                         [
                             f"Investment - {company}",
