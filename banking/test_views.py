@@ -9,7 +9,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from banking.models import BankAccount, PasswordResetToken, Transaction, Transfer
+from banking.models import BankAccount, Card, PasswordResetToken, Transaction, Transfer
 from banking.models import KYCDocument
 
 User = get_user_model()
@@ -96,6 +96,16 @@ class TestDashboardViews:
         response = authenticated_client.get(reverse('accounts'))
         assert response.status_code == 200
         assert b'1234567890' in response.content
+
+    def test_user_can_request_card(self, authenticated_client, user):
+        response = authenticated_client.post(reverse("cards"), {"action": "request_card"})
+        assert response.status_code == 302
+        assert Card.objects.filter(user=user, name="Offshore FinTech Visa").exists()
+
+    def test_user_can_generate_virtual_card(self, authenticated_client, user):
+        response = authenticated_client.post(reverse("cards"), {"action": "generate_virtual_card"})
+        assert response.status_code == 302
+        assert Card.objects.filter(user=user, name="Virtual Visa").exists()
 
     def test_account_number_lookup_finds_registered_user(self, authenticated_client, user, bank_account):
         recipient = User.objects.create_user(

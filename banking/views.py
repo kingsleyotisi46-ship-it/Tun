@@ -998,6 +998,31 @@ def cards_view(request):
                 notification_type="card",
             )
             return redirect("cards")
+        if action in {"request_card", "generate_virtual_card"}:
+            is_virtual = action == "generate_virtual_card"
+            card_number = "".join(random.choices(string.digits, k=16))
+            while Card.objects.filter(number=card_number).exists():
+                card_number = "".join(random.choices(string.digits, k=16))
+            expiry = (date.today().replace(year=date.today().year + 4)).strftime("%m/%y")
+            card_name = "Virtual Visa" if is_virtual else "Offshore FinTech Visa"
+            card = Card.objects.create(
+                user=request.user,
+                name=card_name,
+                number=card_number,
+                expiry=expiry,
+                card_type="visa",
+                credit_limit=Decimal("0.00"),
+                color="from-purple-700 to-indigo-900" if is_virtual else "from-gray-800 to-gray-600",
+            )
+            action_label = "virtual card generated" if is_virtual else "card request created"
+            Notification.objects.create(
+                user=request.user,
+                title="Card Created",
+                message=f"Your {card_name} was created successfully.",
+                notification_type="card",
+            )
+            messages.success(request, f"{action_label.title()}. Your new card ends in {card.number[-4:]}.")
+            return redirect("cards")
     context = {"cards": cards}
     return render(request, "banking/cards.html", context)
 

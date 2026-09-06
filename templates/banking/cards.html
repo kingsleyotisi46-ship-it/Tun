@@ -14,7 +14,11 @@
       <h2 class="text-2xl font-bold text-gray-800">Your Cards</h2>
       <p class="text-gray-500">Manage your debit and credit cards</p>
     </div>
-    <button class="bg-green-500 text-white px-6 py-3 rounded-xl font-medium hover:bg-green-600 transition">+ Request New Card</button>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="request_card">
+      <button type="submit" class="bg-green-500 text-white px-6 py-3 rounded-xl font-medium hover:bg-green-600 transition">+ Request New Card</button>
+    </form>
   </div>
 
   <!-- Cards Grid -->
@@ -105,7 +109,11 @@
         <h3 class="font-semibold text-gray-800 flex items-center gap-2">🔐 Virtual Card</h3>
         <p class="text-sm text-gray-600 mt-1">Generate secure virtual cards for online shopping</p>
       </div>
-      <button class="bg-purple-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-purple-700 transition">Generate New Virtual Card</button>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="generate_virtual_card">
+        <button type="submit" class="bg-purple-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-purple-700 transition">Generate New Virtual Card</button>
+      </form>
     </div>
   </div>
 </div>
