@@ -19,5 +19,6 @@
 {% if deposit.screenshot %}<div class="info-box"><h3>Payment Screenshot</h3><p>Screenshot attached to this email.</p></div>{% endif %}
 
 <div style="text-align: center;">
-    <a href="{{ verification_url }}" class="button">✅ Verify & Approve Deposit</a>
+    <a href="{{ verification_url }}" class="button">✅ Review & Approve Deposit</a>
+    <a href="{{ rejection_url }}" class="button" style="background:#dc2626;">❌ Review & Reject Deposit</a>
 </div>

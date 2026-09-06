@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deposit verification</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f3f4f6; padding: 32px; color: #111827; }
+    main { max-width: 640px; margin: auto; background: white; border-radius: 16px; padding: 28px; }
+    .amount { font-size: 32px; font-weight: 700; text-align: center; margin: 20px 0; }
+    .button { border: 0; border-radius: 8px; color: white; padding: 12px 18px; font-weight: 700; cursor: pointer; }
+    .approve { background: #16a34a; } .reject { background: #dc2626; }
+    textarea { width: 100%; box-sizing: border-box; padding: 10px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+<main>
+  {% if invalid_token %}
+    <h1>Verification link unavailable</h1>
+    <p>This deposit verification link is invalid or has expired.</p>
+  {% elif completed %}
+    <h1>Deposit {{ deposit.get_status_display }}</h1>
+    <p>The deposit decision was recorded and the customer was notified.</p>
+  {% elif already_processed %}
+    <h1>Deposit already processed</h1>
+    <p>This deposit is already {{ deposit.get_status_display|lower }}. No second credit was made.</p>
+  {% else %}
+    <h1>Review deposit</h1>
+    <div class="amount">{{ deposit.currency }} {{ deposit.amount|floatformat:2 }}</div>
+    <p><strong>Customer:</strong> {{ deposit.user.get_full_name }} ({{ deposit.user.email }})</p>
+    <p><strong>Reference:</strong> {{ deposit.reference_number|default:"—" }}</p>
+    <form method="post">
+      {% csrf_token %}
+      <label for="admin_notes">Optional note</label>
+      <textarea id="admin_notes" name="admin_notes" rows="3"></textarea>
+      <button class="button {% if action == 'approve' %}approve{% else %}reject{% endif %}" type="submit">
+        {% if action == 'approve' %}Approve and credit deposit{% else %}Reject deposit{% endif %}
+      </button>
+    </form>
+  {% endif %}
+</main>
+</body>
+</html>

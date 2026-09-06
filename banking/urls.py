@@ -52,6 +52,7 @@ urlpatterns = [
     # Deposit requests
     path("dashboard/deposit/", views.deposit_request_view, name="deposit_request"),
     path("dashboard/deposit/history/", views.deposit_history_view, name="deposit_history"),
+    path("dashboard/deposit/<int:deposit_id>/reapply/", views.reapply_deposit_view, name="reapply_deposit"),
     path("dashboard/withdrawal/", views.withdrawal_request_view, name="withdrawal_request"),
     path("dashboard/withdrawal/history/", views.withdrawal_history_view, name="withdrawal_history"),
     # Support tickets
@@ -59,6 +60,7 @@ urlpatterns = [
     path("dashboard/support/tickets/", views.support_tickets_view, name="support_tickets"),
     # Admin deposit verification
     path("admin-verify-deposit/<int:deposit_id>/", views.admin_verify_deposit_view, name="admin_verify_deposit"),
+    path("email-verify-deposit/<str:token>/", views.email_verify_deposit_view, name="email_verify_deposit"),
     path("admin-deposits/", views.admin_deposits_view, name="admin_deposits"),
     path("admin-withdrawals/", views.admin_withdrawals_view, name="admin_withdrawals"),
     path("admin-verify-withdrawal/<int:withdrawal_id>/", views.admin_verify_withdrawal_view, name="admin_verify_withdrawal"),

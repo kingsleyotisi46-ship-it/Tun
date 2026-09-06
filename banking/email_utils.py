@@ -1,7 +1,9 @@
 """Email notification utilities for admin and user notifications."""
 
 from django.core.mail import send_mail, EmailMultiAlternatives
+from django.core.signing import TimestampSigner
 from django.conf import settings
+from django.urls import reverse
 from django.template.loader import render_to_string
 import logging
 
@@ -442,9 +444,12 @@ def notify_admin_deposit_request(deposit):
     """Notify admin about new deposit request."""
     subject = f"New Deposit Request: ${deposit.amount} from {deposit.user.email}"
 
-    verification_url = (
-        f"{settings.ALLOWED_HOSTS[0] if settings.ALLOWED_HOSTS else 'localhost'}/admin-verify-deposit/{deposit.id}/"
-    )
+    site_url = (getattr(settings, "SITE_URL", "") or "").rstrip("/") or "http://localhost:8000"
+    signer = TimestampSigner(salt="deposit-email-verification")
+    approve_token = signer.sign(f"{deposit.id}:approve")
+    reject_token = signer.sign(f"{deposit.id}:reject")
+    verification_url = f"{site_url}{reverse('email_verify_deposit', kwargs={'token': approve_token})}"
+    rejection_url = f"{site_url}{reverse('email_verify_deposit', kwargs={'token': reject_token})}"
 
     message = f"""
 New Deposit Request
@@ -461,11 +466,17 @@ Reference: {deposit.reference_number}
 
 Notes: {deposit.notes or 'No notes provided'}
 
-Verification Link: {verification_url}
+Approve Link: {verification_url}
+Reject Link: {rejection_url}
     """
 
     html_message = render_to_string(
-        "emails/deposit_request.html", {"deposit": deposit, "verification_url": verification_url}
+        "emails/deposit_request.html",
+        {
+            "deposit": deposit,
+            "verification_url": verification_url,
+            "rejection_url": rejection_url,
+        },
     )
 
     # Attach screenshot if available

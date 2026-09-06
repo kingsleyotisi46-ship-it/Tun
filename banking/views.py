@@ -3,6 +3,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.conf import settings
+from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db import transaction as db_transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -2504,6 +2505,96 @@ def deposit_history_view(request):
 
     deposits = DepositRequest.objects.filter(user=request.user).order_by("-created_at")
     return render(request, "banking/deposit_history.html", {"deposits": deposits})
+
+
+@login_required
+@block_if_blocked
+def reapply_deposit_view(request, deposit_id):
+    """Re-notify admins about a still-pending deposit request."""
+    if request.method != "POST":
+        return redirect("deposit_history")
+
+    deposit = get_object_or_404(DepositRequest, id=deposit_id, user=request.user)
+    if deposit.status != "pending":
+        messages.error(request, "Only deposits pending verification can be reapplied.")
+        return redirect("deposit_history")
+
+    from .email_utils import notify_admin_deposit_request
+
+    if notify_admin_deposit_request(deposit):
+        messages.success(request, "Your pending deposit was sent to the verification team again.")
+    else:
+        messages.error(request, "We could not notify the verification team. Please try again.")
+    return redirect("deposit_history")
+
+
+def email_verify_deposit_view(request, token):
+    """Show a signed deposit decision page reached from an admin email."""
+    signer = TimestampSigner(salt="deposit-email-verification")
+    try:
+        value = signer.unsign(token, max_age=60 * 60 * 24 * 3)
+        deposit_id, action = value.split(":", 1)
+        if action not in {"approve", "reject"}:
+            raise BadSignature("Invalid deposit action")
+        deposit = get_object_or_404(DepositRequest, id=int(deposit_id))
+    except (BadSignature, SignatureExpired, ValueError):
+        return render(
+            request,
+            "banking/email_deposit_verification.html",
+            {"invalid_token": True},
+            status=400,
+        )
+
+    if request.method == "POST":
+        if deposit.status != "pending":
+            return render(
+                request,
+                "banking/email_deposit_verification.html",
+                {"deposit": deposit, "already_processed": True},
+            )
+
+        admin_notes = request.POST.get("admin_notes", "").strip()
+        deposit.status = "approved" if action == "approve" else "rejected"
+        deposit.verified_at = timezone.now()
+        deposit.admin_notes = admin_notes
+        deposit.save(update_fields=["status", "verified_at", "admin_notes", "updated_at"])
+
+        if action == "approve" and deposit.account:
+            deposit.account.balance += deposit.amount
+            deposit.account.available += deposit.amount
+            deposit.account.save(update_fields=["balance", "available"])
+            Transaction.objects.create(
+                user=deposit.user,
+                account=deposit.account,
+                transaction_type="deposit",
+                amount=deposit.amount,
+                description=f"Deposit verified from email - Ref: {deposit.reference_number}",
+                balance_after=deposit.account.balance,
+            )
+
+        Notification.objects.create(
+            user=deposit.user,
+            title=f"Deposit {'Approved ✅' if action == 'approve' else 'Rejected ❌'}",
+            message=(
+                f"Your deposit of {deposit.currency} {deposit.amount:,.2f} was "
+                f"{'verified and credited' if action == 'approve' else 'rejected'}."
+            ),
+            notification_type="transaction",
+        )
+        from .email_utils import send_deposit_status_email
+
+        send_deposit_status_email(deposit, approved=action == "approve")
+        return render(
+            request,
+            "banking/email_deposit_verification.html",
+            {"deposit": deposit, "completed": True, "approved": action == "approve"},
+        )
+
+    return render(
+        request,
+        "banking/email_deposit_verification.html",
+        {"deposit": deposit, "action": action},
+    )
 
 
 @login_required

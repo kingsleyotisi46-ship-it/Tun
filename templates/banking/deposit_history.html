@@ -78,6 +78,18 @@
         {% if deposit.verified_at %}
         <div class="text-xs text-gray-500 mt-2">Verified: {{ deposit.verified_at|date:"M d, Y g:i A" }}</div>
         {% endif %}
+
+        {% if deposit.status == 'pending' %}
+        <div class="mt-4 pt-4 border-t flex items-center justify-between gap-4">
+          <p class="text-sm text-yellow-700">This deposit is awaiting verification.</p>
+          <form method="post" action="{% url 'reapply_deposit' deposit.id %}">
+            {% csrf_token %}
+            <button type="submit" class="px-4 py-2 rounded-lg bg-yellow-500 text-white font-semibold hover:bg-yellow-600">
+              Notify verification team again
+            </button>
+          </form>
+        </div>
+        {% endif %}
       </div>
       {% endif %}
     </div>
