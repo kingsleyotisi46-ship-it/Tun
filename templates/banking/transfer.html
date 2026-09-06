@@ -533,6 +533,9 @@ function encodeBase64Url(buffer) {
 }
 
 function decodeBase64Url(value) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]*$/.test(value)) {
+    throw new Error('The passkey response contained an invalid WebAuthn value.');
+  }
   const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
   const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);
@@ -547,6 +550,10 @@ async function registerPasskey() {
   if (!button) return;
   if (!window.PublicKeyCredential) {
     alert('This browser does not support WebAuthn passkeys.');
+    return;
+  }
+  if (!window.isSecureContext) {
+    alert('Passkeys require a secure HTTPS connection (or localhost).');
     return;
   }
 
@@ -566,6 +573,12 @@ async function registerPasskey() {
 
     const publicKey = {
       ...challenge.options,
+      // Use the hostname currently shown in the browser. This avoids a
+      // Render/custom-domain mismatch in the RP ID sent to the authenticator.
+      rp: {
+        ...challenge.options.rp,
+        id: window.location.hostname,
+      },
       challenge: decodeBase64Url(challenge.options.challenge),
       user: {
         ...challenge.options.user,
@@ -618,6 +631,10 @@ async function verifyTransferWithPasskey() {
   if (!button) return;
   if (!window.PublicKeyCredential) {
     alert('This browser does not support WebAuthn passkeys.');
+    return;
+  }
+  if (!window.isSecureContext) {
+    alert('Passkeys require a secure HTTPS connection (or localhost).');
     return;
   }
 

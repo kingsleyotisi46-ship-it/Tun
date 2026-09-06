@@ -122,7 +122,7 @@ def _get_user_agent_info(request):
 
 
 def _webauthn_rp_id(request):
-    host = request.get_host().split(":", 1)[0]
+    host = request.get_host().split(":", 1)[0].strip().lower().rstrip(".")
     return host or "localhost"
 
 
