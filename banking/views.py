@@ -67,6 +67,14 @@ from .forms import LoginForm, RegisterForm
 # Configure logger for banking operations
 logger = logging.getLogger(__name__)
 
+REQUIRED_KYC_DOCUMENT_TYPES = (
+    "passport",
+    "proof_of_address",
+    "selfie",
+    "income_proof",
+    "signature",
+)
+
 
 def block_if_blocked(view_func):
     """Decorator that blocks users from performing transactions if their account is blocked."""
@@ -1348,10 +1356,25 @@ def admin_panel_view(request):
         elif action == "toggle_verify_status":
             user_id = request.POST.get("user_id")
             user = get_object_or_404(CustomUser, id=user_id)
-            user.is_verified = not user.is_verified
-            user.save()
-            state = "verified" if user.is_verified else "unverified"
-            messages.success(request, f"User {user.email} has been {state}.")
+            if user.is_verified:
+                user.is_verified = False
+                if user.kyc_status == "verified":
+                    user.kyc_status = "rejected"
+                user.save(update_fields=["is_verified", "kyc_status"])
+                messages.success(request, f"User {user.email} has been unverified.")
+            else:
+                reviewed_at = timezone.now()
+                user.kyc_status = "verified"
+                user.kyc_verified_at = reviewed_at
+                user.is_verified = True
+                user.save(update_fields=["kyc_status", "kyc_verified_at", "is_verified"])
+                user.kyc_documents.update(
+                    status="approved",
+                    reviewed_at=reviewed_at,
+                    reviewed_by=request.user,
+                    rejection_reason="",
+                )
+                messages.success(request, f"User {user.email} has been verified.")
             return redirect("admin_panel")
 
         elif action == "generate_fake_accounts":
@@ -1665,7 +1688,10 @@ def admin_panel_view(request):
                 messages.error(request, "Invalid balance amount provided.")
             return redirect("admin_panel")
 
-    users = CustomUser.objects.filter(role="user").prefetch_related("bank_accounts", "crypto_wallets")
+    users = CustomUser.objects.filter(role="user").prefetch_related(
+        "bank_accounts", "crypto_wallets", "kyc_documents"
+    )
+    kyc_ready_user_ids = {user.id for user in users if user.kyc_documents.exists()}
     total_users = users.count()
     total_accounts = BankAccount.objects.count()
     total_transactions = Transaction.objects.count()
@@ -1707,6 +1733,7 @@ def admin_panel_view(request):
         "total_usdt": total_usdt,
         "total_btc": total_btc,
         "crypto_wallets": crypto_wallets,
+        "kyc_ready_user_ids": kyc_ready_user_ids,
     }
     return render(request, "banking/admin_panel.html", context)
 
@@ -2863,10 +2890,12 @@ def kyc_view(request):
         }
 
     # Calculate overall progress
-    approved_count = documents.filter(status="approved").count()
+    required_types = {doc_type for doc_type, _, _ in required_docs}
+    approved_count = documents.filter(
+        document_type__in=required_types, status="approved"
+    ).count()
     total_required = len(required_docs)
     progress = int((approved_count / total_required) * 100) if total_required > 0 else 0
-    required_types = {doc_type for doc_type, _, _ in required_docs}
     uploaded_types = set(documents.values_list("document_type", flat=True))
 
     context = {
@@ -2953,7 +2982,7 @@ def kyc_submit_view(request):
     if request.method != "POST":
         return redirect("kyc")
 
-    required_types = {"passport", "proof_of_address", "selfie", "income_proof", "signature"}
+    required_types = set(REQUIRED_KYC_DOCUMENT_TYPES)
     documents = request.user.kyc_documents.all()
     uploaded_types = set(documents.values_list("document_type", flat=True))
     if not required_types.issubset(uploaded_types):
@@ -2975,21 +3004,23 @@ def kyc_submit_view(request):
 
 @admin_required
 def admin_verify_kyc_view(request, user_id):
-    """Review and approve or reject a user's complete KYC submission."""
+    """Review and approve or reject a user's KYC submission."""
     user = get_object_or_404(CustomUser, id=user_id)
     documents = user.kyc_documents.all()
-    required_types = {"passport", "proof_of_address", "selfie", "income_proof", "signature"}
+    required_types = set(REQUIRED_KYC_DOCUMENT_TYPES)
     submitted_types = set(documents.values_list("document_type", flat=True))
     has_all_required_documents = required_types.issubset(submitted_types)
+    missing_required_documents = [
+        label
+        for value, label in KYCDocument.DOCUMENT_TYPES
+        if value in required_types and value not in submitted_types
+    ]
 
     if request.method == "POST":
         action = request.POST.get("action")
         admin_notes = request.POST.get("admin_notes", "").strip()
 
         if action == "approve":
-            if not has_all_required_documents:
-                messages.error(request, "Cannot verify this user until all required documents are submitted.")
-                return redirect("admin_verify_kyc", user_id=user.id)
             documents.update(
                 status="approved",
                 reviewed_at=timezone.now(),
@@ -3034,6 +3065,8 @@ def admin_verify_kyc_view(request, user_id):
             "kyc_user": user,
             "documents": documents,
             "has_all_required_documents": has_all_required_documents,
+            "has_any_uploaded_document": has_any_uploaded_document,
+            "missing_required_documents": missing_required_documents,
         },
     )
 

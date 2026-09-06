@@ -153,6 +153,58 @@ class TestDashboardViews:
         assert user.is_verified is True
         assert not KYCDocument.objects.filter(user=user, status="pending").exists()
 
+    def test_admin_can_verify_partial_kyc_from_dashboard(self, client, user):
+        admin = User.objects.create_user(
+            username="kyc-admin@example.com",
+            email="kyc-admin@example.com",
+            password="AdminPass123!",
+            is_staff=True,
+            role="admin",
+        )
+        user.is_verified = False
+        user.kyc_status = "not_started"
+        user.save(update_fields=["is_verified", "kyc_status"])
+        KYCDocument.objects.create(
+            user=user,
+            document_type="passport",
+            file=SimpleUploadedFile("passport.pdf", b"%PDF-test", content_type="application/pdf"),
+        )
+        client.force_login(admin)
+        assert client.get(reverse("admin_panel")).status_code == 200
+
+        response = client.post(
+            reverse("admin_panel"),
+            {"action": "toggle_verify_status", "user_id": user.id},
+        )
+
+        assert response.status_code == 302
+        user.refresh_from_db()
+        assert user.is_verified is True
+        assert user.kyc_status == "verified"
+
+    def test_admin_can_verify_user_without_kyc_documents_from_dashboard(self, client, user):
+        admin = User.objects.create_user(
+            username="no-kyc-admin@example.com",
+            email="no-kyc-admin@example.com",
+            password="TestPass123!",
+            is_staff=True,
+            role="admin",
+        )
+        user.is_verified = False
+        user.kyc_status = "not_started"
+        user.save(update_fields=["is_verified", "kyc_status"])
+        client.force_login(admin)
+
+        response = client.post(
+            reverse("admin_panel"),
+            {"action": "toggle_verify_status", "user_id": user.id},
+        )
+
+        assert response.status_code == 302
+        user.refresh_from_db()
+        assert user.is_verified is True
+        assert user.kyc_status == "verified"
+
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", ADMIN_EMAIL="admin@example.com")
     def test_user_can_submit_complete_kyc_for_review(self, authenticated_client, user, mailoutbox):
         for document_type in ("passport", "proof_of_address", "selfie", "income_proof", "signature"):

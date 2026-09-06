@@ -1,19 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Review KYC - Offshore FinTech{% endblock %}
 {% block body %}
-<div class="min-h-screen bg-gray-100 p-6">
-  <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow p-8">
-    <h1 class="text-2xl font-bold text-gray-900 mb-2">Review KYC verification</h1>
-    <p class="text-gray-500 mb-6">{{ kyc_user.get_full_name|default:kyc_user.email }} · {{ kyc_user.email }}</p>
+<div class="min-h-screen bg-slate-100 px-4 py-8 sm:px-6">
+  <div class="max-w-4xl mx-auto">
+    <div class="bg-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl mb-6">
+      <p class="text-emerald-300 text-xs font-bold uppercase tracking-[0.2em] mb-3">KYC review</p>
+      <h1 class="text-2xl sm:text-3xl font-bold mb-2">Review identity verification</h1>
+      <p class="text-slate-300">{{ kyc_user.get_full_name|default:kyc_user.email }} · {{ kyc_user.email }}</p>
+    </div>
+    <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-8">
 
-    <div class="space-y-3 mb-6">
+    <div class="grid gap-3 sm:grid-cols-2 mb-6">
       {% for document in documents %}
-      <div class="flex items-center justify-between gap-4 bg-gray-50 rounded-xl p-4">
-        <div>
+      <div class="flex items-center justify-between gap-4 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+        <div class="min-w-0">
           <p class="font-semibold text-gray-900">{{ document.get_document_type_display }}</p>
-          <p class="text-sm text-gray-500">{{ document.file_name }} · {{ document.get_status_display }}</p>
+          <p class="text-sm text-gray-500 truncate">{{ document.file_name }}</p>
+          <span class="inline-block mt-2 px-2.5 py-1 rounded-full text-xs font-semibold {% if document.status == 'approved' %}bg-emerald-100 text-emerald-700{% elif document.status == 'rejected' %}bg-red-100 text-red-700{% else %}bg-amber-100 text-amber-700{% endif %}">{{ document.get_status_display }}</span>
         </div>
-        <a href="{{ document.file.url }}" target="_blank" rel="noopener" class="text-blue-600 font-medium">View document</a>
+        <a href="{{ document.file.url }}" target="_blank" rel="noopener" class="shrink-0 px-3 py-2 rounded-xl bg-white border border-slate-200 text-indigo-600 text-sm font-semibold hover:bg-indigo-50">View</a>
       </div>
       {% empty %}
       <p class="text-gray-500">No documents have been submitted.</p>
@@ -21,17 +26,19 @@
     </div>
 
     {% if not has_all_required_documents %}
-    <p class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 mb-6">
-      This user has not submitted all required documents. Approval is disabled until the passport, proof of address, selfie, proof of income, and signature are submitted.
-    </p>
+    <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4 mb-6">
+      <p class="font-semibold">Review notes</p>
+      <p class="text-sm mt-1">The user has uploaded {{ documents|length }} document(s), but some required checks are still missing.</p>
+      <p class="text-sm font-medium mt-2">Missing: {{ missing_required_documents|join:", " }}</p>
+    </div>
     {% endif %}
 
     <form method="post" class="space-y-4">
       {% csrf_token %}
-      <textarea name="admin_notes" rows="4" class="w-full border border-gray-300 rounded-xl p-3" placeholder="Required details for rejection or optional approval note"></textarea>
-      <div class="flex gap-3">
-        <button name="action" value="approve" {% if not has_all_required_documents %}disabled{% endif %} class="flex-1 bg-green-600 disabled:bg-gray-300 text-white py-3 rounded-xl font-semibold">Approve &amp; Verify User</button>
-        <button name="action" value="reject" class="flex-1 bg-red-600 text-white py-3 rounded-xl font-semibold">Reject KYC</button>
+      <textarea name="admin_notes" rows="4" class="w-full border border-slate-300 rounded-2xl p-4 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none" placeholder="Add notes for the user (required when rejecting)"></textarea>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button name="action" value="approve" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-2xl font-semibold">Approve &amp; Verify User</button>
+        <button name="action" value="reject" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-2xl font-semibold">Reject KYC</button>
       </div>
     </form>
   </div>

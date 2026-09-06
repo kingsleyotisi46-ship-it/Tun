@@ -233,9 +233,13 @@
                   <form method="POST" class="inline">{% csrf_token %}
                     <input type="hidden" name="action" value="toggle_verify_status">
                     <input type="hidden" name="user_id" value="{{ u.id }}">
-                    <button type="submit" class="w-8 h-8 flex items-center justify-center {% if u.is_verified %}text-amber-600 hover:bg-amber-50{% else %}text-emerald-600 hover:bg-emerald-50{% endif %} rounded-lg transition" 
-                      title="{% if u.is_verified %}Unverify{% else %}Verify{% endif %}">{% if u.is_verified %}🔄{% else %}✅{% endif %}</button>
+                    <button type="submit"
+                      class="w-8 h-8 flex items-center justify-center {% if u.is_verified %}text-amber-600 hover:bg-amber-50{% else %}text-emerald-600 hover:bg-emerald-50{% endif %} rounded-lg transition"
+                      title="{% if u.is_verified %}Unverify{% else %}Verify user{% endif %}">{% if u.is_verified %}🔄{% else %}✅{% endif %}</button>
                   </form>
+                  {% if not u.is_verified %}
+                  <a href="{% url 'admin_verify_kyc' u.id %}" class="w-8 h-8 flex items-center justify-center text-indigo-600 hover:bg-indigo-50 rounded-lg transition" title="Review KYC documents">📋</a>
+                  {% endif %}
                   <!-- Block -->
                   <form method="POST" class="inline">{% csrf_token %}
                     <input type="hidden" name="action" value="toggle_block_status">

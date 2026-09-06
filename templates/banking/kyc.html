@@ -3,25 +3,26 @@
 {% block title %}KYC Verification - Offshore FinTech{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="max-w-6xl mx-auto space-y-6">
     <!-- Header -->
-    <div class="flex items-center justify-between">
+    <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">Identity Verification (KYC)</h1>
-            <p class="text-gray-500">Upload your documents to verify your identity</p>
+            <p class="text-emerald-300 text-xs font-bold uppercase tracking-[0.2em] mb-3">Secure account setup</p>
+            <h1 class="text-2xl sm:text-3xl font-bold">Identity Verification (KYC)</h1>
+            <p class="text-slate-300 mt-2 max-w-xl">Submit the five documents below so our team can verify your identity and protect your account.</p>
         </div>
-        <div class="text-right">
-            <span class="px-4 py-2 rounded-full text-sm font-semibold {% if request.user.kyc_status == 'verified' %}bg-green-100 text-green-800{% elif request.user.kyc_status == 'pending' or request.user.kyc_status == 'under_review' %}bg-yellow-100 text-yellow-800{% elif request.user.kyc_status == 'rejected' %}bg-red-100 text-red-800{% else %}bg-gray-100 text-gray-800{% endif %}">
+        <div class="shrink-0">
+            <span class="inline-flex px-4 py-2 rounded-full text-sm font-semibold {% if request.user.kyc_status == 'verified' %}bg-green-100 text-green-800{% elif request.user.kyc_status == 'pending' or request.user.kyc_status == 'under_review' %}bg-yellow-100 text-yellow-800{% elif request.user.kyc_status == 'rejected' %}bg-red-100 text-red-800{% else %}bg-white/10 text-white{% endif %}">
                 {{ request.user.get_kyc_status_display }}
             </span>
         </div>
     </div>
 
     <!-- Progress Bar -->
-    <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+    <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-sm font-medium text-gray-700">Verification Progress</span>
-            <span class="text-sm font-bold text-green-600">{{ approved_count }}/{{ total_required }} Documents Approved</span>
+            <span class="text-sm font-bold text-emerald-600">{{ approved_count }}/{{ total_required }} approved</span>
         </div>
         <div class="w-full bg-gray-200 rounded-full h-3">
             <div class="bg-green-500 h-3 rounded-full transition-all" style="width: {{ progress }}%"></div>
@@ -56,10 +57,10 @@
     <!-- Document Upload Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         {% for doc_type, info in doc_status.items %}
-        <div class="bg-white rounded-xl p-6 shadow-sm border {% if info.status == 'approved' %}border-green-200{% elif info.status == 'rejected' %}border-red-200{% elif info.status == 'pending' %}border-yellow-200{% else %}border-gray-100{% endif %}">
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border {% if info.status == 'approved' %}border-emerald-200{% elif info.status == 'rejected' %}border-red-200{% elif info.status == 'pending' %}border-amber-200{% else %}border-slate-200{% endif %}">
             <div class="flex items-start justify-between mb-4">
                 <div>
-                    <h3 class="font-semibold text-gray-900">{{ info.name }}</h3>
+                    <h3 class="font-semibold text-gray-900 text-lg">{{ info.name }}</h3>
                     <p class="text-sm text-gray-500 mt-1">{{ info.description }}</p>
                 </div>
                 {% if info.status == 'approved' %}
@@ -86,14 +87,14 @@
             <form action="{% url 'kyc_upload' %}" method="POST" enctype="multipart/form-data" class="space-y-3">
                 {% csrf_token %}
                 <input type="hidden" name="document_type" value="{{ doc_type }}">
-                <label class="block border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-green-500 transition cursor-pointer">
+                <label class="block border-2 border-dashed border-slate-300 rounded-2xl p-5 text-center hover:border-emerald-500 hover:bg-emerald-50/40 transition cursor-pointer">
                     <input type="file" name="document" accept="image/*,.pdf" class="sr-only" onchange="const form = this.form; const status = form.querySelector('[data-upload-status]'); status.textContent = 'Uploading…'; status.classList.remove('hidden'); this.disabled = true; form.submit()">
                     <svg class="w-8 h-8 text-gray-400 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
                     </svg>
-                    <span class="inline-block px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-semibold">Choose a document</span>
-                    <p class="text-sm text-gray-600 mt-2">Tap to select a photo or PDF</p>
-                    <p class="text-xs text-gray-400 mt-1">JPG, PNG, HEIC, WebP, or PDF (max 10MB)</p>
+                    <span class="inline-block px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold shadow-sm">Choose a file</span>
+                    <p class="text-sm text-slate-600 mt-3">Tap to select a photo or PDF</p>
+                    <p class="text-xs text-slate-400 mt-1">JPG, PNG, HEIC, WebP, or PDF · max 10MB</p>
                     <p data-upload-status class="hidden text-sm text-green-700 font-medium mt-2" aria-live="polite"></p>
                 </label>
             </form>
