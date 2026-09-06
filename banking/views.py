@@ -144,7 +144,12 @@ def _jsonify_webauthn(value):
     if dataclasses.is_dataclass(value):
         payload = {}
         for field in dataclasses.fields(value):
-            payload[field.name] = _jsonify_webauthn(getattr(value, field.name))
+            key = field.name
+            # The Python WebAuthn library uses snake_case dataclass fields,
+            # while the browser API requires camelCase dictionary keys.
+            parts = key.split("_")
+            key = parts[0] + "".join(part.capitalize() for part in parts[1:])
+            payload[key] = _jsonify_webauthn(getattr(value, field.name))
         return payload
     if isinstance(value, dict):
         return {str(key): _jsonify_webauthn(val) for key, val in value.items()}

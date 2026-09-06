@@ -476,6 +476,8 @@ class TestTransferViews:
         payload = response.json()
         assert payload['success'] is True
         assert 'challenge' in payload['options']
+        assert 'pubKeyCredParams' in payload['options']
+        assert 'authenticatorSelection' in payload['options']
         assert 'webauthn_registration_challenge' in authenticated_client.session
 
     def test_transfer_passkey_assertion_begin_requires_pending_transfer(self, authenticated_client):
