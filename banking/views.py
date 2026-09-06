@@ -8,6 +8,7 @@ from django.db.models import Sum
 from django.utils import timezone
 from decimal import Decimal, InvalidOperation
 from datetime import date, timedelta
+import os
 import csv
 import json
 import dataclasses
@@ -2898,10 +2899,20 @@ def kyc_upload_view(request):
             messages.error(request, "File size must be less than 10MB.")
             return redirect("kyc")
 
-        # Check file type
-        allowed_types = ["image/jpeg", "image/png", "image/jpg", "application/pdf"]
-        if uploaded_file.content_type not in allowed_types:
-            messages.error(request, "Only JPG, PNG, and PDF files are allowed.")
+        # Some mobile browsers report photos as HEIC/HEIF or omit the MIME type.
+        allowed_types = {
+            "image/jpeg",
+            "image/jpg",
+            "image/png",
+            "image/webp",
+            "image/heic",
+            "image/heif",
+            "application/pdf",
+        }
+        allowed_extensions = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".pdf"}
+        extension = os.path.splitext(uploaded_file.name or "")[1].lower()
+        if uploaded_file.content_type not in allowed_types and extension not in allowed_extensions:
+            messages.error(request, "Please upload a JPG, PNG, HEIC, WebP, or PDF file.")
             return redirect("kyc")
 
         # Delete existing document of same type if exists

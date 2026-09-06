@@ -117,6 +117,19 @@ class TestDashboardViews:
         assert mailoutbox[0].to == ["admin@example.com"]
         assert "Review &amp; Verify User" in mailoutbox[0].alternatives[0][0]
 
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", ADMIN_EMAIL="admin@example.com")
+    def test_kyc_upload_accepts_mobile_heic_photo(self, authenticated_client, user, mailoutbox):
+        response = authenticated_client.post(
+            reverse("kyc_upload"),
+            {
+                "document_type": "passport",
+                "document": SimpleUploadedFile("passport.HEIC", b"mobile-photo", content_type="image/heic"),
+            },
+        )
+
+        assert response.status_code == 302
+        assert KYCDocument.objects.filter(user=user, document_type="passport").exists()
+
     def test_admin_can_verify_complete_kyc_submission(self, client, user):
         admin = User.objects.create_user(
             username="admin@example.com",

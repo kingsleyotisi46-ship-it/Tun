@@ -86,14 +86,16 @@
             <form action="{% url 'kyc_upload' %}" method="POST" enctype="multipart/form-data" class="space-y-3">
                 {% csrf_token %}
                 <input type="hidden" name="document_type" value="{{ doc_type }}">
-                <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-green-500 transition cursor-pointer" onclick="this.querySelector('input').click()">
-                    <input type="file" name="document" accept=".jpg,.jpeg,.png,.pdf" class="hidden" onchange="this.form.submit()">
+                <label class="block border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-green-500 transition cursor-pointer">
+                    <input type="file" name="document" accept="image/*,.pdf" class="sr-only" onchange="const form = this.form; const status = form.querySelector('[data-upload-status]'); status.textContent = 'Uploading…'; status.classList.remove('hidden'); this.disabled = true; form.submit()">
                     <svg class="w-8 h-8 text-gray-400 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
                     </svg>
-                    <p class="text-sm text-gray-600">Click to upload or drag and drop</p>
-                    <p class="text-xs text-gray-400 mt-1">JPG, PNG, or PDF (max 10MB)</p>
-                </div>
+                    <span class="inline-block px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-semibold">Choose a document</span>
+                    <p class="text-sm text-gray-600 mt-2">Tap to select a photo or PDF</p>
+                    <p class="text-xs text-gray-400 mt-1">JPG, PNG, HEIC, WebP, or PDF (max 10MB)</p>
+                    <p data-upload-status class="hidden text-sm text-green-700 font-medium mt-2" aria-live="polite"></p>
+                </label>
             </form>
             {% else %}
             <div class="flex items-center gap-2 text-sm text-gray-500">
