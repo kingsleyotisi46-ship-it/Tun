@@ -88,12 +88,12 @@
                 {% csrf_token %}
                 <input type="hidden" name="document_type" value="{{ doc_type }}">
                 <label class="block border-2 border-dashed border-slate-300 rounded-2xl p-5 text-center hover:border-emerald-500 hover:bg-emerald-50/40 transition cursor-pointer">
-                    <input type="file" name="document" accept="image/*,.pdf" class="sr-only" onchange="const form = this.form; const status = form.querySelector('[data-upload-status]'); status.textContent = 'Uploading…'; status.classList.remove('hidden'); this.disabled = true; form.submit()">
+                    <input type="file" name="document" accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.avif,.tif,.tiff,.bmp,.pdf" class="sr-only" onchange="const form = this.form; const status = form.querySelector('[data-upload-status]'); if (!this.files.length) return; const fileName = form.querySelector('[data-file-name]'); if (fileName) fileName.textContent = this.files[0].name; status.textContent = 'Uploading…'; status.classList.remove('hidden'); form.submit()">
                     <svg class="w-8 h-8 text-gray-400 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
                     </svg>
                     <span class="inline-block px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold shadow-sm">Choose a file</span>
-                    <p class="text-sm text-slate-600 mt-3">Tap to select a photo or PDF</p>
+                    <p data-file-name class="text-sm text-slate-600 mt-3">Tap to select a photo or PDF</p>
                     <p class="text-xs text-slate-400 mt-1">JPG, PNG, HEIC, WebP, or PDF · max 10MB</p>
                     <p data-upload-status class="hidden text-sm text-green-700 font-medium mt-2" aria-live="polite"></p>
                 </label>

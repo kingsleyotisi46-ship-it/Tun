@@ -65,19 +65,16 @@
       <!-- Transactions -->
       <p class="text-xs text-gray-500 uppercase tracking-wider px-3 pt-3 pb-1">Payments</p>
       <a href="{% url 'transfer' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'transfer' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
-        <span class="text-lg">💸</span><span>Transfer</span>
+        <span class="text-lg">💸</span><span>Send Funds</span>
+      </a>
+      <a href="{% url 'deposit_request' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'deposit_request' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+        <span class="text-lg">➕</span><span>Add Funds</span>
+      </a>
+      <a href="{% url 'deposit_history' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'deposit_history' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+        <span class="text-lg">🧾</span><span>Deposit History</span>
       </a>
       <a href="{% url 'withdrawal_request' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'withdrawal_request' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
         <span class="text-lg">💵</span><span>Withdraw Funds</span>
-      </a>
-      <a href="{% url 'beneficiaries' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'beneficiaries' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
-        <span class="text-lg">👥</span><span>Beneficiaries</span>
-      </a>
-      <a href="{% url 'bills' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'bills' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
-        <span class="text-lg">📄</span><span>Bills & Pay</span>
-      </a>
-      <a href="{% url 'chequebook' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'chequebook' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
-        <span class="text-lg">📋</span><span>Cheque Book</span>
       </a>
       
       <!-- Planning -->

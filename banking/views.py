@@ -1277,12 +1277,24 @@ def admin_panel_view(request):
         elif action == "edit_user":
             user_id = request.POST.get("user_id")
             user = get_object_or_404(CustomUser, id=user_id)
+            previous_account_number = user.account_number
             user.first_name = request.POST.get("first_name", user.first_name)
             user.last_name = request.POST.get("last_name", user.last_name)
             user.phone = request.POST.get("phone", user.phone)
             user.address = request.POST.get("address", user.address)
             new_account_number = request.POST.get("account_number", "").strip()
             if new_account_number:
+                account_conflict = (
+                    CustomUser.objects.filter(account_number=new_account_number)
+                    .exclude(id=user.id)
+                    .exists()
+                    or BankAccount.objects.filter(account_number=new_account_number)
+                    .exclude(user=user)
+                    .exists()
+                )
+                if account_conflict:
+                    messages.error(request, f"Account number {new_account_number} is already assigned.")
+                    return redirect("admin_panel")
                 user.account_number = new_account_number
             # Validate credit score (must be 300-850)
             try:
@@ -1295,6 +1307,10 @@ def admin_panel_view(request):
             except (ValueError, TypeError):
                 messages.warning(request, "Invalid credit score provided, keeping existing value.")
             user.save()
+            if new_account_number:
+                user.bank_accounts.filter(account_number=previous_account_number).update(
+                    account_number=new_account_number
+                )
             messages.success(request, f"User {user.email} updated successfully.")
             return redirect("admin_panel")
 
@@ -1322,6 +1338,49 @@ def admin_panel_view(request):
                 messages.success(request, f"Balance updated for account {account.account_number}.")
             except (ValueError, InvalidOperation):
                 messages.error(request, "Invalid balance amount provided.")
+            return redirect("admin_panel")
+
+        elif action == "send_admin_funds":
+            account_number = request.POST.get("recipient_account_number", "").strip()
+            amount_str = request.POST.get("amount", "0")
+            note = request.POST.get("note", "").strip()
+            try:
+                amount = Decimal(amount_str)
+                recipient_account = _find_internal_recipient(account_number)
+                if not recipient_account:
+                    messages.error(request, "No active user account matches that account number.")
+                    return redirect("admin_panel")
+                if amount <= 0:
+                    messages.error(request, "Amount must be greater than zero.")
+                    return redirect("admin_panel")
+
+                with db_transaction.atomic():
+                    recipient_account.balance += amount
+                    recipient_account.available += amount
+                    recipient_account.save(update_fields=["balance", "available"])
+                    Transaction.objects.create(
+                        account=recipient_account,
+                        name="Admin Credit",
+                        amount=amount,
+                        category="admin",
+                        description=note or f"Credit issued by administrator {request.user.display_name}.",
+                    )
+                    Notification.objects.create(
+                        user=recipient_account.user,
+                        title="Funds Added by Administrator",
+                        message=(
+                            f"{recipient_account.currency_symbol}{amount:,.2f} was added to your "
+                            f"{recipient_account.name} account by an administrator."
+                        ),
+                        notification_type="transaction",
+                    )
+                messages.success(
+                    request,
+                    f"{recipient_account.currency_symbol}{amount:,.2f} sent to "
+                    f"{recipient_account.user.display_name} ({recipient_account.account_number}).",
+                )
+            except (ValueError, InvalidOperation):
+                messages.error(request, "Enter a valid amount.")
             return redirect("admin_panel")
 
         elif action == "add_transaction":
@@ -2358,83 +2417,9 @@ def chequebook_view(request):
 @login_required
 @block_if_blocked
 def deposit_request_view(request):
-    """User can submit a deposit request with screenshot."""
-    from .models import DepositRequest
-
-    if request.method == "POST":
-        try:
-            account_id = request.POST.get("account_id")
-            amount = Decimal(request.POST.get("amount", "0"))
-            currency = request.POST.get("currency", "USD")
-            payment_method = request.POST.get("payment_method", "bank_transfer")
-            reference = request.POST.get("reference", "")
-            notes = request.POST.get("notes", "")
-            screenshot = request.FILES.get("screenshot")
-
-            if amount <= 0:
-                messages.error(request, "❌ Amount must be greater than zero.")
-                return redirect("deposit_request")
-
-            account = None
-            if account_id:
-                account = BankAccount.objects.filter(id=account_id, user=request.user).first()
-            else:
-                account = BankAccount.objects.filter(user=request.user).first()
-
-            # Create deposit request
-            deposit = DepositRequest.objects.create(
-                user=request.user,
-                account=account,
-                amount=amount,
-                currency=currency,
-                payment_method=payment_method,
-                reference_number=reference,
-                screenshot=screenshot,
-                notes=notes,
-                status="pending",
-            )
-
-            # Send notification to admin
-            from .email_utils import notify_admin_deposit_request
-
-            try:
-                notify_admin_deposit_request(deposit)
-            except Exception as e:
-                logger.error(f"Failed to send deposit notification: {e}")
-
-            from .email_utils import send_deposit_submitted_email
-
-            send_deposit_submitted_email(deposit)
-
-            # Notify user
-            Notification.objects.create(
-                user=request.user,
-                title="Deposit Request Submitted",
-                message=(
-                    f"Your deposit request for {currency} {amount:,.2f} has been submitted "
-                    "and is pending verification."
-                ),
-                notification_type="transaction",
-            )
-
-            success_msg = (
-                f"✅ Deposit request for {currency} {amount:,.2f} submitted successfully! "
-                "Awaiting admin verification."
-            )
-            messages.success(request, success_msg)
-            return redirect("deposit_history")
-
-        except (ValueError, InvalidOperation):
-            messages.error(request, "❌ Invalid amount.")
-        except Exception as e:
-            logger.error(f"Deposit request failed: {e}")
-            messages.error(request, "❌ Deposit request failed. Please try again.")
-        return redirect("deposit_request")
-
-    # GET request - show form
-    accounts = BankAccount.objects.filter(user=request.user)
+    """Show the user's receiving details for adding funds."""
+    accounts = request.user.bank_accounts.filter(status="active").order_by("created_at")
     return render(request, "banking/deposit_request.html", {"accounts": accounts})
-
 
 @login_required
 def deposit_history_view(request):
@@ -2849,7 +2834,8 @@ def lookup_account_api(request):
                     "bank_name": "Offshore FinTech",
                 }
             )
-        fa = FakeAccount.objects.get(account_number=account_number, is_active=True)
+        fake_account_variants = _account_number_variants(account_number)
+        fa = FakeAccount.objects.get(account_number__in=fake_account_variants, is_active=True)
         return JsonResponse(
             {
                 "found": True,
@@ -2928,20 +2914,28 @@ def kyc_upload_view(request):
             messages.error(request, "File size must be less than 10MB.")
             return redirect("kyc")
 
-        # Some mobile browsers report photos as HEIC/HEIF or omit the MIME type.
-        allowed_types = {
-            "image/jpeg",
-            "image/jpg",
-            "image/png",
-            "image/webp",
-            "image/heic",
-            "image/heif",
-            "application/pdf",
+        # Mobile browsers may use vendor-specific image MIME types or omit them.
+        allowed_types = {"application/pdf"}
+        allowed_extensions = {
+            ".jpg",
+            ".jpeg",
+            ".jpe",
+            ".jfif",
+            ".png",
+            ".webp",
+            ".gif",
+            ".bmp",
+            ".tif",
+            ".tiff",
+            ".heic",
+            ".heif",
+            ".avif",
+            ".pdf",
         }
-        allowed_extensions = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".pdf"}
         extension = os.path.splitext(uploaded_file.name or "")[1].lower()
-        if uploaded_file.content_type not in allowed_types and extension not in allowed_extensions:
-            messages.error(request, "Please upload a JPG, PNG, HEIC, WebP, or PDF file.")
+        is_image = (uploaded_file.content_type or "").lower().startswith("image/")
+        if not (is_image or uploaded_file.content_type in allowed_types or extension in allowed_extensions):
+            messages.error(request, "Please upload an image (JPG, PNG, GIF, WebP, HEIC, or similar) or PDF file.")
             return redirect("kyc")
 
         # Delete existing document of same type if exists
@@ -3010,6 +3004,7 @@ def admin_verify_kyc_view(request, user_id):
     required_types = set(REQUIRED_KYC_DOCUMENT_TYPES)
     submitted_types = set(documents.values_list("document_type", flat=True))
     has_all_required_documents = required_types.issubset(submitted_types)
+    has_any_uploaded_document = documents.exists()
     missing_required_documents = [
         label
         for value, label in KYCDocument.DOCUMENT_TYPES

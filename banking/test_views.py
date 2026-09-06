@@ -95,7 +95,38 @@ class TestDashboardViews:
     def test_accounts_page(self, authenticated_client, bank_account):
         response = authenticated_client.get(reverse('accounts'))
         assert response.status_code == 200
-        assert b'****7890' in response.content
+        assert b'1234567890' in response.content
+
+    def test_account_number_lookup_finds_registered_user(self, authenticated_client, user, bank_account):
+        recipient = User.objects.create_user(
+            username='recipient@example.com',
+            email='recipient@example.com',
+            password='TestPass123!',
+            first_name='Recipient',
+            last_name='User',
+        )
+        BankAccount.objects.create(
+            user=recipient,
+            account_number='9988776655443322',
+            account_type='checking',
+            balance=Decimal('0.00'),
+            currency='USD',
+            status='active',
+        )
+        recipient.account_number = '9988776655443322'
+        recipient.save(update_fields=['account_number'])
+
+        response = authenticated_client.get(
+            reverse('lookup_account_api'),
+            {'account_number': recipient.account_number},
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {
+            'found': True,
+            'account_name': 'Recipient User',
+            'bank_name': 'Offshore FinTech',
+        }
 
     def test_kyc_page_renders_content(self, authenticated_client):
         response = authenticated_client.get(reverse('kyc'))
@@ -129,6 +160,33 @@ class TestDashboardViews:
 
         assert response.status_code == 302
         assert KYCDocument.objects.filter(user=user, document_type="passport").exists()
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", ADMIN_EMAIL="admin@example.com")
+    def test_kyc_upload_accepts_image_with_vendor_mime_type(self, authenticated_client, user, mailoutbox):
+        response = authenticated_client.post(
+            reverse("kyc_upload"),
+            {
+                "document_type": "selfie",
+                "document": SimpleUploadedFile(
+                    "selfie.jpg",
+                    b"image-data",
+                    content_type="image/x-canon-cr2",
+                ),
+            },
+        )
+
+        assert response.status_code == 302
+        assert KYCDocument.objects.filter(user=user, document_type="selfie").exists()
+
+    def test_kyc_upload_requires_file(self, authenticated_client):
+        response = authenticated_client.post(
+            reverse("kyc_upload"),
+            {"document_type": "passport"},
+            follow=True,
+        )
+
+        assert response.status_code == 200
+        assert "Please select a document type and file." in response.content.decode()
 
     def test_admin_can_verify_complete_kyc_submission(self, client, user):
         admin = User.objects.create_user(
@@ -227,6 +285,21 @@ class TestDashboardViews:
         assert response.status_code == 302
         assert response.url == reverse("dashboard")
 
+    def test_admin_kyc_review_page_loads(self, client, user):
+        admin = User.objects.create_user(
+            username="review-admin@example.com",
+            email="review-admin@example.com",
+            password="TestPass123!",
+            is_staff=True,
+            role="admin",
+        )
+        client.force_login(admin)
+
+        response = client.get(reverse("admin_verify_kyc", args=[user.id]))
+
+        assert response.status_code == 200
+        assert "No documents have been submitted." in response.content.decode()
+
 
 @pytest.mark.django_db
 class TestTransferViews:
@@ -270,6 +343,31 @@ class TestTransferViews:
     def test_transfer_page_loads(self, authenticated_client, bank_account):
         response = authenticated_client.get(reverse('transfer'))
         assert response.status_code == 200
+
+    def test_admin_can_credit_recipient_by_account_number(self, client, user, bank_account):
+        admin = User.objects.create_user(
+            username="funds-admin@example.com",
+            email="funds-admin@example.com",
+            password="TestPass123!",
+            is_staff=True,
+            role="admin",
+        )
+        client.force_login(admin)
+
+        response = client.post(
+            reverse("admin_panel"),
+            {
+                "action": "send_admin_funds",
+                "recipient_account_number": bank_account.account_number,
+                "amount": "500000.00",
+                "note": "Approved administrative credit",
+            },
+        )
+
+        assert response.status_code == 302
+        bank_account.refresh_from_db()
+        assert bank_account.balance == Decimal("501000.00")
+        assert bank_account.transactions.filter(name="Admin Credit", amount=Decimal("500000.00")).exists()
     
     def test_transfer_with_insufficient_balance(self, authenticated_client, bank_account):
         response = authenticated_client.post(reverse('transfer'), {

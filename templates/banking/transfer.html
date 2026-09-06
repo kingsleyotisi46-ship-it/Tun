@@ -1,6 +1,6 @@
 {% extends "base_dashboard.html" %}
-{% block title %}Transfer - Offshore FinTech{% endblock %}
-{% block page_title %}Transfer Money{% endblock %}
+{% block title %}Send Funds - Offshore FinTech{% endblock %}
+{% block page_title %}Send Funds{% endblock %}
 
 {% block content %}
 <div class="max-w-5xl mx-auto space-y-6">
@@ -413,7 +413,7 @@ function selectBeneficiary(id, nickname, fullname, bank, account) {
   }
 
   function performLookup(number) {
-    fetch('/dashboard/api/lookup-account/?account_number=' + encodeURIComponent(number))
+    fetch('{% url "lookup_account_api" %}?account_number=' + encodeURIComponent(number))
       .then(r => r.json())
       .then(data => {
         if (data.found) {

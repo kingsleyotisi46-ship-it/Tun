@@ -28,7 +28,7 @@
           <div class="w-14 h-14 bg-gray-100 rounded-xl flex items-center justify-center text-2xl">{{ account.icon }}</div>
           <div>
             <h3 class="font-semibold text-gray-800">{{ account.name }}</h3>
-            <p class="text-sm text-gray-500">{{ account.masked_number }}</p>
+            <p class="text-sm text-gray-500">Account number: <span class="font-mono">{{ account.account_number }}</span></p>
           </div>
         </div>
         <span class="px-3 py-1 rounded-full text-xs font-medium {% if account.status == 'active' %}bg-green-100 text-green-700{% else %}bg-gray-100 text-gray-600{% endif %}">
