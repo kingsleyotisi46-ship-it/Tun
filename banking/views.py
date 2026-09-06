@@ -28,7 +28,7 @@ from webauthn import (
     verify_registration_response,
     verify_authentication_response,
 )
-from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, options_to_json
 from webauthn.helpers.structs import (
     AuthenticatorSelectionCriteria,
     PublicKeyCredentialDescriptor,
@@ -840,7 +840,7 @@ def passkey_registration_begin_view(request):
         ),
     )
     request.session["webauthn_registration_challenge"] = bytes_to_base64url(challenge)
-    return JsonResponse({"success": True, "options": _jsonify_webauthn(options)})
+    return JsonResponse({"success": True, "options": json.loads(options_to_json(options))})
 
 
 @login_required
@@ -926,7 +926,7 @@ def transfer_passkey_assertion_begin_view(request):
     )
 
     otp_record.transfer_data.setdefault("verification_method", "passkey")
-    return JsonResponse({"success": True, "options": _jsonify_webauthn(options)})
+    return JsonResponse({"success": True, "options": json.loads(options_to_json(options))})
 
 
 @login_required
