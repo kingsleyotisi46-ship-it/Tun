@@ -2,7 +2,7 @@
 
 {% block title %}KYC Verification - Offshore FinTech{% endblock %}
 
-{% block dashboard_content %}
+{% block content %}
 <div class="space-y-6">
     <!-- Header -->
     <div class="flex items-center justify-between">
@@ -27,6 +27,31 @@
             <div class="bg-green-500 h-3 rounded-full transition-all" style="width: {{ progress }}%"></div>
         </div>
     </div>
+
+    {% if all_required_uploaded and request.user.kyc_status != 'verified' and request.user.kyc_status != 'under_review' %}
+    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h2 class="font-semibold text-emerald-900">Your documents are ready</h2>
+            <p class="text-sm text-emerald-700 mt-1">Submit your complete KYC application for administrator review.</p>
+        </div>
+        <form action="{% url 'kyc_submit' %}" method="POST">
+            {% csrf_token %}
+            <button type="submit" class="w-full sm:w-auto px-5 py-3 bg-emerald-600 text-white rounded-xl font-semibold hover:bg-emerald-700 transition">
+                Submit for Verification
+            </button>
+        </form>
+    </div>
+    {% elif request.user.kyc_status == 'under_review' %}
+    <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-6">
+        <h2 class="font-semibold text-yellow-900">Verification submitted</h2>
+        <p class="text-sm text-yellow-700 mt-1">An administrator is reviewing your documents. You will be notified when a decision is made.</p>
+    </div>
+    {% elif request.user.kyc_status == 'verified' %}
+    <div class="bg-green-50 border border-green-200 rounded-xl p-6">
+        <h2 class="font-semibold text-green-900">Account verified</h2>
+        <p class="text-sm text-green-700 mt-1">Your identity has been verified and your account is fully approved.</p>
+    </div>
+    {% endif %}
 
     <!-- Document Upload Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">

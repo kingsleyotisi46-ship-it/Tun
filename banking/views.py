@@ -2865,6 +2865,8 @@ def kyc_view(request):
     approved_count = documents.filter(status="approved").count()
     total_required = len(required_docs)
     progress = int((approved_count / total_required) * 100) if total_required > 0 else 0
+    required_types = {doc_type for doc_type, _, _ in required_docs}
+    uploaded_types = set(documents.values_list("document_type", flat=True))
 
     context = {
         "documents": documents,
@@ -2873,6 +2875,8 @@ def kyc_view(request):
         "progress": progress,
         "approved_count": approved_count,
         "total_required": total_required,
+        "uploaded_count": len(uploaded_types & required_types),
+        "all_required_uploaded": required_types.issubset(uploaded_types),
     }
     return render(request, "banking/kyc.html", context)
 
@@ -2883,8 +2887,9 @@ def kyc_upload_view(request):
     if request.method == "POST":
         doc_type = request.POST.get("document_type")
         uploaded_file = request.FILES.get("document")
+        allowed_doc_types = {value for value, _ in KYCDocument.DOCUMENT_TYPES}
 
-        if not doc_type or not uploaded_file:
+        if doc_type not in allowed_doc_types or not uploaded_file:
             messages.error(request, "Please select a document type and file.")
             return redirect("kyc")
 
@@ -2916,6 +2921,9 @@ def kyc_upload_view(request):
             request.user.kyc_submitted_at = timezone.now()
             request.user.save()
 
+        from .email_utils import notify_admin_kyc_submission
+
+        notify_admin_kyc_submission(request.user)
         messages.success(request, "Document uploaded successfully. It will be reviewed shortly.")
 
         Notification.objects.create(
@@ -2926,6 +2934,97 @@ def kyc_upload_view(request):
         )
 
     return redirect("kyc")
+
+
+@login_required
+def kyc_submit_view(request):
+    """Submit a complete KYC document set for administrator review."""
+    if request.method != "POST":
+        return redirect("kyc")
+
+    required_types = {"passport", "proof_of_address", "selfie", "income_proof", "signature"}
+    documents = request.user.kyc_documents.all()
+    uploaded_types = set(documents.values_list("document_type", flat=True))
+    if not required_types.issubset(uploaded_types):
+        messages.error(request, "Please upload all required documents before submitting your verification.")
+        return redirect("kyc")
+
+    request.user.kyc_status = "under_review"
+    request.user.kyc_submitted_at = timezone.now()
+    request.user.save(update_fields=["kyc_status", "kyc_submitted_at"])
+
+    from .email_utils import notify_admin_kyc_submission
+
+    if notify_admin_kyc_submission(request.user):
+        messages.success(request, "Your KYC verification has been submitted for administrator review.")
+    else:
+        messages.error(request, "Your KYC was saved, but the administrator notification could not be sent.")
+    return redirect("kyc")
+
+
+@admin_required
+def admin_verify_kyc_view(request, user_id):
+    """Review and approve or reject a user's complete KYC submission."""
+    user = get_object_or_404(CustomUser, id=user_id)
+    documents = user.kyc_documents.all()
+    required_types = {"passport", "proof_of_address", "selfie", "income_proof", "signature"}
+    submitted_types = set(documents.values_list("document_type", flat=True))
+    has_all_required_documents = required_types.issubset(submitted_types)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        admin_notes = request.POST.get("admin_notes", "").strip()
+
+        if action == "approve":
+            if not has_all_required_documents:
+                messages.error(request, "Cannot verify this user until all required documents are submitted.")
+                return redirect("admin_verify_kyc", user_id=user.id)
+            documents.update(
+                status="approved",
+                reviewed_at=timezone.now(),
+                reviewed_by=request.user,
+                rejection_reason="",
+            )
+            user.kyc_status = "verified"
+            user.kyc_verified_at = timezone.now()
+            user.is_verified = True
+            user.save(update_fields=["kyc_status", "kyc_verified_at", "is_verified"])
+            Notification.objects.create(
+                user=user,
+                title="KYC Verification Approved",
+                message="Your identity verification has been approved.",
+                notification_type="system",
+            )
+            messages.success(request, f"KYC verification approved for {user.email}.")
+        elif action == "reject":
+            documents.update(
+                status="rejected",
+                reviewed_at=timezone.now(),
+                reviewed_by=request.user,
+                rejection_reason=admin_notes or "Please review and resubmit your documents.",
+            )
+            user.kyc_status = "rejected"
+            user.save(update_fields=["kyc_status"])
+            Notification.objects.create(
+                user=user,
+                title="KYC Verification Requires Changes",
+                message=admin_notes or "Please review and resubmit your KYC documents.",
+                notification_type="system",
+            )
+            messages.warning(request, f"KYC verification rejected for {user.email}.")
+        else:
+            messages.error(request, "Invalid KYC review action.")
+        return redirect("admin_verify_kyc", user_id=user.id)
+
+    return render(
+        request,
+        "banking/admin_verify_kyc.html",
+        {
+            "kyc_user": user,
+            "documents": documents,
+            "has_all_required_documents": has_all_required_documents,
+        },
+    )
 
 
 # ─── ACCOUNT OPENING ──────────────────────────────────────────────────────────

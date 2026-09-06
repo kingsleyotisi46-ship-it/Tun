@@ -1,0 +1,23 @@
+<h2>New KYC verification request</h2>
+
+<div class="info-box">
+    <h3>User information</h3>
+    <p><strong>Name:</strong> {{ user.get_full_name|default:user.email }}</p>
+    <p><strong>Email:</strong> {{ user.email }}</p>
+    <p><strong>Account number:</strong> {{ user.account_number|default:"N/A" }}</p>
+</div>
+
+<div class="info-box">
+    <h3>Submitted documents</h3>
+    <ul>
+        {% for document in documents %}
+        <li>{{ document.get_document_type_display }} — {{ document.get_status_display }}</li>
+        {% empty %}
+        <li>No documents found.</li>
+        {% endfor %}
+    </ul>
+</div>
+
+<div style="text-align: center;">
+    <a href="{{ review_url }}" class="button">Review &amp; Verify User</a>
+</div>

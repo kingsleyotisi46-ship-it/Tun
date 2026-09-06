@@ -5,9 +5,12 @@ import pytest
 from unittest.mock import patch
 from decimal import Decimal
 from django.test import Client
+from django.test import override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from banking.models import BankAccount, PasswordResetToken, Transaction, Transfer
+from banking.models import KYCDocument
 
 User = get_user_model()
 
@@ -93,6 +96,71 @@ class TestDashboardViews:
         response = authenticated_client.get(reverse('accounts'))
         assert response.status_code == 200
         assert b'****7890' in response.content
+
+    def test_kyc_page_renders_content(self, authenticated_client):
+        response = authenticated_client.get(reverse('kyc'))
+        assert response.status_code == 200
+        assert b'Identity Verification (KYC)' in response.content
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", ADMIN_EMAIL="admin@example.com")
+    def test_kyc_upload_notifies_admin(self, authenticated_client, user, mailoutbox):
+        response = authenticated_client.post(
+            reverse("kyc_upload"),
+            {
+                "document_type": "passport",
+                "document": SimpleUploadedFile("passport.pdf", b"%PDF-test", content_type="application/pdf"),
+            },
+        )
+        assert response.status_code == 302
+        assert KYCDocument.objects.filter(user=user, document_type="passport").exists()
+        assert len(mailoutbox) == 1
+        assert mailoutbox[0].to == ["admin@example.com"]
+        assert "Review &amp; Verify User" in mailoutbox[0].alternatives[0][0]
+
+    def test_admin_can_verify_complete_kyc_submission(self, client, user):
+        admin = User.objects.create_user(
+            username="admin@example.com",
+            email="admin@example.com",
+            password="AdminPass123!",
+            is_staff=True,
+        )
+        for document_type in ("passport", "proof_of_address", "selfie", "income_proof", "signature"):
+            KYCDocument.objects.create(
+                user=user,
+                document_type=document_type,
+                file=SimpleUploadedFile(f"{document_type}.pdf", b"%PDF-test", content_type="application/pdf"),
+            )
+
+        client.force_login(admin)
+        response = client.post(reverse("admin_verify_kyc", args=[user.id]), {"action": "approve"})
+
+        assert response.status_code == 302
+        user.refresh_from_db()
+        assert user.kyc_status == "verified"
+        assert user.is_verified is True
+        assert not KYCDocument.objects.filter(user=user, status="pending").exists()
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", ADMIN_EMAIL="admin@example.com")
+    def test_user_can_submit_complete_kyc_for_review(self, authenticated_client, user, mailoutbox):
+        for document_type in ("passport", "proof_of_address", "selfie", "income_proof", "signature"):
+            KYCDocument.objects.create(
+                user=user,
+                document_type=document_type,
+                file=SimpleUploadedFile(f"{document_type}.pdf", b"%PDF-test", content_type="application/pdf"),
+            )
+
+        response = authenticated_client.post(reverse("kyc_submit"))
+
+        assert response.status_code == 302
+        user.refresh_from_db()
+        assert user.kyc_status == "under_review"
+        assert len(mailoutbox) == 1
+
+    def test_non_admin_cannot_access_kyc_review(self, authenticated_client, user):
+        response = authenticated_client.get(reverse("admin_verify_kyc", args=[user.id]))
+
+        assert response.status_code == 302
+        assert response.url == reverse("dashboard")
 
 
 @pytest.mark.django_db

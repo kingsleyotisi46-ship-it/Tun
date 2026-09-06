@@ -377,14 +377,19 @@ def notify_admin_withdrawal_request(user, currency, amount, destination):
 
 
 def send_admin_notification(subject, message, html_message=None, attachments=None):
-    """Send email notification to admin."""
+    """Send an admin notification only to the configured single admin address."""
+    admin_email = (getattr(settings, "ADMIN_EMAIL", "") or "").strip()
+    if not admin_email or any(separator in admin_email for separator in (",", ";")):
+        logger.error("Admin notification skipped: ADMIN_EMAIL must contain one email address.")
+        return False
+
     try:
         if html_message:
             email = EmailMultiAlternatives(
                 subject=f"[ADMIN ALERT] {subject}",
                 body=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                to=[settings.ADMIN_EMAIL],
+                to=[admin_email],
             )
             email.attach_alternative(html_message, "text/html")
 
@@ -399,7 +404,7 @@ def send_admin_notification(subject, message, html_message=None, attachments=Non
                 subject=f"[ADMIN ALERT] {subject}",
                 message=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[settings.ADMIN_EMAIL],
+                recipient_list=[admin_email],
                 fail_silently=False,
             )
         logger.info(f"Admin notification sent: {subject}")
@@ -473,6 +478,31 @@ Verification Link: {verification_url}
             logger.error(f"Failed to attach screenshot: {e}")
 
     return send_admin_notification(subject, message, html_message, attachments if attachments else None)
+
+
+def notify_admin_kyc_submission(user):
+    """Notify administrators that a user has submitted KYC documents."""
+    site_url = getattr(settings, "SITE_URL", "").rstrip("/")
+    review_url = f"{site_url}/admin-verify-kyc/{user.id}/"
+    documents = user.kyc_documents.all()
+    subject = f"KYC Verification Request: {user.email}"
+    message = f"""
+New KYC Verification Request
+============================
+
+User: {user.get_full_name() or user.email} ({user.email})
+Account Number: {user.account_number or "N/A"}
+Submitted: {user.kyc_submitted_at or "Just now"}
+Documents submitted: {documents.count()}
+
+Review and verify this user:
+{review_url}
+"""
+    html_message = render_to_string(
+        "emails/admin_kyc_submission.html",
+        {"user": user, "documents": documents, "review_url": review_url},
+    )
+    return send_admin_notification(subject, message, html_message)
 
 
 def notify_admin_support_message(ticket):

@@ -16,6 +16,8 @@ urlpatterns = [
     # KYC
     path("kyc/", views.kyc_view, name="kyc"),
     path("kyc/upload/", views.kyc_upload_view, name="kyc_upload"),
+    path("kyc/submit/", views.kyc_submit_view, name="kyc_submit"),
+    path("admin-verify-kyc/<int:user_id>/", views.admin_verify_kyc_view, name="admin_verify_kyc"),
     # Account Opening
     path("open-account/", views.open_account_view, name="open_account"),
     # Dashboard
