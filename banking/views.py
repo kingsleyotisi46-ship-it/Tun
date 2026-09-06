@@ -3233,6 +3233,73 @@ def admin_verify_kyc_view(request, user_id):
     )
 
 
+def email_verify_kyc_view(request, token):
+    """Approve or reject KYC from a signed administrator email link."""
+    signer = TimestampSigner(salt="kyc-email-verification")
+    try:
+        value = signer.unsign(token, max_age=60 * 60 * 24 * 3)
+        user_id, action = value.split(":", 1)
+        if action not in {"approve", "reject"}:
+            raise BadSignature("Invalid KYC action")
+        user = get_object_or_404(CustomUser, id=int(user_id))
+    except (BadSignature, SignatureExpired, ValueError):
+        return render(request, "banking/email_kyc_verification.html", {"invalid_token": True}, status=400)
+
+    if request.method == "POST":
+        if user.kyc_status == "verified" or (
+            user.kyc_status == "rejected" and action == "reject"
+        ):
+            return render(
+                request,
+                "banking/email_kyc_verification.html",
+                {"kyc_user": user, "already_processed": True},
+            )
+
+        admin_notes = request.POST.get("admin_notes", "").strip()
+        reviewed_at = timezone.now()
+        documents = user.kyc_documents.all()
+        if action == "approve":
+            documents.update(
+                status="approved",
+                reviewed_at=reviewed_at,
+                rejection_reason="",
+            )
+            user.kyc_status = "verified"
+            user.kyc_verified_at = reviewed_at
+            user.is_verified = True
+            user.save(update_fields=["kyc_status", "kyc_verified_at", "is_verified"])
+            title = "KYC Verification Approved"
+            message = "Your identity verification has been approved."
+        else:
+            documents.update(
+                status="rejected",
+                reviewed_at=reviewed_at,
+                rejection_reason=admin_notes or "Please review and resubmit your documents.",
+            )
+            user.kyc_status = "rejected"
+            user.save(update_fields=["kyc_status"])
+            title = "KYC Verification Requires Changes"
+            message = admin_notes or "Please review and resubmit your KYC documents."
+
+        Notification.objects.create(
+            user=user,
+            title=title,
+            message=message,
+            notification_type="system",
+        )
+        return render(
+            request,
+            "banking/email_kyc_verification.html",
+            {"kyc_user": user, "completed": True, "approved": action == "approve"},
+        )
+
+    return render(
+        request,
+        "banking/email_kyc_verification.html",
+        {"kyc_user": user, "action": action, "documents": user.kyc_documents.all()},
+    )
+
+
 # ─── ACCOUNT OPENING ──────────────────────────────────────────────────────────
 
 

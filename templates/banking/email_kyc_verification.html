@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KYC verification</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f3f4f6; padding: 32px; color: #111827; }
+    main { max-width: 640px; margin: auto; background: white; border-radius: 16px; padding: 28px; }
+    .button { border: 0; border-radius: 8px; color: white; padding: 12px 18px; font-weight: 700; cursor: pointer; background: #16a34a; }
+    textarea { width: 100%; box-sizing: border-box; padding: 10px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+<main>
+  {% if invalid_token %}
+    <h1>Verification link unavailable</h1>
+    <p>This KYC verification link is invalid or has expired.</p>
+  {% elif completed %}
+    <h1>KYC {% if approved %}verified{% else %}rejected{% endif %}</h1>
+    <p>The decision was recorded and the customer was notified.</p>
+  {% elif already_processed %}
+    <h1>KYC already processed</h1>
+    <p>This user's KYC status is already {{ kyc_user.get_kyc_status_display|lower }}.</p>
+  {% else %}
+    <h1>Review KYC submission</h1>
+    <p><strong>Customer:</strong> {{ kyc_user.get_full_name|default:kyc_user.email }} ({{ kyc_user.email }})</p>
+    <p><strong>Account number:</strong> {{ kyc_user.account_number|default:"N/A" }}</p>
+    <ul>
+      {% for document in documents %}
+        <li>{{ document.get_document_type_display }} — <a href="{{ document.file.url }}" target="_blank">Open document</a></li>
+      {% empty %}
+        <li>No documents submitted.</li>
+      {% endfor %}
+    </ul>
+    <form method="post">
+      {% csrf_token %}
+      <label for="admin_notes">Optional note</label>
+      <textarea id="admin_notes" name="admin_notes" rows="3"></textarea>
+      <button class="button" type="submit">
+        {% if action == "approve" %}Verify KYC{% else %}Reject KYC{% endif %}
+      </button>
+    </form>
+  {% endif %}
+</main>
+</body>
+</html>

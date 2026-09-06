@@ -156,7 +156,10 @@ class TestDashboardViews:
         assert KYCDocument.objects.filter(user=user, document_type="passport").exists()
         assert len(mailoutbox) == 1
         assert mailoutbox[0].to == ["admin@example.com"]
-        assert "Review &amp; Verify User" in mailoutbox[0].alternatives[0][0]
+        assert "Approve KYC" in mailoutbox[0].alternatives[0][0]
+        assert "Reject KYC" in mailoutbox[0].alternatives[0][0]
+        assert "/email-verify-kyc/" in mailoutbox[0].alternatives[0][0]
+        assert "/admin-verify-kyc/" not in mailoutbox[0].alternatives[0][0]
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", ADMIN_EMAIL="admin@example.com")
     def test_kyc_upload_accepts_mobile_heic_photo(self, authenticated_client, user, mailoutbox):

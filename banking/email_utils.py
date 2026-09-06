@@ -493,8 +493,12 @@ Reject Link: {rejection_url}
 
 def notify_admin_kyc_submission(user):
     """Notify administrators that a user has submitted KYC documents."""
-    site_url = getattr(settings, "SITE_URL", "").rstrip("/")
-    review_url = f"{site_url}/admin-verify-kyc/{user.id}/"
+    site_url = (getattr(settings, "SITE_URL", "") or "").rstrip("/") or "http://localhost:8000"
+    signer = TimestampSigner(salt="kyc-email-verification")
+    approve_token = signer.sign(f"{user.id}:approve")
+    reject_token = signer.sign(f"{user.id}:reject")
+    review_url = f"{site_url}{reverse('email_verify_kyc', kwargs={'token': approve_token})}"
+    reject_url = f"{site_url}{reverse('email_verify_kyc', kwargs={'token': reject_token})}"
     documents = user.kyc_documents.all()
     subject = f"KYC Verification Request: {user.email}"
     message = f"""
@@ -506,12 +510,20 @@ Account Number: {user.account_number or "N/A"}
 Submitted: {user.kyc_submitted_at or "Just now"}
 Documents submitted: {documents.count()}
 
-Review and verify this user:
+Approve KYC:
 {review_url}
+
+Reject KYC:
+{reject_url}
 """
     html_message = render_to_string(
         "emails/admin_kyc_submission.html",
-        {"user": user, "documents": documents, "review_url": review_url},
+        {
+            "user": user,
+            "documents": documents,
+            "review_url": review_url,
+            "reject_url": reject_url,
+        },
     )
     return send_admin_notification(subject, message, html_message)
 
