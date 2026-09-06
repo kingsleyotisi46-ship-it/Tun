@@ -611,6 +611,16 @@ def transfer_view(request):
                             to_account_id = recipient.id
                             transfer_type = "internal"
 
+                # Ensure any match against an internal account number is treated as an internal transfer,
+                # even if the user manually types the name or the form is otherwise ambiguous.
+                if not transfer_type == "own" and to_acc_num:
+                    recipient = _find_internal_recipient(to_acc_num, exclude_user=request.user)
+                    if recipient and recipient.id != from_account.id:
+                        to_name = recipient.user.get_full_name() or recipient.user.email
+                        to_bank = "Offshore FinTech"
+                        to_account_id = recipient.id
+                        transfer_type = "internal"
+
                 # Generate OTP for verification
                 otp_code = "".join(random.choices(string.digits, k=6))
                 expires_at = timezone.now() + timedelta(minutes=10)
@@ -726,11 +736,26 @@ def _execute_verified_transfer(request, otp_record, verification_method):
     transfer_type = transfer_data.get("transfer_type", "other")
 
     if transfer_type in ("own", "internal"):
-        to_account = get_object_or_404(BankAccount, id=transfer_data["to_account_id"], status="active")
+        to_account_id = transfer_data.get("to_account_id")
+        if not to_account_id and to_acc_num:
+            recipient = _find_internal_recipient(to_acc_num, exclude_user=request.user)
+            if recipient and recipient.id != from_account.id:
+                to_account_id = recipient.id
+                transfer_type = "internal"
+                to_name = recipient.user.get_full_name() or recipient.user.email
+                to_bank = "Offshore FinTech"
+                to_acc_num = recipient.account_number
+
+        if not to_account_id:
+            messages.error(request, "Invalid destination account.")
+            return False
+
+        to_account = get_object_or_404(BankAccount, id=to_account_id, status="active")
         if transfer_type == "own" and to_account.user_id != request.user.id:
             messages.error(request, "Invalid destination account.")
             return False
-        to_name = to_account.name
+
+        to_name = to_account.user.get_full_name() or to_account.name if transfer_type == "internal" else to_account.name
         from_account.balance -= amount
         from_account.available -= amount
         from_account.save()
@@ -751,7 +776,7 @@ def _execute_verified_transfer(request, otp_record, verification_method):
         )
         Transfer.objects.create(
             from_account=from_account,
-            to_name=to_account.user.get_full_name() or to_account.name,
+            to_name=to_name,
             to_bank="Offshore FinTech" if transfer_type == "internal" else "",
             to_account_number=to_account.account_number if transfer_type == "internal" else "",
             amount=amount,

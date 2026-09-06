@@ -4,13 +4,25 @@ Unit tests for banking views
 import pytest
 from unittest.mock import patch
 from decimal import Decimal
+from datetime import timedelta
 from django.test import Client
 from django.test import override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from banking.models import BankAccount, Card, CryptoWallet, Loan, PasswordResetToken, Transaction, Transfer
-from banking.models import KYCDocument
+from django.utils import timezone
+from banking.models import (
+    BankAccount,
+    Card,
+    CryptoWallet,
+    Loan,
+    Notification,
+    PasswordResetToken,
+    Transaction,
+    Transfer,
+    TransferOTP,
+    KYCDocument,
+)
 
 User = get_user_model()
 
@@ -356,6 +368,59 @@ class TestTransferViews:
     def test_transfer_page_loads(self, authenticated_client, bank_account):
         response = authenticated_client.get(reverse('transfer'))
         assert response.status_code == 200
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_internal_transfer_credits_recipient_and_sends_email(self, client, user, bank_account, mailoutbox):
+        sender = User.objects.create_user(
+            username='transfer-sender@example.com',
+            email='transfer-sender@example.com',
+            password='TestPass123!',
+            first_name='Transfer',
+            last_name='Sender',
+            is_verified=True,
+        )
+        sender_account = BankAccount.objects.create(
+            user=sender,
+            account_number='2222222222',
+            account_type='checking',
+            balance=Decimal('500.00'),
+            available=Decimal('500.00'),
+            currency='USD',
+        )
+        user.is_verified = True
+        user.save(update_fields=['is_verified'])
+        bank_account.balance = Decimal('100.00')
+        bank_account.available = Decimal('100.00')
+        bank_account.save(update_fields=['balance', 'available'])
+
+        otp = TransferOTP.objects.create(
+            user=sender,
+            otp='123456',
+            expires_at=timezone.now() + timedelta(minutes=10),
+            transfer_data={
+                'transfer_type': 'internal',
+                'from_account_id': sender_account.id,
+                'to_account_id': bank_account.id,
+                'amount': '75.00',
+                'to_name': user.get_full_name() or user.email,
+                'to_bank': 'Offshore FinTech',
+                'to_account_number': bank_account.account_number,
+                'note': 'Test internal transfer',
+            },
+        )
+
+        client.force_login(sender)
+        response = client.post(reverse('verify_transfer_otp'), {'otp': '123456', 'otp_id': otp.id})
+
+        assert response.status_code == 302
+        sender_account.refresh_from_db()
+        bank_account.refresh_from_db()
+        assert sender_account.balance == Decimal('425.00')
+        assert bank_account.balance == Decimal('175.00')
+        assert Transaction.objects.filter(account=bank_account, amount=Decimal('75.00')).exists()
+        assert Notification.objects.filter(user=user, title='Funds Received').exists()
+        assert len(mailoutbox) >= 1
+        assert 'Payment received' in mailoutbox[0].subject or any('Payment received' in m.subject for m in mailoutbox)
 
     def test_loan_payment_reduces_balance_and_loan(self, authenticated_client, user, bank_account):
         bank_account.available = bank_account.balance
