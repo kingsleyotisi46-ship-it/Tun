@@ -344,6 +344,24 @@ class TestTransferViews:
         response = authenticated_client.get(reverse('transfer'))
         assert response.status_code == 200
 
+    def test_transaction_receipt_can_be_downloaded(self, authenticated_client, bank_account):
+        transaction = Transaction.objects.create(
+            account=bank_account,
+            name="Admin Credit",
+            amount=Decimal("500000.00"),
+            category="admin",
+            description="Approved administrative credit",
+        )
+
+        response = authenticated_client.get(
+            reverse("transaction_receipt", args=[transaction.id]),
+            {"download": "1"},
+        )
+
+        assert response.status_code == 200
+        assert response["Content-Disposition"] == f'attachment; filename="transaction-receipt-{transaction.id}.html"'
+        assert "Admin Credit" in response.content.decode()
+
     def test_admin_can_credit_recipient_by_account_number(self, client, user, bank_account):
         admin = User.objects.create_user(
             username="funds-admin@example.com",
