@@ -66,7 +66,7 @@
         <div class="mb-3">
           <div class="flex justify-between text-xs text-gray-500 mb-1">
             <span>{{ loan.progress_percent }}% repaid</span>
-            <span>Next payment: {{ loan.next_payment_date|date:"M j, Y" }}</span>
+            <span>Next payment: {% if loan.next_payment_date %}{{ loan.next_payment_date|date:"M j, Y" }}{% else %}Not scheduled{% endif %}</span>
           </div>
           <div class="h-3 bg-gray-100 rounded-full overflow-hidden">
             <div class="h-full bg-gradient-to-r from-blue-500 to-green-500 rounded-full transition-all" style="width: {{ loan.progress_percent }}%"></div>
@@ -76,7 +76,7 @@
         <div class="flex justify-between items-center text-sm text-gray-500">
           <span>{{ loan.interest_rate }}% APR · {{ loan.term_months }} months</span>
           {% if loan.status == 'active' %}
-          <button onclick="openPayLoanModal({{ loan.id }}, '{{ loan.get_loan_type_display }}', {{ loan.monthly_payment }})"
+          <button onclick="openPayLoanModal({{ loan.id }}, '{{ loan.get_loan_type_display|escapejs }}', '{{ loan.monthly_payment }}', '{{ loan.outstanding_balance }}')"
             class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition">Make Payment</button>
           {% endif %}
         </div>
@@ -180,12 +180,14 @@
       <input type="hidden" name="loan_id" id="pay-loan-id">
       <div class="bg-blue-50 rounded-xl p-4">
         <p class="text-sm font-semibold text-blue-800" id="pay-loan-name"></p>
+        <p class="text-xs text-blue-600 mt-1">Suggested payment: $<span id="pay-loan-suggested"></span></p>
+        <p class="text-xs text-blue-600">Outstanding balance: $<span id="pay-loan-outstanding"></span></p>
       </div>
       <div>
         <label class="block text-sm text-gray-500 mb-2">Payment Amount</label>
         <div class="relative">
           <span class="absolute left-4 top-3 text-gray-400">$</span>
-          <input type="number" name="pay_amount" id="pay-loan-amount" step="0.01" required
+          <input type="number" name="pay_amount" id="pay-loan-amount" step="0.01" min="0.01" required
             class="w-full pl-8 pr-4 py-3 text-xl font-bold border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500">
         </div>
       </div>
@@ -206,10 +208,15 @@
 </div>
 
 <script>
-function openPayLoanModal(id, name, amount) {
+function openPayLoanModal(id, name, amount, outstanding) {
   document.getElementById('pay-loan-id').value = id;
   document.getElementById('pay-loan-name').textContent = name;
-  document.getElementById('pay-loan-amount').value = parseFloat(amount).toFixed(2);
+  const suggested = parseFloat(amount);
+  const balance = parseFloat(outstanding);
+  document.getElementById('pay-loan-suggested').textContent = suggested.toFixed(2);
+  document.getElementById('pay-loan-outstanding').textContent = balance.toFixed(2);
+  document.getElementById('pay-loan-amount').value = Math.min(suggested, balance).toFixed(2);
+  document.getElementById('pay-loan-amount').max = balance.toFixed(2);
   document.getElementById('pay-loan-modal').classList.remove('hidden');
 }
 </script>

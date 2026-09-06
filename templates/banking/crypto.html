@@ -2,7 +2,7 @@
 
 {% block title %}Crypto Wallets - Offshore FinTech{% endblock %}
 
-{% block dashboard_content %}
+{% block content %}
 <div class="space-y-6">
     <!-- Header -->
     <div class="flex items-center justify-between">
@@ -43,7 +43,11 @@
             </div>
             {% else %}
             <div class="mt-4 pt-4 border-t border-white/20">
-                <p class="text-sm text-green-100">No USDT wallet yet. Contact support to create one.</p>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="currency" value="USDT">
+                    <button type="submit" class="text-sm text-green-100 underline hover:text-white">Create USDT wallet</button>
+                </form>
             </div>
             {% endif %}
         </div>
@@ -75,7 +79,11 @@
             </div>
             {% else %}
             <div class="mt-4 pt-4 border-t border-white/20">
-                <p class="text-sm text-orange-100">No BTC wallet yet. Contact support to create one.</p>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="currency" value="BTC">
+                    <button type="submit" class="text-sm text-orange-100 underline hover:text-white">Create BTC wallet</button>
+                </form>
             </div>
             {% endif %}
         </div>

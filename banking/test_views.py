@@ -9,7 +9,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from banking.models import BankAccount, Card, PasswordResetToken, Transaction, Transfer
+from banking.models import BankAccount, Card, CryptoWallet, Loan, PasswordResetToken, Transaction, Transfer
 from banking.models import KYCDocument
 
 User = get_user_model()
@@ -353,6 +353,69 @@ class TestTransferViews:
     def test_transfer_page_loads(self, authenticated_client, bank_account):
         response = authenticated_client.get(reverse('transfer'))
         assert response.status_code == 200
+
+    def test_loan_payment_reduces_balance_and_loan(self, authenticated_client, user, bank_account):
+        bank_account.available = bank_account.balance
+        bank_account.save(update_fields=["available"])
+        loan = Loan.objects.create(
+            user=user,
+            loan_type="personal",
+            amount=Decimal("1000.00"),
+            outstanding_balance=Decimal("1000.00"),
+            interest_rate=Decimal("8.50"),
+            term_months=12,
+            monthly_payment=Decimal("87.00"),
+            status="active",
+        )
+
+        response = authenticated_client.post(
+            reverse("loans"),
+            {
+                "action": "pay",
+                "loan_id": loan.id,
+                "from_account": bank_account.id,
+                "pay_amount": "87.00",
+            },
+        )
+
+        assert response.status_code == 302
+        loan.refresh_from_db()
+        bank_account.refresh_from_db()
+        assert loan.outstanding_balance == Decimal("913.00")
+        assert bank_account.balance == Decimal("913.00")
+
+    def test_loan_payment_cannot_exceed_outstanding_balance(self, authenticated_client, user, bank_account):
+        bank_account.available = bank_account.balance
+        bank_account.save(update_fields=["available"])
+        loan = Loan.objects.create(
+            user=user,
+            loan_type="personal",
+            amount=Decimal("100.00"),
+            outstanding_balance=Decimal("100.00"),
+            interest_rate=Decimal("8.50"),
+            term_months=12,
+            monthly_payment=Decimal("9.00"),
+            status="active",
+        )
+        authenticated_client.post(
+            reverse("loans"),
+            {
+                "action": "pay",
+                "loan_id": loan.id,
+                "from_account": bank_account.id,
+                "pay_amount": "101.00",
+            },
+        )
+        loan.refresh_from_db()
+        bank_account.refresh_from_db()
+        assert loan.outstanding_balance == Decimal("100.00")
+        assert bank_account.balance == Decimal("1000.00")
+
+    def test_user_can_create_crypto_wallet(self, authenticated_client, user):
+        response = authenticated_client.post(reverse("crypto"), {"currency": "USDT"})
+        assert response.status_code == 302
+        wallet = CryptoWallet.objects.get(user=user, currency="USDT")
+        assert wallet.wallet_address.startswith("usdt_")
 
     def test_transaction_receipt_can_be_downloaded(self, authenticated_client, bank_account):
         transaction = Transaction.objects.create(

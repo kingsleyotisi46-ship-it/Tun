@@ -1895,7 +1895,7 @@ def loans_view(request):
 
                 notify_admin_loan_application(loan)
                 send_loan_application_email(loan)
-                messages.success(request, f"Loan application submitted! ${amount:, .2f} disbursed to your account.")
+                messages.success(request, f"Loan application submitted! ${amount:,.2f} disbursed to your account.")
             except Exception:
                 logger.exception("Loan application failed during loan application")
                 messages.error(request, "Loan application failed. Please try again.")
@@ -1909,7 +1909,18 @@ def loans_view(request):
                 loan = get_object_or_404(Loan, id=loan_id, user=request.user)
                 from_account = get_object_or_404(BankAccount, id=account_id, user=request.user)
                 pay_amount = Decimal(pay_amount_str)
-                if from_account.balance >= pay_amount:
+                if loan.status != "active":
+                    messages.error(request, "Only active loans can receive payments.")
+                elif pay_amount <= 0:
+                    messages.error(request, "Payment amount must be greater than zero.")
+                elif pay_amount > loan.outstanding_balance:
+                    messages.error(
+                        request,
+                        f"Payment cannot exceed the outstanding balance of ${loan.outstanding_balance:,.2f}.",
+                    )
+                elif from_account.available < pay_amount:
+                    messages.error(request, "Insufficient available funds.")
+                else:
                     from_account.balance -= pay_amount
                     from_account.available -= pay_amount
                     from_account.save()
@@ -1927,10 +1938,11 @@ def loans_view(request):
                     )
                     from .email_utils import send_loan_payment_email
 
-                    send_loan_payment_email(loan, pay_amount)
-                    messages.success(request, f"Loan payment of ${pay_amount:, .2f} processed.")
-                else:
-                    messages.error(request, "Insufficient funds.")
+                    try:
+                        send_loan_payment_email(loan, pay_amount)
+                    except Exception:
+                        logger.exception("Loan payment email failed for loan %s", loan.id)
+                    messages.success(request, f"Loan payment of ${pay_amount:,.2f} processed.")
             except (ValueError, InvalidOperation) as e:
                 logger.warning(f"Invalid loan payment amount from user {request.user.id}: {e}")
                 messages.error(request, "Invalid payment amount.")
@@ -2294,6 +2306,31 @@ def resend_verification_view(request):
 @login_required
 def crypto_view(request):
     """User crypto wallet dashboard."""
+    if request.method == "POST":
+        currency = request.POST.get("currency", "").upper()
+        if currency not in {"USDT", "BTC"}:
+            messages.error(request, "Select a supported cryptocurrency.")
+            return redirect("crypto")
+        wallet, created = CryptoWallet.objects.get_or_create(
+            user=request.user,
+            currency=currency,
+            defaults={
+                "wallet_address": f"{currency.lower()}_"
+                + "".join(random.choices(string.ascii_lowercase + string.digits, k=32))
+            },
+        )
+        if created:
+            Notification.objects.create(
+                user=request.user,
+                title=f"{currency} Wallet Created",
+                message=f"Your {currency} wallet is ready to receive assets.",
+                notification_type="transaction",
+            )
+            messages.success(request, f"{currency} wallet created successfully.")
+        else:
+            messages.info(request, f"Your {currency} wallet already exists.")
+        return redirect("crypto")
+
     wallets = request.user.crypto_wallets.all()
     usdt_wallet = wallets.filter(currency="USDT").first()
     btc_wallet = wallets.filter(currency="BTC").first()
