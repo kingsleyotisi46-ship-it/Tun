@@ -735,6 +735,18 @@ def _execute_verified_transfer(request, otp_record, verification_method):
     note = transfer_data.get("note", "")
     transfer_type = transfer_data.get("transfer_type", "other")
 
+    # Resolve the destination again at execution time. The account may have
+    # been found after the transfer form was submitted, and internal accounts
+    # must never fall through to the external debit-only path.
+    if transfer_type != "own" and to_acc_num:
+        recipient = _find_internal_recipient(to_acc_num, exclude_user=request.user)
+        if recipient and recipient.id != from_account.id:
+            transfer_type = "internal"
+            transfer_data["to_account_id"] = recipient.id
+            to_name = recipient.user.get_full_name() or recipient.user.email
+            to_bank = "Offshore FinTech"
+            to_acc_num = recipient.account_number
+
     if transfer_type in ("own", "internal"):
         to_account_id = transfer_data.get("to_account_id")
         if not to_account_id and to_acc_num:

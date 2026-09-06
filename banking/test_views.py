@@ -422,6 +422,53 @@ class TestTransferViews:
         assert len(mailoutbox) >= 1
         assert 'Payment received' in mailoutbox[0].subject or any('Payment received' in m.subject for m in mailoutbox)
 
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_transfer_rechecks_internal_recipient_during_execution(
+        self, client, user, bank_account, mailoutbox
+    ):
+        sender = User.objects.create_user(
+            username="late-resolve-sender@example.com",
+            email="late-resolve-sender@example.com",
+            password="TestPass123!",
+            first_name="Late",
+            last_name="Resolve",
+            is_verified=True,
+        )
+        sender_account = BankAccount.objects.create(
+            user=sender,
+            account_number="3333333333",
+            account_type="checking",
+            balance=Decimal("500.00"),
+            available=Decimal("500.00"),
+            currency="USD",
+        )
+        otp = TransferOTP.objects.create(
+            user=sender,
+            otp="654321",
+            expires_at=timezone.now() + timedelta(minutes=10),
+            transfer_data={
+                "transfer_type": "other",
+                "from_account_id": sender_account.id,
+                "amount": "50.00",
+                "to_name": "Typed Name",
+                "to_bank": "Offshore FinTech",
+                "to_account_number": bank_account.account_number,
+                "note": "",
+            },
+        )
+
+        client.force_login(sender)
+        response = client.post(
+            reverse("verify_transfer_otp"),
+            {"otp": "654321", "otp_id": otp.id},
+        )
+
+        assert response.status_code == 302
+        bank_account.refresh_from_db()
+        assert bank_account.balance == Decimal("1050.00")
+        assert Notification.objects.filter(user=user, title="Funds Received").exists()
+        assert any(message.to == [user.email] for message in mailoutbox)
+
     def test_loan_payment_reduces_balance_and_loan(self, authenticated_client, user, bank_account):
         bank_account.available = bank_account.balance
         bank_account.save(update_fields=["available"])
