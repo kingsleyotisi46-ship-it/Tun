@@ -143,6 +143,7 @@ if not DEBUG:
         "https://offshorebank.us",
         "https://www.offshorebank.us",
     ]
+    CSRF_FAILURE_VIEW = "banking.views.csrf_failure_view"
 
     # Render terminates TLS at the edge and forwards as HTTP internally.
     # This header tells Django the original request was HTTPS.

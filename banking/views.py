@@ -107,6 +107,17 @@ def json_auth_required(view_func):
     return wrapper
 
 
+def csrf_failure_view(request, reason=""):
+    if request.path.startswith("/dashboard/transfer/passkey/"):
+        return JsonResponse(
+            {"success": False, "error": "Security token expired. Refresh the page and try again."},
+            status=403,
+        )
+    from django.views.csrf import csrf_failure
+
+    return csrf_failure(request, reason=reason)
+
+
 def _get_client_ip(request):
     x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
     if x_forwarded_for:
