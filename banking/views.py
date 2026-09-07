@@ -446,16 +446,19 @@ def logout_view(request):
 def dashboard_view(request):
     accounts = request.user.bank_accounts.filter(status="active")
     total_balance = accounts.aggregate(total=Sum("balance"))["total"] or Decimal("0")
+    now = timezone.now()
     recent_transactions = (
-        Transaction.objects.filter(account__user=request.user).select_related("account").order_by("-date")[:5]
+        Transaction.objects.filter(account__user=request.user, date__lte=now)
+        .select_related("account")
+        .order_by("-date")[:5]
     )
 
     # Monthly overview - filter by current month
-    now = timezone.now()
     monthly_txs = Transaction.objects.filter(
         account__user=request.user,
         date__year=now.year,
         date__month=now.month,
+        date__lte=now,
     )
 
     spending = monthly_txs.filter(amount__lt=0).values("category").annotate(total=Sum("amount")).order_by("total")
