@@ -66,7 +66,7 @@ class Command(BaseCommand):
             checking = BankAccount.objects.create(
                 user=user,
                 name="Main Checking",
-                account_number="1234-5678-9012-4521",
+                account_number="847291630514",
                 account_type="checking",
                 balance=Decimal("24850.00"),
                 available=Decimal("24350.00"),
@@ -76,7 +76,7 @@ class Command(BaseCommand):
             savings = BankAccount.objects.create(
                 user=user,
                 name="Premium Savings",
-                account_number="1234-5678-9012-7832",
+                account_number="593817204668",
                 account_type="savings",
                 balance=Decimal("158420.50"),
                 available=Decimal("158420.50"),
@@ -86,7 +86,7 @@ class Command(BaseCommand):
             investment = BankAccount.objects.create(
                 user=user,
                 name="Investment Account",
-                account_number="1234-5678-9012-9012",
+                account_number="716405938271",
                 account_type="investment",
                 balance=Decimal("45200.00"),
                 available=Decimal("45200.00"),

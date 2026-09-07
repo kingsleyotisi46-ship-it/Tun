@@ -240,6 +240,9 @@ class Transaction(models.Model):
     account = models.ForeignKey(BankAccount, on_delete=models.CASCADE, related_name="transactions")
     name = models.CharField(max_length=200)
     amount = models.DecimalField(max_digits=15, decimal_places=2)
+    counterparty_name = models.CharField(max_length=200, blank=True)
+    counterparty_account_name = models.CharField(max_length=100, blank=True)
+    counterparty_account_number = models.CharField(max_length=30, blank=True)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default="other")
     date = models.DateTimeField(default=timezone.now)
     description = models.TextField(blank=True)
@@ -258,6 +261,17 @@ class Transaction(models.Model):
     @property
     def is_credit(self):
         return self.amount > 0
+
+    @property
+    def absolute_amount(self):
+        return abs(self.amount)
+
+    @property
+    def counterparty_masked_account_number(self):
+        if not self.counterparty_account_number:
+            return ""
+        digits = self.counterparty_account_number.replace("-", "").replace(" ", "")
+        return f"****{digits[-4:]}"
 
 
 class Card(models.Model):

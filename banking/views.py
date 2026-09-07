@@ -772,7 +772,8 @@ def _execute_verified_transfer(request, otp_record, verification_method):
             messages.error(request, "Invalid destination account.")
             return False
 
-        to_name = to_account.user.get_full_name() or to_account.name if transfer_type == "internal" else to_account.name
+        recipient_name = to_account.user.get_full_name() or to_account.user.email
+        to_name = recipient_name if transfer_type == "internal" else to_account.name
         from_account.balance -= amount
         from_account.available -= amount
         from_account.save()
@@ -781,14 +782,20 @@ def _execute_verified_transfer(request, otp_record, verification_method):
         to_account.save()
         Transaction.objects.create(
             account=from_account,
-            name=f"Transfer to {to_account.name}",
+            name=f"Transfer to {to_name}",
             amount=-amount,
+            counterparty_name=recipient_name,
+            counterparty_account_name=to_account.name,
+            counterparty_account_number=to_account.account_number,
             category="transfer",
         )
         Transaction.objects.create(
             account=to_account,
             name=f"Transfer from {from_account.name}",
             amount=amount,
+            counterparty_name=from_account.user.get_full_name() or from_account.user.email,
+            counterparty_account_name=from_account.name,
+            counterparty_account_number=from_account.account_number,
             category="transfer",
         )
         Transfer.objects.create(
@@ -828,6 +835,8 @@ def _execute_verified_transfer(request, otp_record, verification_method):
             account=from_account,
             name=f"Transfer to {to_name}",
             amount=-amount,
+            counterparty_name=to_name,
+            counterparty_account_number=to_acc_num,
             category="transfer",
         )
         Transfer.objects.create(
@@ -1199,7 +1208,6 @@ def history_view(request):
         return response
 
     accounts = request.user.bank_accounts.all()
-    five_years_ago = (timezone.localdate() - timedelta(days=5 * 365)).isoformat()
     paginator = Paginator(all_transactions, 50)
     page_obj = paginator.get_page(request.GET.get("page"))
     context = {
@@ -1210,7 +1218,6 @@ def history_view(request):
         "account_filter": account_filter,
         "date_from": date_from,
         "date_to": date_to,
-        "five_years_ago": five_years_ago,
         "accounts": accounts,
         "total_count": all_transactions.count(),
     }

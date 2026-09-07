@@ -12,7 +12,7 @@
         <span class="text-4xl">{{ transaction.icon }}</span>
       </div>
       <h2 class="text-2xl font-bold">
-        {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.amount|floatformat:2 }}
+        {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.absolute_amount|floatformat:2 }}
       </h2>
       <p class="text-green-100 mt-1">
         {% if transaction.is_credit %}Received{% else %}Paid{% endif %}
@@ -44,6 +44,22 @@
           <span class="text-gray-500">Date & Time</span>
           <span class="text-gray-800">{{ transaction.date|date:"M j, Y" }} at {{ transaction.date|time:"g:i A" }}</span>
         </div>
+        {% if transaction.counterparty_name %}
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">{% if transaction.is_credit %}Sender{% else %}Recipient{% endif %}</span>
+          <span class="text-gray-800 text-right">{{ transaction.counterparty_name }}</span>
+        </div>
+        {% if transaction.counterparty_account_name %}
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">Account</span>
+          <span class="text-gray-800 text-right">{{ transaction.counterparty_account_name }}</span>
+        </div>
+        {% endif %}
+        <div class="flex justify-between py-2">
+          <span class="text-gray-500">Account Number</span>
+          <span class="font-mono text-gray-800">{{ transaction.counterparty_masked_account_number|default:"Not provided" }}</span>
+        </div>
+        {% else %}
         <div class="flex justify-between py-2">
           <span class="text-gray-500">Account</span>
           <span class="text-gray-800">{{ transaction.account.name }}</span>
@@ -52,6 +68,7 @@
           <span class="text-gray-500">Account Number</span>
           <span class="font-mono text-gray-800">{{ transaction.account.masked_number }}</span>
         </div>
+        {% endif %}
         <div class="flex justify-between py-2">
           <span class="text-gray-500">Category</span>
           <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-sm">{{ transaction.get_category_display }}</span>
@@ -73,7 +90,7 @@
         <div class="flex justify-between">
           <span class="text-gray-500">Amount</span>
           <span class="text-xl font-bold {% if transaction.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
-            {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.amount|floatformat:2 }}
+            {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.absolute_amount|floatformat:2 }}
           </span>
         </div>
       </div>
@@ -117,7 +134,7 @@
 function shareReceipt() {
   const text = `Offshore FinTech Receipt\n` +
     `Transaction: {{ transaction.name }}\n` +
-    `Amount: {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.amount|floatformat:2 }}\n` +
+    `Amount: {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.absolute_amount|floatformat:2 }}\n` +
     `Date: {{ transaction.date|date:"M j, Y" }}\n` +
     `Reference: KB{{ transaction.date|date:"Ymd" }}{{ transaction.id|stringformat:"06d" }}`;
   

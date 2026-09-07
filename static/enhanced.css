@@ -7,6 +7,16 @@
 
 /* Mobile-first responsive utilities */
 @media (max-width: 768px) {
+    html, body {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    #sidebar {
+        max-width: 86vw;
+    }
+
     /* Make containers full width on mobile */
     .container {
         padding-left: 1rem !important;

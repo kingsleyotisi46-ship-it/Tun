@@ -3,23 +3,18 @@
 {% block page_title %}Transaction History{% endblock %}
 
 {% block content %}
-<div class="space-y-6 max-w-6xl mx-auto">
+<div class="space-y-4 max-w-6xl mx-auto">
   <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
     <div>
-      <h2 class="text-2xl font-bold text-gray-800">Full transaction history</h2>
-      <p class="text-sm text-gray-500 mt-1">Browse transactions from any date, including up to five years ago.</p>
+      <h2 class="text-xl font-bold text-gray-800">Transaction history</h2>
     </div>
-    {% if not date_from and not date_to %}
-    <a href="?date_from={{ five_years_ago }}{% if category_filter %}&category={{ category_filter }}{% endif %}{% if account_filter %}&account={{ account_filter }}{% endif %}"
-      class="text-sm font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap">Show last 5 years</a>
-    {% endif %}
   </div>
   <!-- Filters -->
-  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-    <form method="get" class="flex flex-wrap gap-4 items-end">
+  <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+    <form method="get" class="flex flex-wrap gap-2 items-end">
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">Category</label>
-        <select name="category" class="px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
+        <label class="block text-xs font-medium text-gray-700 mb-1">Category</label>
+        <select name="category" class="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-green-500">
           <option value="">All Categories</option>
           {% for val, label in categories %}
           <option value="{{ val }}" {% if category_filter == val %}selected{% endif %}>{{ label }}</option>
@@ -27,8 +22,8 @@
         </select>
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">Account</label>
-        <select name="account" class="px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
+        <label class="block text-xs font-medium text-gray-700 mb-1">Account</label>
+        <select name="account" class="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-green-500">
           <option value="">All Accounts</option>
           {% for acc in accounts %}
           <option value="{{ acc.id }}" {% if account_filter == acc.id|stringformat:"s" %}selected{% endif %}>{{ acc.name }}</option>
@@ -36,46 +31,44 @@
         </select>
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">From Date</label>
-        <input type="date" name="date_from" value="{{ date_from }}" class="px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
+        <label class="block text-xs font-medium text-gray-700 mb-1">From</label>
+        <input type="date" name="date_from" value="{{ date_from }}" class="px-3 py-2 border border-gray-200 rounded-lg text-sm">
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">To Date</label>
-        <input type="date" name="date_to" value="{{ date_to }}" class="px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
+        <label class="block text-xs font-medium text-gray-700 mb-1">To</label>
+        <input type="date" name="date_to" value="{{ date_to }}" class="px-3 py-2 border border-gray-200 rounded-lg text-sm">
       </div>
-      <button type="submit" class="px-6 py-2.5 bg-green-500 text-white rounded-xl font-medium hover:bg-green-600 transition">Apply Filters</button>
+      <button type="submit" class="px-4 py-2 bg-green-500 text-white rounded-lg text-sm font-medium hover:bg-green-600 transition">Filter</button>
       {% if category_filter or account_filter or date_from or date_to %}
-      <a href="{% url 'history' %}" class="px-6 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition">Clear</a>
+      <a href="{% url 'history' %}" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition">Clear</a>
       {% endif %}
     </form>
   </div>
 
   <!-- Results Header -->
-  <div class="flex justify-between items-center">
-    <p class="text-gray-600">Showing <span class="font-semibold">{{ page_obj.start_index }}–{{ page_obj.end_index }}</span> of <span class="font-semibold">{{ total_count }}</span> transactions</p>
+  <div class="flex justify-between items-center text-sm">
+    <p class="text-gray-600">{{ total_count }} transactions</p>
     <a href="?category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}&export=csv"
-      class="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-200 transition">
+      class="flex items-center gap-2 px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition">
       ⬇️ Export CSV
     </a>
   </div>
 
   <!-- Transactions -->
-  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-    <div class="divide-y divide-gray-50">
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="divide-y divide-gray-50 max-h-[65vh] overflow-y-auto">
       {% for tx in transactions %}
-      <a href="{% url 'transaction_receipt' tx.id %}" class="flex items-center justify-between p-5 hover:bg-gray-50 transition-colors cursor-pointer block">
-        <div class="flex items-center gap-4">
-          <div class="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center text-2xl flex-shrink-0">{{ tx.icon }}</div>
+      <a href="{% url 'transaction_receipt' tx.id %}" class="flex items-center justify-between p-3 hover:bg-gray-50 transition-colors cursor-pointer block">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 bg-gray-100 rounded-lg flex items-center justify-center text-lg flex-shrink-0">{{ tx.icon }}</div>
           <div>
-            <p class="font-medium text-gray-800">{{ tx.name }}</p>
-            <p class="text-sm text-gray-500">{{ tx.account.name }} · {{ tx.date|date:"N j, Y, P" }}</p>
+            <p class="font-medium text-sm text-gray-800 truncate">{{ tx.name }}</p>
+            <p class="text-xs text-gray-500">{{ tx.account.name }} · {{ tx.date|date:"M j, Y, g:i A" }}</p>
           </div>
-
         </div>
-        <div class="flex items-center gap-4">
-          <span class="hidden md:inline px-3 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">{{ tx.get_category_display }}</span>
-          <p class="font-semibold text-lg {% if tx.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
-            {% if tx.is_credit %}+{% endif %}${{ tx.amount|floatformat:2 }}
+        <div class="flex items-center gap-2">
+          <p class="font-semibold text-sm {% if tx.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
+            {% if tx.is_credit %}+{% else %}-{% endif %}${{ tx.absolute_amount|floatformat:2 }}
           </p>
           <span class="text-gray-400 text-lg">›</span>
         </div>

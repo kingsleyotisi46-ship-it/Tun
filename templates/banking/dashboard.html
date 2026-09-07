@@ -6,8 +6,18 @@
 <style>
   .wallet-dashboard {
     max-width: 1180px;
+    width: 100%;
     margin: 0 auto;
+    display: flex;
+    flex-direction: column;
   }
+  .wallet-dashboard .wallet-hero { order: 1; }
+  .wallet-dashboard > .bg-red-50,
+  .wallet-dashboard > .bg-green-50,
+  .wallet-dashboard > .bg-yellow-50 { order: 2; }
+  .wallet-dashboard #wallet-balances { order: 3; }
+  .wallet-dashboard #recent-transactions { order: 4; }
+  .wallet-dashboard #balance-overview { order: 5; }
   .wallet-dashboard .wallet-hero {
     background: linear-gradient(135deg, #075e54 0%, #008f73 52%, #12b886 100%);
     border-radius: 1.5rem;
@@ -46,7 +56,39 @@
   }
   .wallet-dashboard .mobile-wallet-nav { display: none; }
   @media (max-width: 640px) {
-    .wallet-dashboard { padding-bottom: 4.5rem; }
+    .wallet-dashboard {
+      width: 100%;
+      max-width: none;
+      padding: 0;
+      padding-bottom: 4.5rem;
+    }
+    .wallet-dashboard .wallet-hero {
+      margin-left: 0;
+      margin-right: 0;
+      padding: 1rem;
+    }
+    .wallet-dashboard .wallet-hero > div {
+      width: 100%;
+    }
+    .wallet-dashboard .wallet-hero h2 {
+      font-size: 1.25rem;
+      line-height: 1.35;
+    }
+    .wallet-dashboard .wallet-hero .grid {
+      width: 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .wallet-dashboard .wallet-hero a {
+      min-width: 0;
+      padding: .65rem .4rem;
+    }
+    .wallet-dashboard > .grid {
+      width: 100%;
+      min-width: 0;
+    }
+    .wallet-dashboard > .grid > * {
+      min-width: 0;
+    }
     .wallet-dashboard .wallet-hero { border-radius: 1.25rem; }
     .wallet-dashboard .wallet-hero > div { gap: 1rem; }
     .wallet-dashboard .wallet-hero .grid { margin-top: .25rem; }
@@ -97,7 +139,6 @@
         <div>
           <p class="text-xs uppercase tracking-[0.2em] text-emerald-300">Personal banking overview</p>
           <h2 class="text-2xl lg:text-3xl font-bold mt-2">Good to see you, {{ request.user.first_name|default:request.user.display_name }}.</h2>
-          <p class="text-sm text-slate-300 mt-2">Manage your money, review activity, and keep your financial goals on track.</p>
         </div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 lg:gap-3">
@@ -131,7 +172,7 @@
   {% endif %}
   <!-- Wallet balances -->
   {% if usdt_wallet or btc_wallet %}
-  <div class="grid grid-cols-2 gap-3 lg:gap-4">
+  <div id="wallet-balances" class="grid grid-cols-2 gap-3 lg:gap-4">
     {% if usdt_wallet %}
     <a href="{% url 'crypto_asset' 'USDT' %}" class="min-w-0 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white shadow-lg hover:-translate-y-0.5 transition-transform">
       <div class="flex items-center justify-between">
@@ -157,7 +198,7 @@
   </div>
   {% endif %}
   <!-- Balance Overview -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+  <div id="balance-overview" class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
     <!-- Total Balance Card -->
     <div class="lg:col-span-2 card-gradient rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white">
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
@@ -198,38 +239,13 @@
           <p class="text-xs lg:text-sm text-gray-500">Net Savings</p>
           <p class="font-bold text-green-600 text-sm lg:text-base">+${{ net_savings|floatformat:2 }}</p>
         </div>
-        <a href="{% url 'history' %}" class="block text-center text-xs font-semibold text-blue-600 hover:text-blue-700 pt-2">Review all activity →</a>
+        <a href="{% url 'history' %}" class="block text-center text-xs font-semibold text-blue-600 hover:text-blue-700 pt-2">View history →</a>
       </div>
     </div>
   </div>
 
-  <!-- Quick Actions -->
-  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 lg:gap-4">
-    <a href="{% url 'transfer' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
-      <span class="text-2xl lg:text-3xl">💸</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Transfer</p>
-    </a>
-    <a href="{% url 'bills' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
-      <span class="text-2xl lg:text-3xl">📄</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Pay Bills</p>
-    </a>
-    <a href="{% url 'cards' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
-      <span class="text-2xl lg:text-3xl">💳</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Cards</p>
-    </a>
-    <a href="{% url 'loans' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center hidden sm:block">
-      <span class="text-2xl lg:text-3xl">🏦</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Loans</p>
-    </a>
-    <a href="{% url 'savings_goals' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center hidden sm:block">
-      <span class="text-2xl lg:text-3xl">🎯</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Goals</p>
-    </a>
-    <a href="{% url 'deposit_request' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
-      <span class="text-2xl lg:text-3xl">➕</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Add funds</p>
-    </a>
-    <a href="{% url 'withdrawal_request' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
-      <span class="text-2xl lg:text-3xl">↗</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Withdraw</p>
-    </a>
-  </div>
-
   <!-- Main Grid -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+  <div id="recent-transactions" class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
     <!-- Recent Transactions -->
     <div class="lg:col-span-2 bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
       <div class="flex justify-between items-center mb-4 lg:mb-6">
