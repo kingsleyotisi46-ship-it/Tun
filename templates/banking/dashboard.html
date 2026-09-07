@@ -343,19 +343,6 @@
     </div>
   </div>
 
-  {% if unread_count > 0 %}
-  <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl lg:rounded-2xl p-4 lg:p-5">
-    <div class="flex items-center gap-3 lg:gap-4 flex-wrap sm:flex-nowrap">
-      <div class="w-10 h-10 lg:w-12 lg:h-12 bg-blue-100 rounded-lg lg:rounded-xl flex items-center justify-center text-xl lg:text-2xl flex-shrink-0">🔔</div>
-      <div class="flex-1 min-w-0">
-        <h4 class="font-semibold text-blue-800 text-sm lg:text-base">You have {{ unread_count }} unread notification{{ unread_count|pluralize }}</h4>
-        <p class="text-xs lg:text-sm text-blue-600">Check your notifications for important updates about your account.</p>
-      </div>
-      <a href="{% url 'notifications' %}" class="w-full sm:w-auto text-center px-4 py-2 bg-blue-600 text-white rounded-lg lg:rounded-xl text-xs lg:text-sm font-medium hover:bg-blue-700 transition whitespace-nowrap">View All</a>
-    </div>
-  </div>
-  {% endif %}
-
   <nav class="mobile-wallet-nav" aria-label="Quick navigation">
     <a href="{% url 'dashboard' %}"><span class="text-lg">⌂</span>Home</a>
     <a href="{% url 'transfer' %}"><span class="text-lg">↗</span>Send</a>
