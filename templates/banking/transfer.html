@@ -519,6 +519,8 @@ function selectBeneficiary(id, nickname, fullname, bank, account) {
 })();
 
 function getCSRFToken() {
+  const metaToken = document.querySelector('meta[name="csrf-token"]')?.content;
+  if (metaToken) return metaToken;
   const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
   return match ? decodeURIComponent(match[1]) : '';
 }

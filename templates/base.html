@@ -76,6 +76,7 @@
       to { transform: translateX(-50%) translateY(0); opacity: 1; }
     }
   </style>
+  <meta name="csrf-token" content="{{ csrf_token }}">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">

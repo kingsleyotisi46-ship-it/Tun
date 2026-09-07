@@ -138,6 +138,7 @@ if not DEBUG:
     # Trust both Render hostname and custom domains
     CSRF_TRUSTED_ORIGINS = [
         "https://offshorebank.onrender.com",
+        "https://offshorefintech-bbyd.onrender.com",
         "https://offshorefintech.com",
         "https://www.offshorefintech.com",
         "https://offshorebank.us",
