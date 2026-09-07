@@ -41,6 +41,7 @@ urlpatterns = [
     path("dashboard/statement/", views.statement_view, name="statement"),
     path("dashboard/chequebook/", views.chequebook_view, name="chequebook"),
     path("dashboard/crypto/", views.crypto_view, name="crypto"),
+    path("dashboard/crypto/<str:currency>/", views.crypto_asset_view, name="crypto_asset"),
     # Fake Account lookup API (used by Transfer form via JS)
     path("dashboard/api/lookup-account/", views.lookup_account_api, name="lookup_account_api"),
     path("dashboard/transfer/success/", views.transfer_success_view, name="transfer_success"),

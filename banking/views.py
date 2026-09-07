@@ -2352,6 +2352,60 @@ def resend_verification_view(request):
 
 
 @login_required
+def crypto_asset_view(request, currency):
+    """Show one crypto wallet and allow a withdrawal to an external wallet."""
+    currency = currency.upper()
+    if currency not in {"USDT", "BTC"}:
+        messages.error(request, "That digital asset is not supported.")
+        return redirect("crypto")
+
+    wallet = get_object_or_404(CryptoWallet, user=request.user, currency=currency)
+    if request.method == "POST":
+        destination = request.POST.get("destination_wallet", "").strip()
+        amount_text = request.POST.get("amount", "").strip()
+        try:
+            amount = Decimal(amount_text)
+        except (InvalidOperation, TypeError):
+            amount = Decimal("0")
+
+        if not destination:
+            messages.error(request, "Enter the destination wallet address.")
+        elif amount <= 0:
+            messages.error(request, "Enter a withdrawal amount greater than zero.")
+        elif amount > wallet.balance:
+            messages.error(request, f"Insufficient {currency} balance.")
+        else:
+            with db_transaction.atomic():
+                wallet = CryptoWallet.objects.select_for_update().get(pk=wallet.pk)
+                if amount > wallet.balance:
+                    messages.error(request, f"Insufficient {currency} balance.")
+                else:
+                    wallet.balance -= amount
+                    wallet.save(update_fields=["balance", "updated_at"])
+                    CryptoTransaction.objects.create(
+                        wallet=wallet,
+                        transaction_type="withdrawal",
+                        amount=-amount,
+                        note=f"Withdrawal to {destination}",
+                    )
+                    Notification.objects.create(
+                        user=request.user,
+                        title=f"{currency} Withdrawal Submitted",
+                        message=f"{amount} {currency} was sent to the external wallet ending {destination[-6:]}.",
+                        notification_type="transaction",
+                    )
+                    messages.success(request, f"{amount} {currency} withdrawal submitted successfully.")
+                    return redirect("crypto_asset", currency=currency)
+
+    transactions = wallet.transactions.all()[:20]
+    return render(
+        request,
+        "banking/crypto_asset.html",
+        {"wallet": wallet, "currency": currency, "transactions": transactions},
+    )
+
+
+@login_required
 def crypto_view(request):
     """User crypto wallet dashboard."""
     if request.method == "POST":

@@ -133,7 +133,7 @@
   {% if usdt_wallet or btc_wallet %}
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-6">
     {% if btc_wallet %}
-    <a href="{% url 'crypto' %}" class="bg-gradient-to-br from-orange-500 to-amber-500 rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white shadow-lg hover:-translate-y-0.5 transition-transform">
+    <a href="{% url 'crypto_asset' 'BTC' %}" class="bg-gradient-to-br from-orange-500 to-amber-500 rounded-xl lg:rounded-2xl p-4 lg:p-5 text-white shadow-lg hover:-translate-y-0.5 transition-transform">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">₿</div>
@@ -144,7 +144,7 @@
     </a>
     {% endif %}
     {% if usdt_wallet %}
-    <a href="{% url 'crypto' %}" class="bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white shadow-lg hover:-translate-y-0.5 transition-transform">
+    <a href="{% url 'crypto_asset' 'USDT' %}" class="bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl lg:rounded-2xl p-4 lg:p-5 text-white shadow-lg hover:-translate-y-0.5 transition-transform">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">₮</div>
