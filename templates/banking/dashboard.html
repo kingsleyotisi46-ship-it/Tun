@@ -86,10 +86,19 @@
   <!-- Welcome and primary actions -->
   <div class="wallet-hero rounded-2xl lg:rounded-3xl bg-gradient-to-r from-slate-900 via-blue-950 to-emerald-900 p-5 lg:p-7 text-white shadow-lg">
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-      <div>
-        <p class="text-xs uppercase tracking-[0.2em] text-emerald-300">Personal banking overview</p>
-        <h2 class="text-2xl lg:text-3xl font-bold mt-2">Good to see you, {{ request.user.first_name|default:request.user.display_name }}.</h2>
-        <p class="text-sm text-slate-300 mt-2">Manage your money, review activity, and keep your financial goals on track.</p>
+      <div class="flex items-center gap-3 lg:gap-4">
+        <div class="w-14 h-14 lg:w-16 lg:h-16 rounded-full overflow-hidden border-2 border-white/50 shadow-lg flex-shrink-0">
+          {% if request.user.profile_picture %}
+          <img src="{{ request.user.profile_picture.url }}" alt="{{ request.user.display_name }}" class="w-full h-full object-cover">
+          {% else %}
+          <div class="w-full h-full bg-white/20 flex items-center justify-center text-xl lg:text-2xl font-bold">{{ request.user.initials }}</div>
+          {% endif %}
+        </div>
+        <div>
+          <p class="text-xs uppercase tracking-[0.2em] text-emerald-300">Personal banking overview</p>
+          <h2 class="text-2xl lg:text-3xl font-bold mt-2">Good to see you, {{ request.user.first_name|default:request.user.display_name }}.</h2>
+          <p class="text-sm text-slate-300 mt-2">Manage your money, review activity, and keep your financial goals on track.</p>
+        </div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 lg:gap-3">
         <a href="{% url 'transfer' %}" class="px-3 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-center text-xs font-semibold transition">💸<br>Send money</a>
@@ -118,6 +127,33 @@
   <div class="flex items-center gap-2 lg:gap-3 bg-yellow-50 border border-yellow-200 rounded-xl lg:rounded-2xl px-4 lg:px-5 py-2 lg:py-3">
     <span class="text-lg lg:text-xl">⏳</span>
     <p class="text-xs lg:text-sm font-medium text-yellow-800">Your account is <strong>pending verification</strong>. Some features may be limited until an admin verifies your account.</p>
+  </div>
+  {% endif %}
+  <!-- Wallet balances -->
+  {% if usdt_wallet or btc_wallet %}
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-6">
+    {% if btc_wallet %}
+    <a href="{% url 'crypto' %}" class="bg-gradient-to-br from-orange-500 to-amber-500 rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white shadow-lg hover:-translate-y-0.5 transition-transform">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">₿</div>
+          <div><p class="text-xs text-orange-100">Bitcoin balance</p><p class="text-xl lg:text-2xl font-bold">{{ btc_wallet.balance|floatformat:8 }} BTC</p></div>
+        </div>
+        <span class="text-xs font-semibold">BTC →</span>
+      </div>
+    </a>
+    {% endif %}
+    {% if usdt_wallet %}
+    <a href="{% url 'crypto' %}" class="bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white shadow-lg hover:-translate-y-0.5 transition-transform">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">₮</div>
+          <div><p class="text-xs text-green-100">Tether balance</p><p class="text-xl lg:text-2xl font-bold">${{ usdt_wallet.balance|floatformat:2 }} USDT</p></div>
+        </div>
+        <span class="text-xs font-semibold">USDT →</span>
+      </div>
+    </a>
+    {% endif %}
   </div>
   {% endif %}
   <!-- Balance Overview -->
@@ -167,65 +203,8 @@
     </div>
   </div>
 
-  <!-- Crypto Wallets Section -->
-  {% if usdt_wallet or btc_wallet %}
-  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-6">
-    <!-- USDT Wallet -->
-    <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white shadow-lg">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-12 h-12 lg:w-14 lg:h-14 bg-white/20 rounded-xl lg:rounded-2xl flex items-center justify-center">
-            <span class="text-2xl lg:text-3xl">💵</span>
-          </div>
-          <div>
-            <p class="text-green-100 text-xs lg:text-sm">USDT Balance</p>
-            <p class="text-xl lg:text-2xl font-bold">${% if usdt_wallet %}{{ usdt_wallet.balance|floatformat:2 }}{% else %}0.00{% endif %}</p>
-          </div>
-        </div>
-        <div class="text-right">
-          <p class="text-xs text-green-100">Tether</p>
-          <p class="text-sm font-semibold">USDT</p>
-        </div>
-      </div>
-      {% if usdt_wallet and usdt_wallet.wallet_address %}
-      <div class="mt-4 pt-4 border-t border-white/20">
-        <p class="text-xs text-green-100">Wallet Address</p>
-        <p class="text-xs font-mono truncate">{{ usdt_wallet.wallet_address }}</p>
-      </div>
-      {% endif %}
-      <a href="{% url 'crypto' %}" class="inline-block mt-4 text-xs font-semibold text-white/90 hover:text-white">Manage USDT wallet →</a>
-    </div>
-
-    <!-- BTC Wallet -->
-    <div class="bg-gradient-to-br from-orange-500 to-amber-500 rounded-xl lg:rounded-2xl p-4 lg:p-6 text-white shadow-lg">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-12 h-12 lg:w-14 lg:h-14 bg-white/20 rounded-xl lg:rounded-2xl flex items-center justify-center">
-            <span class="text-2xl lg:text-3xl">₿</span>
-          </div>
-          <div>
-            <p class="text-orange-100 text-xs lg:text-sm">BTC Balance</p>
-            <p class="text-xl lg:text-2xl font-bold">{% if btc_wallet %}{{ btc_wallet.balance|floatformat:8 }}{% else %}0.00000000{% endif %} BTC</p>
-          </div>
-        </div>
-        <div class="text-right">
-          <p class="text-xs text-orange-100">Bitcoin</p>
-          <p class="text-sm font-semibold">BTC</p>
-        </div>
-      </div>
-      {% if btc_wallet and btc_wallet.wallet_address %}
-      <div class="mt-4 pt-4 border-t border-white/20">
-        <p class="text-xs text-orange-100">Wallet Address</p>
-        <p class="text-xs font-mono truncate">{{ btc_wallet.wallet_address }}</p>
-      </div>
-      {% endif %}
-      <a href="{% url 'crypto' %}" class="inline-block mt-4 text-xs font-semibold text-white/90 hover:text-white">Manage BTC wallet →</a>
-    </div>
-  </div>
-  {% endif %}
-
   <!-- Quick Actions -->
-  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 lg:gap-4">
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 lg:gap-4">
     <a href="{% url 'transfer' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
       <span class="text-2xl lg:text-3xl">💸</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Transfer</p>
     </a>
@@ -240,6 +219,12 @@
     </a>
     <a href="{% url 'savings_goals' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center hidden sm:block">
       <span class="text-2xl lg:text-3xl">🎯</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Goals</p>
+    </a>
+    <a href="{% url 'deposit_request' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
+      <span class="text-2xl lg:text-3xl">➕</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Add funds</p>
+    </a>
+    <a href="{% url 'withdrawal_request' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
+      <span class="text-2xl lg:text-3xl">↗</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Withdraw</p>
     </a>
   </div>
 
@@ -276,6 +261,23 @@
 
     <!-- Right Column -->
     <div class="space-y-4 lg:space-y-6">
+      <!-- Real notifications -->
+      <div class="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-semibold text-gray-800 text-sm lg:text-base">Notifications</h3>
+          <a href="{% url 'notifications' %}" class="text-xs text-green-600 hover:underline">View all</a>
+        </div>
+        <div class="space-y-2">
+          {% for notification in recent_notifications %}
+          <a href="{% url 'notifications' %}" class="flex items-start gap-2 p-2 rounded-lg {% if not notification.is_read %}bg-green-50{% else %}hover:bg-gray-50{% endif %}">
+            <span class="w-7 h-7 rounded-full flex items-center justify-center text-sm {{ notification.color }}">{{ notification.icon }}</span>
+            <span class="min-w-0"><span class="block text-xs font-semibold text-gray-800 truncate">{{ notification.title }}</span><span class="block text-xs text-gray-500 line-clamp-2">{{ notification.message }}</span><span class="block text-[10px] text-gray-400 mt-0.5">{{ notification.created_at|timesince }} ago</span></span>
+          </a>
+          {% empty %}
+          <p class="text-xs text-gray-400 py-2">No notifications yet.</p>
+          {% endfor %}
+        </div>
+      </div>
       <!-- Credit Score -->
       <div class="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
         <h3 class="font-semibold text-gray-800 mb-3 lg:mb-4 text-sm lg:text-base">Credit Score</h3>

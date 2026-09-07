@@ -471,6 +471,7 @@ def dashboard_view(request):
     active_loans = request.user.loans.filter(status="active")[:2]
     savings_goals = request.user.savings_goals.filter(is_achieved=False)[:3]
     unread_count = request.user.notifications.filter(is_read=False).count()
+    recent_notifications = request.user.notifications.all()[:4]
 
     # Crypto wallets
     crypto_wallets = request.user.crypto_wallets.all()
@@ -489,6 +490,7 @@ def dashboard_view(request):
         "active_loans": active_loans,
         "savings_goals": savings_goals,
         "unread_count": unread_count,
+        "recent_notifications": recent_notifications,
         "crypto_wallets": crypto_wallets,
         "usdt_wallet": usdt_wallet,
         "btc_wallet": btc_wallet,
