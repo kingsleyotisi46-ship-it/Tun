@@ -2,10 +2,89 @@
 {% block title %}Dashboard - Offshore FinTech{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
 
+{% block extra_head %}
+<style>
+  .wallet-dashboard {
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+  .wallet-dashboard .wallet-hero {
+    background: linear-gradient(135deg, #075e54 0%, #008f73 52%, #12b886 100%);
+    border-radius: 1.5rem;
+    box-shadow: 0 16px 35px rgba(0, 105, 92, .18);
+  }
+  .wallet-dashboard .wallet-hero .text-slate-300 { color: rgba(255,255,255,.78); }
+  .wallet-dashboard .wallet-hero .text-emerald-300 { color: #d1fae5; }
+  .wallet-dashboard .wallet-hero a { border-radius: .85rem; }
+  .wallet-dashboard .card-gradient {
+    background: linear-gradient(135deg, #111827 0%, #164e63 100%);
+    border-radius: 1.5rem;
+    box-shadow: 0 16px 35px rgba(15, 23, 42, .18);
+  }
+  .wallet-dashboard > .grid > div,
+  .wallet-dashboard .bg-white {
+    border-radius: 1.25rem;
+  }
+  .wallet-dashboard .wallet-quick-action {
+    border-radius: 1rem;
+    background: #fff;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 5px 15px rgba(15, 23, 42, .06);
+  }
+  .wallet-dashboard .wallet-quick-action:hover {
+    transform: translateY(-2px);
+    border-color: #86efac;
+    box-shadow: 0 10px 20px rgba(15, 23, 42, .1);
+  }
+  .wallet-dashboard .wallet-transaction {
+    border-radius: .9rem;
+  }
+  .wallet-dashboard .wallet-transaction:hover { background: #f0fdf4; }
+  .wallet-dashboard .wallet-section-title {
+    letter-spacing: -.01em;
+  }
+  .wallet-dashboard .mobile-wallet-nav { display: none; }
+  @media (max-width: 640px) {
+    .wallet-dashboard { padding-bottom: 4.5rem; }
+    .wallet-dashboard .wallet-hero { border-radius: 1.25rem; }
+    .wallet-dashboard .wallet-hero > div { gap: 1rem; }
+    .wallet-dashboard .wallet-hero .grid { margin-top: .25rem; }
+    .wallet-dashboard .card-gradient { border-radius: 1.25rem; }
+    .wallet-dashboard .mobile-wallet-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      position: fixed;
+      z-index: 35;
+      left: .75rem;
+      right: .75rem;
+      bottom: .75rem;
+      padding: .5rem;
+      background: rgba(255,255,255,.96);
+      border: 1px solid #e2e8f0;
+      border-radius: 1.25rem;
+      box-shadow: 0 12px 30px rgba(15,23,42,.16);
+      backdrop-filter: blur(12px);
+    }
+    .wallet-dashboard .mobile-wallet-nav a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .15rem;
+      padding: .35rem 0;
+      color: #64748b;
+      font-size: .65rem;
+      font-weight: 600;
+    }
+    .wallet-dashboard .mobile-wallet-nav a:first-child { color: #059669; }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="space-y-4 lg:space-y-6">
+<div id="wallet-dashboard" class="wallet-dashboard space-y-4 lg:space-y-6">
   <!-- Welcome and primary actions -->
-  <div class="rounded-2xl lg:rounded-3xl bg-gradient-to-r from-slate-900 via-blue-950 to-emerald-900 p-5 lg:p-7 text-white shadow-lg">
+  <div class="wallet-hero rounded-2xl lg:rounded-3xl bg-gradient-to-r from-slate-900 via-blue-950 to-emerald-900 p-5 lg:p-7 text-white shadow-lg">
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
       <div>
         <p class="text-xs uppercase tracking-[0.2em] text-emerald-300">Personal banking overview</p>
@@ -147,19 +226,19 @@
 
   <!-- Quick Actions -->
   <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 lg:gap-4">
-    <a href="{% url 'transfer' %}" class="bg-gradient-to-br from-green-500 to-green-400 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center">
+    <a href="{% url 'transfer' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
       <span class="text-2xl lg:text-3xl">💸</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Transfer</p>
     </a>
-    <a href="{% url 'bills' %}" class="bg-gradient-to-br from-blue-600 to-blue-500 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center">
+    <a href="{% url 'bills' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
       <span class="text-2xl lg:text-3xl">📄</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Pay Bills</p>
     </a>
-    <a href="{% url 'cards' %}" class="bg-gradient-to-br from-purple-600 to-purple-500 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center">
+    <a href="{% url 'cards' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center">
       <span class="text-2xl lg:text-3xl">💳</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Cards</p>
     </a>
-    <a href="{% url 'loans' %}" class="bg-gradient-to-br from-amber-500 to-amber-400 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center hidden sm:block">
+    <a href="{% url 'loans' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center hidden sm:block">
       <span class="text-2xl lg:text-3xl">🏦</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Loans</p>
     </a>
-    <a href="{% url 'savings_goals' %}" class="bg-gradient-to-br from-teal-500 to-teal-400 rounded-xl lg:rounded-2xl p-3 lg:p-5 text-white hover:scale-105 transition-transform shadow-lg text-center hidden sm:block">
+    <a href="{% url 'savings_goals' %}" class="wallet-quick-action rounded-xl lg:rounded-2xl p-3 lg:p-5 hover:scale-105 transition-transform text-center hidden sm:block">
       <span class="text-2xl lg:text-3xl">🎯</span><p class="mt-1 lg:mt-2 font-semibold text-xs lg:text-sm">Goals</p>
     </a>
   </div>
@@ -169,12 +248,12 @@
     <!-- Recent Transactions -->
     <div class="lg:col-span-2 bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 shadow-sm border border-gray-100">
       <div class="flex justify-between items-center mb-4 lg:mb-6">
-        <h3 class="font-semibold text-gray-800 text-sm lg:text-base">Recent Transactions</h3>
+        <h3 class="wallet-section-title font-semibold text-gray-800 text-sm lg:text-base">Recent Transactions</h3>
         <a href="{% url 'history' %}" class="text-xs lg:text-sm text-green-600 hover:underline">View All →</a>
       </div>
       <div class="space-y-2 lg:space-y-3">
         {% for tx in recent_transactions %}
-        <a href="{% url 'transaction_receipt' tx.id %}" class="flex items-center justify-between p-2 lg:p-3 hover:bg-gray-50 rounded-lg lg:rounded-xl transition-colors block">
+        <a href="{% url 'transaction_receipt' tx.id %}" class="wallet-transaction flex items-center justify-between p-2 lg:p-3 hover:bg-gray-50 rounded-lg lg:rounded-xl transition-colors block">
           <div class="flex items-center gap-3 min-w-0 flex-1">
             <div class="w-9 h-9 lg:w-11 lg:h-11 bg-gray-100 rounded-lg lg:rounded-xl flex items-center justify-center text-lg lg:text-xl flex-shrink-0">{{ tx.icon }}</div>
             <div class="min-w-0 flex-1">
@@ -331,5 +410,12 @@
     </div>
   </div>
   {% endif %}
+
+  <nav class="mobile-wallet-nav" aria-label="Quick navigation">
+    <a href="{% url 'dashboard' %}"><span class="text-lg">⌂</span>Home</a>
+    <a href="{% url 'transfer' %}"><span class="text-lg">↗</span>Send</a>
+    <a href="{% url 'history' %}"><span class="text-lg">▤</span>History</a>
+    <a href="{% url 'settings' %}"><span class="text-lg">◉</span>Profile</a>
+  </nav>
 </div>
 {% endblock %}
