@@ -545,6 +545,21 @@ function decodeBase64Url(value) {
   return bytes;
 }
 
+async function fetchJson(url, options) {
+  const response = await fetch(url, options);
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(response.status === 401
+      ? 'Your session has expired. Please sign in again.'
+      : 'The passkey service returned an unexpected response. Please refresh and try again.');
+  }
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || 'The passkey request failed.');
+  }
+  return data;
+}
+
 async function registerPasskey() {
   const button = document.getElementById('register-passkey-button');
   if (!button) return;
@@ -561,12 +576,11 @@ async function registerPasskey() {
   button.textContent = 'Registering...';
 
   try {
-    const start = await fetch('{% url "passkey_registration_begin" %}', {
+    const challenge = await fetchJson('{% url "passkey_registration_begin" %}', {
       method: 'GET',
       credentials: 'same-origin',
       headers: { 'X-CSRFToken': getCSRFToken() }
     });
-    const challenge = await start.json();
     if (!challenge.success) {
       throw new Error(challenge.error || 'Unable to start passkey registration.');
     }
@@ -602,7 +616,7 @@ async function registerPasskey() {
       clientExtensionResults: credential.getClientExtensionResults ? credential.getClientExtensionResults() : {},
     };
 
-    const complete = await fetch('{% url "passkey_registration_complete" %}', {
+    const result = await fetchJson('{% url "passkey_registration_complete" %}', {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
@@ -611,7 +625,6 @@ async function registerPasskey() {
       },
       body: JSON.stringify(payload),
     });
-    const result = await complete.json();
     if (!result.success) {
       throw new Error(result.error || 'Passkey registration failed.');
     }
@@ -642,12 +655,11 @@ async function verifyTransferWithPasskey() {
   button.textContent = 'Checking passkey...';
 
   try {
-    const start = await fetch('{% url "transfer_passkey_assertion_begin" %}', {
+    const challenge = await fetchJson('{% url "transfer_passkey_assertion_begin" %}', {
       method: 'GET',
       credentials: 'same-origin',
       headers: { 'X-CSRFToken': getCSRFToken() },
     });
-    const challenge = await start.json();
     if (!challenge.success) {
       throw new Error(challenge.error || 'No passkey is available for this transfer.');
     }
@@ -674,7 +686,7 @@ async function verifyTransferWithPasskey() {
       clientExtensionResults: credential.getClientExtensionResults ? credential.getClientExtensionResults() : {},
     };
 
-    const complete = await fetch('{% url "transfer_passkey_assertion_complete" %}', {
+    const result = await fetchJson('{% url "transfer_passkey_assertion_complete" %}', {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
@@ -683,7 +695,6 @@ async function verifyTransferWithPasskey() {
       },
       body: JSON.stringify(payload),
     });
-    const result = await complete.json();
     if (!result.success) {
       throw new Error(result.error || 'Passkey verification failed.');
     }

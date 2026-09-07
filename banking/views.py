@@ -93,6 +93,20 @@ def block_if_blocked(view_func):
     return wrapper
 
 
+def json_auth_required(view_func):
+    """Return JSON errors for authentication-protected browser API requests."""
+
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return JsonResponse({"success": False, "error": "Your session has expired. Please sign in again."}, status=401)
+        if request.user.is_blocked:
+            return JsonResponse({"success": False, "error": "This account is blocked."}, status=403)
+        return view_func(request, *args, **kwargs)
+
+    return wrapper
+
+
 def _get_client_ip(request):
     x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
     if x_forwarded_for:
@@ -873,8 +887,7 @@ def _execute_verified_transfer(request, otp_record, verification_method):
     return True
 
 
-@login_required
-@block_if_blocked
+@json_auth_required
 def passkey_registration_begin_view(request):
     """Create a WebAuthn registration challenge for this user."""
     challenge = secrets.token_bytes(32)
@@ -895,8 +908,7 @@ def passkey_registration_begin_view(request):
     return JsonResponse({"success": True, "options": json.loads(options_to_json(options))})
 
 
-@login_required
-@block_if_blocked
+@json_auth_required
 def passkey_registration_complete_view(request):
     """Verify a WebAuthn registration response and store the passkey."""
     if request.method != "POST":
@@ -944,8 +956,7 @@ def passkey_registration_complete_view(request):
     return JsonResponse({"success": True, "passkey_id": passkey.id, "created": created})
 
 
-@login_required
-@block_if_blocked
+@json_auth_required
 def transfer_passkey_assertion_begin_view(request):
     """Create a WebAuthn assertion challenge for the current pending transfer."""
     otp_id = request.session.get("pending_otp_id")
@@ -981,8 +992,7 @@ def transfer_passkey_assertion_begin_view(request):
     return JsonResponse({"success": True, "options": json.loads(options_to_json(options))})
 
 
-@login_required
-@block_if_blocked
+@json_auth_required
 def transfer_passkey_assertion_complete_view(request):
     """Verify a passkey assertion and complete the pending transfer."""
     if request.method != "POST":
