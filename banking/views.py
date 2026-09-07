@@ -503,6 +503,7 @@ def dashboard_view(request):
     usdt_wallet = crypto_wallets.filter(currency="USDT").first()
     btc_wallet = crypto_wallets.filter(currency="BTC").first()
 
+    net_savings = income - expenses
     context = {
         "accounts": accounts,
         "total_balance": total_balance,
@@ -510,7 +511,8 @@ def dashboard_view(request):
         "spending": spending,
         "income": income,
         "expenses": expenses,
-        "net_savings": income - expenses,
+        "net_savings": net_savings,
+        "net_savings_abs": abs(net_savings),
         "upcoming_bills": upcoming_bills,
         "active_loans": active_loans,
         "savings_goals": savings_goals,
@@ -798,7 +800,7 @@ def _execute_verified_transfer(request, otp_record, verification_method):
             return False
 
         recipient_name = to_account.user.get_full_name() or to_account.user.email
-        to_name = recipient_name if transfer_type == "internal" else to_account.name
+        to_name = recipient_name
         from_account.balance -= amount
         from_account.available -= amount
         from_account.save()
