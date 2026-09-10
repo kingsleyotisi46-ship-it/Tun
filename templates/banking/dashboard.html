@@ -178,7 +178,7 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-9 h-9 lg:w-12 lg:h-12 bg-white/20 rounded-xl flex items-center justify-center text-xl lg:text-2xl flex-shrink-0">₮</div>
-          <div class="min-w-0"><p class="text-[10px] lg:text-xs text-green-100">Tether balance</p><p class="text-sm lg:text-2xl font-bold truncate">${{ usdt_wallet.balance|floatformat:2 }} USDT</p></div>
+          <div class="min-w-0"><p class="text-[10px] lg:text-xs text-green-100">Tether balance</p><p class="text-sm lg:text-2xl font-bold truncate">${{ usdt_wallet.display_balance }} USDT</p></div>
         </div>
         <span class="text-[10px] lg:text-xs font-semibold ml-1">→</span>
       </div>
@@ -189,7 +189,7 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-9 h-9 lg:w-12 lg:h-12 bg-white/20 rounded-xl flex items-center justify-center text-xl lg:text-2xl flex-shrink-0">₿</div>
-          <div class="min-w-0"><p class="text-[10px] lg:text-xs text-orange-100">Bitcoin balance</p><p class="text-sm lg:text-2xl font-bold truncate">{{ btc_wallet.balance|floatformat:8 }} BTC</p></div>
+          <div class="min-w-0"><p class="text-[10px] lg:text-xs text-orange-100">Bitcoin balance</p><p class="text-sm lg:text-2xl font-bold truncate">{{ btc_wallet.display_balance }} BTC</p></div>
         </div>
         <span class="text-[10px] lg:text-xs font-semibold ml-1">→</span>
       </div>

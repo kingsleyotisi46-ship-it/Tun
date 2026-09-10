@@ -812,8 +812,8 @@ class CryptoWallet(models.Model):
     @property
     def display_balance(self):
         if self.currency == "BTC":
-            return f"{self.balance:.8f}"
-        return f"{self.balance:.2f}"
+            return f"{self.balance:,.8f}"
+        return f"{self.balance:,.2f}"
 
 
 class CryptoTransaction(models.Model):
