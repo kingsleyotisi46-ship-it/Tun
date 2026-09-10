@@ -5,7 +5,7 @@
 {% block content %}
 <div class="max-w-2xl mx-auto receipt-page">
   <!-- Receipt Card -->
-  <div class="receipt-card rounded-2xl shadow-lg border border-emerald-100 overflow-hidden" id="receipt">
+  <div class="receipt-card rounded-2xl shadow-lg overflow-hidden" id="receipt">
     <!-- Header -->
     <div class="bg-gradient-to-r from-green-600 to-green-500 text-white p-4 text-center">
       <div class="w-11 h-11 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-2">
@@ -33,7 +33,7 @@
     <!-- Details -->
     <div class="p-4 space-y-2">
       <!-- Transaction Name -->
-      <div class="text-center pb-2 border-b border-emerald-100">
+      <div class="text-center pb-2">
         <p class="text-base font-semibold text-gray-800">{{ transaction.name }}</p>
         <p class="text-gray-500 text-xs mt-0.5">{{ transaction.get_category_display }}</p>
       </div>
@@ -90,7 +90,7 @@
       </div>
 
       <!-- Running Balance -->
-      <div class="mt-2 pt-2 border-t border-emerald-100">
+      <div class="mt-2 pt-2">
         <div class="receipt-row receipt-total">
           <span class="receipt-label">Amount</span>
           <span class="text-lg font-bold {% if transaction.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
@@ -101,7 +101,7 @@
     </div>
 
     <!-- Footer -->
-    <div class="bg-gray-50 px-4 py-2 text-center border-t border-gray-100">
+    <div class="receipt-footer px-4 py-2 text-center">
       <p class="text-xs text-gray-400">Offshore FinTech • Secure Transaction</p>
       <p class="text-[10px] text-gray-400">Reference: KB{{ transaction.date|date:"Ymd" }}{{ transaction.id|stringformat:"06d" }}</p>
     </div>
@@ -129,10 +129,10 @@
 .receipt-page {
   padding: 0.75rem;
   border-radius: 1.25rem;
-  background: linear-gradient(135deg, #ecfdf5 0%, #eff6ff 100%);
+  background: #eaf7f1;
 }
 .receipt-card {
-  background: #ffffff;
+  background: #f8fffb;
 }
 .receipt-row {
   display: grid;
@@ -142,9 +142,6 @@
   min-height: 1.75rem;
   padding: 0.25rem 0.5rem;
   border-radius: 0.4rem;
-}
-.receipt-row:nth-child(even) {
-  background: #f0fdf4;
 }
 .receipt-label {
   color: #64748b;
@@ -157,7 +154,10 @@
   overflow-wrap: anywhere;
 }
 .receipt-total {
-  background: #ecfdf5;
+  color: #14532d;
+}
+.receipt-footer {
+  background: #e7f5ec;
 }
 @media (max-width: 480px) {
   .receipt-page {
