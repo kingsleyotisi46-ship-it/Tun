@@ -26,6 +26,10 @@
   .wallet-dashboard .wallet-hero .text-slate-300 { color: rgba(255,255,255,.78); }
   .wallet-dashboard .wallet-hero .text-emerald-300 { color: #d1fae5; }
   .wallet-dashboard .wallet-hero a { border-radius: .85rem; }
+  .wallet-dashboard .wallet-hero .dashboard-action {
+    border: 1px solid rgba(255,255,255,.18);
+    box-shadow: 0 5px 12px rgba(15, 23, 42, .14);
+  }
   .wallet-dashboard .card-gradient {
     background: linear-gradient(135deg, #111827 0%, #164e63 100%);
     border-radius: 1.5rem;
@@ -34,6 +38,7 @@
   .wallet-dashboard > .grid > div,
   .wallet-dashboard .bg-white {
     border-radius: 1.25rem;
+    background: #fbfefc;
   }
   .wallet-dashboard .wallet-quick-action {
     border-radius: 1rem;
@@ -114,10 +119,10 @@
         </div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 lg:gap-3">
-        <a href="{% url 'transfer' %}" class="px-3 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-center text-xs font-semibold transition">💸<br>Send money</a>
-        <a href="{% url 'deposit_request' %}" class="px-3 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-center text-xs font-semibold transition">➕<br>Add funds</a>
-        <a href="{% url 'withdrawal_request' %}" class="px-3 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-center text-xs font-semibold transition">↗<br>Withdraw</a>
-        <a href="{% url 'statement' %}" class="px-3 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-center text-xs font-semibold transition">📑<br>Statement</a>
+        <a href="{% url 'transfer' %}" class="dashboard-action px-3 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-center text-xs font-semibold transition">💸<br>Send money</a>
+        <a href="{% url 'deposit_request' %}" class="dashboard-action px-3 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-center text-xs font-semibold transition">➕<br>Add funds</a>
+        <a href="{% url 'withdrawal_request' %}" class="dashboard-action px-3 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-center text-xs font-semibold transition">↗<br>Withdraw</a>
+        <a href="{% url 'statement' %}" class="dashboard-action px-3 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-center text-xs font-semibold transition">📑<br>Statement</a>
       </div>
     </div>
   </div>
@@ -175,7 +180,7 @@
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
         <div>
           <p class="text-gray-400 text-xs lg:text-sm">Total balance</p>
-          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold mt-1 lg:mt-2">${{ total_balance|floatformat:2|intcomma }}</h2>
+          <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mt-1 lg:mt-2">${{ total_balance|floatformat:2|intcomma }}</h2>
           <p class="text-green-400 text-xs lg:text-sm mt-1 lg:mt-2">Available across active accounts</p>
         </div>
         <a href="{% url 'accounts' %}" class="self-start text-xs text-gray-300 hover:text-white border border-white/20 px-3 py-2 rounded-lg">Manage accounts →</a>
