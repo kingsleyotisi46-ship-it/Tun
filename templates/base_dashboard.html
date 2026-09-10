@@ -67,6 +67,35 @@
       z-index: 2147483100;
     }
   }
+  .dashboard-sidebar {
+    background: #ffffff !important;
+    color: #1f2937;
+    border-right: 1px solid #e2eee8;
+  }
+  .dashboard-sidebar .border-white\/10 {
+    border-color: #e2eee8;
+  }
+  .dashboard-sidebar .text-gray-300 {
+    color: #475569;
+  }
+  .dashboard-sidebar .text-gray-400,
+  .dashboard-sidebar .text-gray-500 {
+    color: #64748b;
+  }
+  .dashboard-sidebar .sidebar-link:hover {
+    background: #eaf9f4;
+    color: #047857;
+  }
+  .dashboard-sidebar .sidebar-link.active {
+    background: #dff8ed;
+    color: #047857;
+  }
+  .dashboard-sidebar .sidebar-link.active svg {
+    color: #00a86b;
+  }
+  .dashboard-sidebar .status-border {
+    border-color: #ffffff;
+  }
 </style>
 <div class="min-h-screen bg-gray-50 flex">
 
@@ -74,7 +103,7 @@
   <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden" onclick="toggleSidebar()"></div>
 
   <!-- Sidebar -->
-  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-50 w-72 lg:w-64 bg-gradient-to-b from-gray-900 to-blue-950 text-white flex flex-col transition-transform duration-300 flex-shrink-0 -translate-x-full lg:translate-x-0">
+  <aside id="sidebar" class="dashboard-sidebar fixed lg:static inset-y-0 left-0 z-50 w-72 lg:w-64 flex flex-col transition-transform duration-300 flex-shrink-0 -translate-x-full lg:translate-x-0">
     <!-- Logo -->
     <div class="p-4 border-b border-white/10">
       <div class="flex items-center gap-3">
@@ -94,7 +123,7 @@
           <div class="w-12 h-12 bg-gradient-to-br from-green-500 to-green-400 rounded-full flex items-center justify-center text-lg font-bold">{{ request.user.initials }}</div>
           {% endif %}
           <!-- Status Indicator Dot -->
-          <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-gray-900 
+          <span class="status-border absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2
             {% if request.user.is_blocked %}bg-red-500{% elif request.user.is_verified %}bg-green-400{% else %}bg-yellow-400{% endif %}"></span>
         </div>
         <div class="min-w-0">
@@ -174,7 +203,7 @@
         <i data-lucide="settings" class="w-5 h-5"></i><span>Settings</span>
       </a>
       {% if request.user.role == 'admin' %}
-      <a href="{% url 'admin_panel' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'admin_panel' %}bg-gradient-to-r from-blue-600 to-cyan-600 text-white{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+      <a href="{% url 'admin_panel' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'admin_panel' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
         <i data-lucide="crown" class="w-5 h-5"></i><span>Admin Panel</span>
       </a>
       <a href="{% url 'admin_withdrawals' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'admin_withdrawals' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
