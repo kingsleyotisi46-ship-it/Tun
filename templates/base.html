@@ -156,7 +156,8 @@
     })();
   </script>
 
-  <!-- Customer story popup -->
+  {% if not request.user.is_authenticated %}
+  <!-- Customer story popup is public-site only; keep dashboard controls unobstructed. -->
   <div id="customer-story-popup" class="customer-story-popup hidden" aria-live="polite">
     <button type="button" class="customer-story-close" aria-label="Close customer story">&times;</button>
     <img id="customer-story-image" class="customer-story-image" alt="" />
@@ -238,5 +239,6 @@
       window.setTimeout(showStory, 5000);
     })();
   </script>
+  {% endif %}
 </body>
 </html>
