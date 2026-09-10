@@ -83,6 +83,14 @@
         </a>
       </div>
     </form>
+    <form method="post" action="{% url 'verify_transfer_otp' %}" class="mt-3 text-center">
+      {% csrf_token %}
+      <input type="hidden" name="otp_id" value="{{ pending_otp.id }}">
+      <input type="hidden" name="send_email" value="1">
+      <button type="submit" class="text-xs text-blue-200 hover:text-white underline">
+        Send me an email code instead
+      </button>
+    </form>
   </div>
   {% else %}
 

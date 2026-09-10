@@ -577,6 +577,41 @@ def logout_view(request):
     return redirect("home")
 
 
+def _send_transfer_otp_email(request, otp_code, from_account, amount, to_name, to_bank):
+    """Send the email fallback only when the user explicitly requests it."""
+    from django.conf import settings
+    from django.core.mail import send_mail
+
+    try:
+        sent = send_mail(
+            subject="Offshore FinTech - Transfer Verification Code",
+            message=f"""Your transfer verification code is: {otp_code}
+
+Transfer Details:
+Amount: {from_account.currency_symbol}{amount:,.2f}
+To: {to_name}
+{f"Bank: {to_bank}" if to_bank else ""}
+
+This code will expire in 10 minutes.
+
+If you did not initiate this transfer, please contact us immediately.
+
+Offshore FinTech Security Team""",
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[request.user.email],
+            fail_silently=False,
+        )
+        if not sent:
+            raise RuntimeError("Transfer OTP email was not accepted by the configured email backend.")
+    except Exception:
+        logger.exception("Transfer OTP email failed for %s", request.user.email)
+        messages.error(request, "We could not send the verification code. Please try again shortly.")
+        return False
+
+    messages.info(request, "📧 A verification code has been sent to your email.")
+    return True
+
+
 @login_required
 def dashboard_view(request):
     accounts = request.user.bank_accounts.filter(status="active")
@@ -787,35 +822,10 @@ def transfer_view(request):
                     expires_at=expires_at,
                 )
 
-                # Send OTP via email
-                from django.core.mail import send_mail
-                from django.conf import settings
-
-                try:
-                    sent = send_mail(
-                        subject="Offshore FinTech - Transfer Verification Code",
-                        message=f"""Your transfer verification code is: {otp_code}
-
-Transfer Details:
-Amount: {from_account.currency_symbol}{amount:,.2f}
-To: {to_name}
-{f"Bank: {to_bank}" if to_bank else ""}
-
-This code will expire in 10 minutes.
-
-If you did not initiate this transfer, please contact us immediately.
-
-Offshore FinTech Security Team""",
-                        from_email=settings.DEFAULT_FROM_EMAIL,
-                        recipient_list=[request.user.email],
-                        fail_silently=False,
-                    )
-                    if not sent:
-                        raise RuntimeError("Transfer OTP email was not accepted by the configured email backend.")
-                    messages.info(request, "🔐 A verification code has been sent to your email")
-                except Exception as e:
-                    logger.error(f"Transfer OTP email failed for {request.user.email}: {e}")
-                    messages.error(request, "We could not send the verification code. Please try again shortly.")
+                if passkeys:
+                    messages.info(request, "🔐 Approve this transfer with your passkey. Email verification is available as a fallback.")
+                else:
+                    _send_transfer_otp_email(request, otp_code, from_account, amount, to_name, to_bank)
 
                 request.session["pending_otp_id"] = otp_record.id
 
@@ -2612,6 +2622,28 @@ def crypto_view(request):
 def verify_transfer_otp_view(request):
     """Verify an email OTP for a pending transfer."""
     if request.method == "POST":
+        if request.POST.get("send_email") == "1":
+            otp_id = request.POST.get("otp_id")
+            try:
+                otp_record = TransferOTP.objects.get(id=otp_id, user=request.user, is_used=False)
+            except TransferOTP.DoesNotExist:
+                messages.error(request, "OTP session not found. Please try the transfer again.")
+                return redirect("transfer")
+            if not otp_record.is_valid:
+                messages.error(request, "OTP has expired. Please try the transfer again.")
+                return redirect("transfer")
+            data = otp_record.transfer_data
+            from_account = get_object_or_404(BankAccount, id=data["from_account_id"], user=request.user)
+            _send_transfer_otp_email(
+                request,
+                otp_record.otp,
+                from_account,
+                Decimal(data["amount"]),
+                data["to_name"],
+                data.get("to_bank", ""),
+            )
+            return redirect("transfer")
+
         otp_input = request.POST.get("otp", "").strip()
         otp_id = request.POST.get("otp_id")
 
