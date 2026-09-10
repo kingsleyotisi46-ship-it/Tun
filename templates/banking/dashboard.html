@@ -63,6 +63,9 @@
     display: none;
   }
   @media (max-width: 640px) {
+    .dashboard-shell-header {
+      display: none;
+    }
     .wallet-dashboard > *:not(.mobile-dashboard-home) {
       display: none !important;
     }
@@ -410,7 +413,7 @@
     </a>
 
     <a href="{% url 'accounts' %}" class="mobile-business-card">
-      <span class="mobile-business-icon"><i data-lucide="briefcase-business" aria-hidden="true"></i></span>
+      <span class="mobile-business-icon"><i data-lucide="briefcase" aria-hidden="true"></i></span>
       <span>Account service<br><small>Today's activity: <b>{{ recent_transactions|length }} transactions</b></small></span>
       <i data-lucide="chevron-right" aria-hidden="true"></i>
     </a>
@@ -424,7 +427,7 @@
 
     <section class="mobile-services-card">
       <a href="{% url 'deposit_request' %}"><span><i data-lucide="smartphone" aria-hidden="true"></i></span><b>Top up</b></a>
-      <a href="{% url 'crypto' %}"><span><i data-lucide="signal" aria-hidden="true"></i></span><b>Data</b></a>
+      <a href="{% url 'crypto' %}"><span><i data-lucide="wifi" aria-hidden="true"></i></span><b>Data</b></a>
       <a href="{% url 'loans' %}"><span><i data-lucide="circle-dollar-sign" aria-hidden="true"></i></span><b>Loans</b></a>
       <a href="{% url 'cards' %}"><span><i data-lucide="tv" aria-hidden="true"></i></span><b>Cards</b></a>
       <a href="{% url 'savings_goals' %}"><span><i data-lucide="piggy-bank" aria-hidden="true"></i></span><b>Savings</b></a>
