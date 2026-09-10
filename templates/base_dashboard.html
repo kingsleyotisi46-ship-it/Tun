@@ -37,6 +37,11 @@
       font-weight: 700;
       line-height: 1.1;
     }
+    .dashboard-mobile-nav svg {
+      width: 1.35rem;
+      height: 1.35rem;
+      stroke-width: 2.75;
+    }
     .dashboard-mobile-nav a:hover,
     .dashboard-mobile-nav a[aria-current="page"] {
       color: #059669;
@@ -280,16 +285,16 @@
 
 <nav class="dashboard-mobile-nav" aria-label="Mobile quick navigation">
   <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>
-    <i data-lucide="house" class="w-5 h-5"></i><span>Home</span>
+    <i data-lucide="house" class="w-5 h-5" aria-hidden="true"></i><span>Home</span>
   </a>
   <a href="{% url 'transfer' %}" {% if request.resolver_match.url_name == 'transfer' %}aria-current="page"{% endif %}>
-    <i data-lucide="send" class="w-5 h-5"></i><span>Send</span>
+    <i data-lucide="send" class="w-5 h-5" aria-hidden="true"></i><span>Send</span>
   </a>
   <a href="{% url 'history' %}" {% if request.resolver_match.url_name == 'history' %}aria-current="page"{% endif %}>
-    <i data-lucide="history" class="w-5 h-5"></i><span>History</span>
+    <i data-lucide="history" class="w-5 h-5" aria-hidden="true"></i><span>History</span>
   </a>
   <a href="{% url 'settings' %}" {% if request.resolver_match.url_name == 'settings' %}aria-current="page"{% endif %}>
-    <i data-lucide="user-round" class="w-5 h-5"></i><span>Profile</span>
+    <i data-lucide="user-round" class="w-5 h-5" aria-hidden="true"></i><span>Profile</span>
   </a>
 </nav>
 
