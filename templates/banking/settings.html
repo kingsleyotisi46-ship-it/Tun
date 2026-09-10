@@ -3,6 +3,71 @@
 {% block page_title %}Settings{% endblock %}
 
 {% block content %}
+<div class="mobile-profile-page">
+  <header class="mobile-profile-header">
+    <a href="{% url 'dashboard' %}" aria-label="Back to dashboard"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
+    <h2>My Profile</h2>
+    <span></span>
+  </header>
+  <section class="mobile-profile-hero">
+    <label class="mobile-profile-avatar">
+      {% if request.user.profile_picture %}<img src="{{ request.user.profile_picture.url }}" alt="Profile">{% else %}<span>{{ request.user.initials }}</span>{% endif %}
+      <span class="mobile-profile-camera"><i data-lucide="camera" aria-hidden="true"></i></span>
+      <input type="file" form="mobile-profile-form" name="profile_picture" accept="image/jpeg,image/png,image/gif,image/webp">
+    </label>
+    <h1>{{ request.user.display_name }}</h1>
+  </section>
+  <section class="mobile-profile-card">
+    <div class="mobile-profile-row"><b>OPay Account Number</b><span>{{ request.user.account_number }} <button type="button" onclick="copyProfileAccount()" aria-label="Copy account number"><i data-lucide="copy" aria-hidden="true"></i></button></span></div>
+    <div class="mobile-profile-row"><b>Account Tier</b><span class="mobile-tier"><i data-lucide="award" aria-hidden="true"></i>{% with account=request.user.bank_accounts.all|first %}{% if account.tier %}{{ account.tier.name }}{% else %}Standard{% endif %}{% endwith %}<i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
+  </section>
+  <section class="mobile-profile-card mobile-personal-card">
+    <div class="mobile-profile-row"><b>Full Name</b><span>{{ request.user.get_full_name|default:"Not provided" }}</span></div>
+    <div class="mobile-profile-row"><b>Mobile Number</b><span>{{ request.user.phone|default:"Not provided" }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
+    <div class="mobile-profile-row"><b>Nickname</b><span>{{ request.user.first_name|default:request.user.username }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
+    <div class="mobile-profile-row"><b>Gender</b><span>Not provided</span></div>
+    <div class="mobile-profile-row"><b>Date of birth</b><span>{% if request.user.date_of_birth %}{{ request.user.date_of_birth|date:"Y-m-d" }}{% else %}Not provided{% endif %}</span></div>
+    <div class="mobile-profile-row"><b>Email</b><span>{{ request.user.email }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
+    <div class="mobile-profile-row"><b>Address</b><span>{{ request.user.address|default:"Not provided" }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
+  </section>
+  <form id="mobile-profile-form" method="post" enctype="multipart/form-data" class="mobile-profile-save">
+    {% csrf_token %}<input type="hidden" name="action" value="update_profile"><input type="hidden" name="first_name" value="{{ request.user.first_name }}"><input type="hidden" name="last_name" value="{{ request.user.last_name }}"><input type="hidden" name="phone" value="{{ request.user.phone }}"><input type="hidden" name="address" value="{{ request.user.address }}">
+    <button type="submit">Save profile photo</button>
+  </form>
+</div>
+<style>
+.mobile-profile-page { display:none; }
+@media (max-width:640px) {
+  .mobile-profile-page { display:block; margin:-.5rem -.5rem 0; background:#f7f7f9; min-height:calc(100vh - 1rem); color:#292929; }
+  .mobile-profile-header { height:4.7rem; background:#fff; display:flex; align-items:flex-end; justify-content:space-between; padding:.7rem 1.2rem 1rem; }
+  .mobile-profile-header h2 { font-size:1.35rem; font-weight:750; }
+  .mobile-profile-header a,.mobile-profile-header>span { width:1.5rem; color:#292929; }
+  .mobile-profile-header svg { width:1.4rem; }
+  .mobile-profile-hero { height:13rem; background:#fff; display:flex; flex-direction:column; align-items:center; padding-top:1rem; }
+  .mobile-profile-avatar { position:relative; width:8.3rem; height:8.3rem; border-radius:50%; overflow:hidden; background:#dff8ed; display:grid; place-items:center; color:#008f73; font-size:2.2rem; font-weight:800; }
+  .mobile-profile-avatar img,.mobile-profile-avatar>span:first-child { width:100%; height:100%; object-fit:cover; display:grid; place-items:center; }
+  .mobile-profile-avatar input { display:none; }
+  .mobile-profile-camera { position:absolute; inset:auto 0 0; height:2.4rem; background:#64748bbd; color:#fff; display:grid!important; place-items:center; }
+  .mobile-profile-camera svg { width:1.2rem; }
+  .mobile-profile-hero h1 { margin-top:.65rem; font-size:1.5rem; font-weight:600; }
+  .mobile-profile-card { margin:0 1.2rem; padding:.3rem 1rem 1rem; background:#fff; border-radius:0 0 1.8rem 1.8rem; }
+  .mobile-personal-card { margin-top:1.7rem; border-radius:1.8rem; padding-top:.3rem; margin-bottom:5rem; }
+  .mobile-profile-row { min-height:4.4rem; display:flex; align-items:center; justify-content:space-between; gap:.7rem; border-bottom:1px solid #f1f1f1; }
+  .mobile-profile-row:last-child { border-bottom:0; }
+  .mobile-profile-row b { font-size:.9rem; font-weight:500; white-space:nowrap; }
+  .mobile-profile-row>span { display:flex; align-items:center; justify-content:flex-end; gap:.3rem; min-width:0; color:#8b8f92; font-size:.82rem; text-align:right; overflow-wrap:anywhere; }
+  .mobile-profile-row button { color:#8b8f92; }
+  .mobile-profile-row svg { width:1rem; height:1rem; flex:none; }
+  .mobile-tier { padding:.25rem .55rem; border-radius:999px; color:#a87820!important; background:#fff5dc; }
+  .mobile-profile-save { display:none; }
+  .max-w-3xl.mx-auto.space-y-6 { display:none; }
+}
+</style>
+<script>
+function copyProfileAccount() {
+  navigator.clipboard.writeText('{{ request.user.account_number|escapejs }}');
+}
+</script>
 <div class="max-w-3xl mx-auto space-y-6">
   <!-- Profile Settings -->
   <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
