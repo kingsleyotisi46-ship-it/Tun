@@ -1,4 +1,5 @@
 {% extends "base_dashboard.html" %}
+{% load humanize %}
 {% block title %}Accounts - Offshore FinTech{% endblock %}
 {% block page_title %}Accounts{% endblock %}
 
@@ -9,7 +10,7 @@
     <div class="flex justify-between items-center">
       <div>
         <p class="text-white/80 text-sm">Total Assets</p>
-        <h2 class="text-4xl font-bold mt-1">${{ total_balance|floatformat:2 }}</h2>
+        <h2 class="text-4xl font-bold mt-1">{{ header_balance_currency }}{{ total_balance|floatformat:2|intcomma }}</h2>
         <p class="text-white/80 text-sm mt-2">{{ accounts.count }} Active Account{{ accounts.count|pluralize }}</p>
       </div>
       <div class="flex gap-3">
@@ -39,11 +40,11 @@
       <div class="space-y-3">
         <div class="flex justify-between">
           <span class="text-gray-500 text-sm">Current Balance</span>
-          <span class="font-bold text-gray-800 text-lg">${{ account.balance|floatformat:2 }}</span>
+          <span class="font-bold text-gray-800 text-lg">{{ account.currency_symbol }}{{ account.balance|floatformat:2|intcomma }}</span>
         </div>
         <div class="flex justify-between">
           <span class="text-gray-500 text-sm">Available</span>
-          <span class="text-gray-600">${{ account.available|floatformat:2 }}</span>
+          <span class="text-gray-600">{{ account.currency_symbol }}{{ account.available|floatformat:2|intcomma }}</span>
         </div>
         {% if account.interest_rate > 0.5 %}
         <div class="flex justify-between">
@@ -92,7 +93,7 @@
           </div>
         </div>
         <span class="font-semibold {% if activity.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
-          {% if activity.is_credit %}+{% endif %}${{ activity.amount|floatformat:2 }}
+          {% if activity.is_credit %}+{% endif %}{{ activity.account.currency_symbol }}{{ activity.amount|floatformat:2|intcomma }}
         </span>
       </div>
       {% empty %}

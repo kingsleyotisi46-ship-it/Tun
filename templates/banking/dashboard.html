@@ -585,7 +585,7 @@
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
         <div>
           <p class="text-gray-400 text-xs lg:text-sm">Total balance</p>
-          <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mt-1 lg:mt-2">${{ total_balance|floatformat:2|intcomma }}</h2>
+          <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mt-1 lg:mt-2">{{ header_balance_currency }}{{ header_balance_display }}</h2>
           <p class="text-green-400 text-xs lg:text-sm mt-1 lg:mt-2">Available across active accounts</p>
         </div>
         <a href="{% url 'accounts' %}" class="self-start text-xs text-gray-300 hover:text-white border border-white/20 px-3 py-2 rounded-lg">Manage accounts →</a>
@@ -595,7 +595,7 @@
         <a href="{% url 'accounts' %}" class="bg-white/10 hover:bg-white/20 rounded-lg lg:rounded-xl p-3 lg:p-4 transition">
           <p class="text-xs text-gray-400 truncate">{{ acc.name }}</p>
           <p class="text-xs text-gray-300 font-mono mt-1">{{ acc.account_number }}</p>
-          <p class="text-sm lg:text-lg font-semibold mt-1">${{ acc.balance|floatformat:0|intcomma }}</p>
+          <p class="text-sm lg:text-lg font-semibold mt-1">{{ header_balance_currency }}{{ acc.balance|floatformat:2|intcomma }}</p>
         </a>
         {% endfor %}
       </div>
@@ -610,16 +610,16 @@
       <div class="space-y-3 lg:space-y-4">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 lg:w-10 lg:h-10 bg-green-100 rounded-lg lg:rounded-xl flex items-center justify-center"><span class="text-green-600 font-bold text-sm lg:text-base">↑</span></div>
-          <div><p class="text-xs lg:text-sm text-gray-500">Income</p><p class="font-semibold text-gray-800 text-sm lg:text-base">${{ income|floatformat:2|intcomma }}</p></div>
+          <div><p class="text-xs lg:text-sm text-gray-500">Income</p><p class="font-semibold text-gray-800 text-sm lg:text-base">{{ header_balance_currency }}{{ income|floatformat:2|intcomma }}</p></div>
         </div>
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 lg:w-10 lg:h-10 bg-red-100 rounded-lg lg:rounded-xl flex items-center justify-center"><span class="text-red-600 font-bold text-sm lg:text-base">↓</span></div>
-          <div><p class="text-xs lg:text-sm text-gray-500">Expenses</p><p class="font-semibold text-gray-800 text-sm lg:text-base">${{ expenses|floatformat:2|intcomma }}</p></div>
+          <div><p class="text-xs lg:text-sm text-gray-500">Expenses</p><p class="font-semibold text-gray-800 text-sm lg:text-base">{{ header_balance_currency }}{{ expenses|floatformat:2|intcomma }}</p></div>
         </div>
         <div class="pt-3 lg:pt-4 border-t border-gray-100 flex justify-between items-center">
           <p class="text-xs lg:text-sm text-gray-500">Net Savings</p>
           <p class="font-bold {% if net_savings >= 0 %}text-green-600{% else %}text-red-600{% endif %} text-sm lg:text-base">
-            {% if net_savings >= 0 %}+{% else %}-{% endif %}${{ net_savings_abs|floatformat:2|intcomma }}
+            {% if net_savings >= 0 %}+{% else %}-{% endif %}{{ header_balance_currency }}{{ net_savings_abs|floatformat:2|intcomma }}
           </p>
         </div>
         <a href="{% url 'history' %}" class="block text-center text-xs font-semibold text-blue-600 hover:text-blue-700 pt-2">View history →</a>
@@ -647,7 +647,7 @@
           </div>
           <div class="text-right flex-shrink-0 ml-2">
             <p class="font-semibold text-xs lg:text-sm {% if tx.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
-              {% if tx.is_credit %}+{% else %}-{% endif %}${{ tx.absolute_amount|floatformat:2|intcomma }}
+              {% if tx.is_credit %}+{% else %}-{% endif %}{{ header_balance_currency }}{{ tx.absolute_amount|floatformat:2|intcomma }}
             </p>
             <p class="text-xs text-gray-400 hidden sm:block">{{ tx.get_category_display }}</p>
           </div>
@@ -710,7 +710,7 @@
           <div>
             <div class="flex justify-between text-xs lg:text-sm mb-1">
               <span class="text-gray-600">{{ item.category|title }}</span>
-              <span class="font-medium">${{ item.total|floatformat:0|cut:"-"|intcomma }}</span>
+              <span class="font-medium">{{ header_balance_currency }}{{ item.total|floatformat:2|cut:"-"|intcomma }}</span>
             </div>
             <div class="h-1.5 lg:h-2 bg-gray-100 rounded-full overflow-hidden">
               <div class="h-full bg-green-500 rounded-full" style="width: 65%"></div>
