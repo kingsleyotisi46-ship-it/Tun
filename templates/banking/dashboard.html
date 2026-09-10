@@ -54,13 +54,12 @@
   .wallet-dashboard .wallet-section-title {
     letter-spacing: -.01em;
   }
-  .wallet-dashboard .mobile-wallet-nav { display: none; }
   @media (max-width: 640px) {
     .wallet-dashboard {
       width: 100%;
       max-width: none;
       padding: 0;
-      padding-bottom: 4.5rem;
+      padding-bottom: 0;
     }
     .wallet-dashboard .wallet-hero {
       margin-left: 0;
@@ -93,32 +92,6 @@
     .wallet-dashboard .wallet-hero > div { gap: 1rem; }
     .wallet-dashboard .wallet-hero .grid { margin-top: .25rem; }
     .wallet-dashboard .card-gradient { border-radius: 1.25rem; }
-    .wallet-dashboard .mobile-wallet-nav {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      position: fixed;
-      z-index: 35;
-      left: .75rem;
-      right: .75rem;
-      bottom: .75rem;
-      padding: .5rem;
-      background: rgba(255,255,255,.96);
-      border: 1px solid #e2e8f0;
-      border-radius: 1.25rem;
-      box-shadow: 0 12px 30px rgba(15,23,42,.16);
-      backdrop-filter: blur(12px);
-    }
-    .wallet-dashboard .mobile-wallet-nav a {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: .15rem;
-      padding: .35rem 0;
-      color: #64748b;
-      font-size: .65rem;
-      font-weight: 600;
-    }
-    .wallet-dashboard .mobile-wallet-nav a:first-child { color: #059669; }
   }
 </style>
 {% endblock %}
@@ -341,11 +314,5 @@
     </div>
   </div>
 
-  <nav class="mobile-wallet-nav" aria-label="Quick navigation">
-    <a href="{% url 'dashboard' %}"><span class="text-lg">⌂</span>Home</a>
-    <a href="{% url 'transfer' %}"><span class="text-lg">↗</span>Send</a>
-    <a href="{% url 'history' %}"><span class="text-lg">▤</span>History</a>
-    <a href="{% url 'settings' %}"><span class="text-lg">◉</span>Profile</a>
-  </nav>
 </div>
 {% endblock %}

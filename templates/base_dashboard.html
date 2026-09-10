@@ -3,6 +3,52 @@
 {% block body_class %}bg-gray-50{% endblock %}
 
 {% block body %}
+<style>
+  .dashboard-mobile-nav {
+    display: none;
+  }
+  @media (max-width: 640px) {
+    .dashboard-main {
+      padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+    }
+    .dashboard-mobile-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      position: fixed;
+      z-index: 1000;
+      left: .75rem;
+      right: .75rem;
+      bottom: max(.5rem, env(safe-area-inset-bottom));
+      padding: .45rem .5rem;
+      background: rgba(255, 255, 255, .98);
+      border: 1px solid #cbd5e1;
+      border-radius: 1.25rem;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, .2);
+      backdrop-filter: blur(14px);
+    }
+    .dashboard-mobile-nav a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .1rem;
+      min-width: 0;
+      padding: .35rem 0;
+      color: #475569;
+      font-size: .65rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .dashboard-mobile-nav a:hover,
+    .dashboard-mobile-nav a[aria-current="page"] {
+      color: #059669;
+    }
+    #tawkchat-minified-wrapper,
+    .tawk-min-container,
+    .tawk-button-circle {
+      bottom: 5.75rem !important;
+    }
+  }
+</style>
 <div class="min-h-screen bg-gray-50 flex">
 
   <!-- Mobile Overlay -->
@@ -227,11 +273,26 @@
     {% endif %}
 
     <!-- Page Content -->
-    <main class="flex-1 min-w-0 p-2 sm:p-4 lg:p-6 overflow-y-auto overflow-x-hidden">
+    <main class="dashboard-main flex-1 min-w-0 p-2 sm:p-4 lg:p-6 overflow-y-auto overflow-x-hidden">
       {% block content %}{% endblock %}
     </main>
   </div>
 </div>
+
+<nav class="dashboard-mobile-nav" aria-label="Mobile quick navigation">
+  <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>
+    <span class="text-lg">⌂</span><span>Home</span>
+  </a>
+  <a href="{% url 'transfer' %}" {% if request.resolver_match.url_name == 'transfer' %}aria-current="page"{% endif %}>
+    <span class="text-lg">↗</span><span>Send</span>
+  </a>
+  <a href="{% url 'history' %}" {% if request.resolver_match.url_name == 'history' %}aria-current="page"{% endif %}>
+    <span class="text-lg">▤</span><span>History</span>
+  </a>
+  <a href="{% url 'settings' %}" {% if request.resolver_match.url_name == 'settings' %}aria-current="page"{% endif %}>
+    <span class="text-lg">◉</span><span>Profile</span>
+  </a>
+</nav>
 
 <script>
 // Mobile sidebar toggle
