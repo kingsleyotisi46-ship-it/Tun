@@ -9,10 +9,10 @@
     <!-- Header -->
     <div class="bg-gradient-to-r from-green-600 to-green-500 text-white p-4 text-center">
       <div class="w-11 h-11 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-2">
-        <span class="text-2xl">{{ transaction.icon }}</span>
+        <i data-lucide="receipt" class="w-6 h-6" aria-hidden="true"></i>
       </div>
       <h2 class="text-xl font-bold">
-        {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.absolute_amount|floatformat:2 }}
+        {% if transaction.is_credit %}+{% else %}-{% endif %}{{ header_balance_currency }}{{ transaction.absolute_amount|floatformat:2 }}
       </h2>
       <p class="text-green-100 mt-0.5 text-sm">
         {% if transaction.is_credit %}
@@ -26,7 +26,7 @@
     <!-- Status Badge -->
     <div class="flex justify-center -mt-4">
       <span class="px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-xs font-semibold flex items-center gap-2 shadow">
-        ✓ Completed
+        <i data-lucide="circle-check" class="w-4 h-4" aria-hidden="true"></i> Completed
       </span>
     </div>
 
@@ -45,6 +45,10 @@
           <span class="receipt-value font-mono">#{{ transaction.id|stringformat:"08d" }}</span>
         </div>
         <div class="receipt-row">
+          <span class="receipt-label">Reference</span>
+          <span class="receipt-value font-mono">KB{{ transaction.date|date:"Ymd" }}{{ transaction.id|stringformat:"06d" }}</span>
+        </div>
+        <div class="receipt-row">
           <span class="receipt-label">Date &amp; Time</span>
           <span class="receipt-value">{{ transaction.date|date:"M j, Y" }} at {{ transaction.date|time:"g:i A" }}</span>
         </div>
@@ -59,10 +63,12 @@
           <span class="receipt-value">{{ transaction.counterparty_account_name }}</span>
         </div>
         {% endif %}
+        {% if transaction.counterparty_account_number %}
         <div class="receipt-row">
           <span class="receipt-label">Account number</span>
-          <span class="receipt-value font-mono">{{ transaction.counterparty_masked_account_number|default:"Not provided" }}</span>
+          <span class="receipt-value font-mono">{{ transaction.counterparty_masked_account_number }}</span>
         </div>
+        {% endif %}
         {% else %}
         <div class="receipt-row">
           <span class="receipt-label">Account</span>
@@ -79,7 +85,7 @@
         </div>
         <div class="receipt-row">
           <span class="receipt-label">Status</span>
-          <span class="receipt-value text-green-600 font-medium">✓ Completed</span>
+          <span class="receipt-value text-green-600 font-medium inline-flex items-center justify-end gap-1"><i data-lucide="circle-check" class="w-4 h-4" aria-hidden="true"></i> Completed</span>
         </div>
         {% if transaction.description %}
         <div class="receipt-row">
@@ -94,7 +100,7 @@
         <div class="receipt-row receipt-total">
           <span class="receipt-label">Amount</span>
           <span class="text-lg font-bold {% if transaction.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
-            {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.absolute_amount|floatformat:2 }}
+            {% if transaction.is_credit %}+{% else %}-{% endif %}{{ header_balance_currency }}{{ transaction.absolute_amount|floatformat:2 }}
           </span>
         </div>
       </div>
@@ -108,7 +114,7 @@
   </div>
 
   <!-- Actions -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6">
+  <div class="no-print grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6">
     <a href="?download=1" class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-500 text-white rounded-xl font-medium hover:bg-green-600 transition">
       <i data-lucide="download" class="w-4 h-4"></i> Download Receipt
     </a>
@@ -120,7 +126,7 @@
     </button>
   </div>
 
-  <a href="{% url 'history' %}" class="block text-center mt-4 text-green-600 hover:underline">
+  <a href="{% url 'history' %}" class="no-print block text-center mt-4 text-green-600 hover:underline">
     ← Back to Transaction History
   </a>
 </div>
@@ -182,8 +188,8 @@
 function shareReceipt() {
   const text = `Offshore FinTech Receipt\n` +
     `Transaction: {{ transaction.name }}\n` +
-    `Amount: {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.absolute_amount|floatformat:2 }}\n` +
-    `Date: {{ transaction.date|date:"M j, Y" }}\n` +
+    `Amount: {% if transaction.is_credit %}+{% else %}-{% endif %}{{ header_balance_currency }}{{ transaction.absolute_amount|floatformat:2 }}\n` +
+    `Date: {{ transaction.date|date:"M j, Y g:i A" }}\n` +
     `Reference: KB{{ transaction.date|date:"Ymd" }}{{ transaction.id|stringformat:"06d" }}`;
   
   if (navigator.share) {
