@@ -30,6 +30,28 @@
     <div class="mobile-profile-row"><b>Email</b><span>{{ request.user.email }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
     <div class="mobile-profile-row"><b>Address</b><span>{{ request.user.address|default:"Not provided" }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
   </section>
+  <section class="mobile-profile-balance">
+    <div>
+      <small>Available balance</small>
+      <strong>{{ header_balance_currency }}{{ header_balance_display }}</strong>
+    </div>
+    <i data-lucide="wallet-cards" aria-hidden="true"></i>
+  </section>
+  <section class="mobile-profile-tools" aria-label="Daily Fundz tools">
+    <a href="{% url 'history' %}"><span><i data-lucide="receipt-text" aria-hidden="true"></i></span><b>Transactions</b><small>View activity</small></a>
+    <a href="{% url 'accounts' %}"><span><i data-lucide="gauge" aria-hidden="true"></i></span><b>Account Limits</b><small>Manage limits</small></a>
+    <a href="{% url 'security' %}"><span><i data-lucide="shield-check" aria-hidden="true"></i></span><b>Security Center</b><small>Protect account</small></a>
+    <a href="{% url 'loans' %}"><span><i data-lucide="landmark" aria-hidden="true"></i></span><b>My Loan</b><small>Loan services</small></a>
+    <a href="{% url 'cards' %}"><span><i data-lucide="credit-card" aria-hidden="true"></i></span><b>Bank Card</b><small>Manage cards</small></a>
+    <a href="{% url 'accounts' %}"><span><i data-lucide="wallet-cards" aria-hidden="true"></i></span><b>Bank Account</b><small>View accounts</small></a>
+    <a href="{% url 'bills' %}"><span><i data-lucide="briefcase" aria-hidden="true"></i></span><b>My BizPayment</b><small>Pay bills</small></a>
+    <a href="{% url 'support' %}"><span><i data-lucide="phone-call" aria-hidden="true"></i></span><b>OJunior USSD</b><small>Get assistance</small></a>
+  </section>
+  <a href="{% url 'savings_goals' %}" class="mobile-profile-earn">
+    <span class="mobile-profile-earn-icon"><i data-lucide="gift" aria-hidden="true"></i></span>
+    <span><b>Join to Earn</b><small>Build savings goals and unlock rewards</small></span>
+    <i data-lucide="chevron-right" aria-hidden="true"></i>
+  </a>
   <form id="mobile-profile-form" method="post" enctype="multipart/form-data" class="mobile-profile-save">
     {% csrf_token %}<input type="hidden" name="action" value="update_profile"><input type="hidden" name="first_name" value="{{ request.user.first_name }}"><input type="hidden" name="last_name" value="{{ request.user.last_name }}"><input type="hidden" name="phone" value="{{ request.user.phone }}"><input type="hidden" name="address" value="{{ request.user.address }}">
     <button type="submit">Save profile photo</button>
@@ -60,6 +82,24 @@
   .mobile-profile-row svg { width:1rem; height:1rem; flex:none; }
   .mobile-tier { padding:.25rem .55rem; border-radius:999px; color:#a87820!important; background:#fff5dc; }
   .mobile-profile-save { display:none; }
+  .mobile-profile-balance { margin:1.1rem 1.2rem 0; padding:1.1rem 1.2rem; border-radius:1.25rem; display:flex; align-items:center; justify-content:space-between; color:#fff; background:linear-gradient(135deg,#00c878,#04b879); box-shadow:0 8px 18px #00bd7826; }
+  .mobile-profile-balance small { display:block; color:#d8fff0; font-size:.72rem; }
+  .mobile-profile-balance strong { display:block; margin-top:.2rem; font-size:1.5rem; letter-spacing:-.03em; }
+  .mobile-profile-balance>svg { width:2rem; height:2rem; opacity:.9; }
+  .mobile-profile-tools { margin:1.1rem 1.2rem 0; padding:1rem .65rem; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; border-radius:1.4rem; background:#fff; }
+  .mobile-profile-tools a { min-height:5.4rem; padding:.65rem .45rem; border-radius:.9rem; display:grid; justify-items:center; align-content:center; gap:.18rem; text-align:center; color:#292929; }
+  .mobile-profile-tools a:hover { background:#eaf9f4; color:#047857; }
+  .mobile-profile-tools span { width:2.3rem; height:2.3rem; display:grid; place-items:center; border-radius:.75rem; color:#00a86b; background:#e8faf4; }
+  .mobile-profile-tools svg { width:1.2rem; height:1.2rem; stroke-width:2.4; }
+  .mobile-profile-tools b { font-size:.73rem; font-weight:700; }
+  .mobile-profile-tools small { color:#94a3b8; font-size:.62rem; }
+  .mobile-profile-earn { margin:1.1rem 1.2rem 5.5rem; padding:1rem; display:flex; align-items:center; gap:.7rem; border-radius:1.2rem; color:#292929; background:linear-gradient(120deg,#edf9f2,#f6fbdc); }
+  .mobile-profile-earn-icon { width:2.6rem; height:2.6rem; display:grid; place-items:center; border-radius:50%; color:#00a86b; background:#d8f6e8; }
+  .mobile-profile-earn-icon svg { width:1.35rem; }
+  .mobile-profile-earn b,.mobile-profile-earn small { display:block; }
+  .mobile-profile-earn b { font-size:.85rem; }
+  .mobile-profile-earn small { margin-top:.2rem; color:#64748b; font-size:.68rem; }
+  .mobile-profile-earn>svg { width:1.1rem; margin-left:auto; color:#64748b; }
   .max-w-3xl.mx-auto.space-y-6 { display:none; }
 }
 </style>
