@@ -48,13 +48,13 @@
       color: #059669;
     }
     #tawkchat-minified-wrapper,
-    #tawk-bubble-container,
-    [id^="tawk"],
-    [class*="tawk"],
-    iframe[src*="tawk.to"],
-    iframe[title*="chat" i] {
-      bottom: calc(5.75rem + env(safe-area-inset-bottom)) !important;
-      z-index: 999 !important;
+    #tawk-bubble-container {
+      right: .75rem !important;
+      bottom: calc(5.75rem + env(safe-area-inset-bottom) + .75rem) !important;
+      z-index: 2147482000 !important;
+    }
+    iframe[src*="tawk.to"] {
+      z-index: 2147482000 !important;
     }
     #sidebar {
       width: min(19rem, 88vw);
