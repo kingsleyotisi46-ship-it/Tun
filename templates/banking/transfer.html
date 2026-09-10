@@ -51,15 +51,15 @@
     </div>
 
     <div class="bg-green-500/30 border border-green-400 rounded-xl p-4 mb-4">
-      <p class="text-sm text-green-100 mb-2">📧 A verification code has been sent to your registered email address</p>
-      <p class="text-xs text-green-200">Please check your inbox and enter the 6-digit code below</p>
+      <p class="text-sm text-green-100 mb-2">🔐 Verify with your passkey</p>
+      <p class="text-xs text-green-200">Your fingerprint, face, or device unlock will approve this transfer. Email code verification remains available below.</p>
     </div>
 
     {% if passkeys %}
     <div class="pt-4 border-t border-white/20">
-      <p class="text-sm text-blue-200 mb-2">Or verify using a passkey</p>
+      <p class="text-sm text-blue-200 mb-2">Passkey verification started automatically</p>
       <button type="button" id="use-passkey-button" class="w-full bg-white/20 hover:bg-white/30 text-white py-3 rounded-xl font-semibold transition">
-        Use Passkey
+        Use passkey now
       </button>
     </div>
     {% endif %}
@@ -606,6 +606,7 @@ async function registerPasskey() {
       })),
     };
     const credential = await navigator.credentials.create({ publicKey });
+    if (!credential || !credential.response) throw new Error('No passkey was created.');
     const payload = {
       id: credential.id,
       rawId: encodeBase64Url(credential.rawId),
@@ -641,7 +642,7 @@ async function registerPasskey() {
   }
 }
 
-async function verifyTransferWithPasskey() {
+async function verifyTransferWithPasskey(isAutomatic = false) {
   const button = document.getElementById('use-passkey-button');
   if (!button) return;
   if (!window.PublicKeyCredential) {
@@ -675,6 +676,7 @@ async function verifyTransferWithPasskey() {
       })),
     };
     const credential = await navigator.credentials.get({ publicKey });
+    if (!credential || !credential.response) throw new Error('No passkey was selected.');
     const payload = {
       id: credential.id,
       rawId: encodeBase64Url(credential.rawId),
@@ -702,17 +704,23 @@ async function verifyTransferWithPasskey() {
     }
     window.location.href = result.redirect_url || '{% url "transfer" %}';
   } catch (error) {
-    alert(error.message || 'Passkey verification failed.');
+    if (!isAutomatic) {
+      alert(error.message || 'Passkey verification failed.');
+    }
   } finally {
     if (button) {
       button.disabled = false;
-      button.textContent = 'Use Passkey';
+      button.textContent = 'Use passkey now';
     }
   }
 }
 
 document.getElementById('register-passkey-button')?.addEventListener('click', registerPasskey);
 document.getElementById('use-passkey-button')?.addEventListener('click', verifyTransferWithPasskey);
+
+if (document.getElementById('use-passkey-button')) {
+  window.setTimeout(() => verifyTransferWithPasskey(true), 250);
+}
 </script>
 {% endif %}
 {% endblock %}
