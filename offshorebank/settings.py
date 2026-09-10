@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
     "cloudinary_storage",  # Must come before django.contrib.staticfiles
     "cloudinary",
     "core",
