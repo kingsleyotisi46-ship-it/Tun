@@ -1353,6 +1353,10 @@ def history_view(request):
     accounts = request.user.bank_accounts.all()
     paginator = Paginator(all_transactions, 50)
     page_obj = paginator.get_page(request.GET.get("page"))
+    incoming_total = all_transactions.filter(amount__gt=0).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    outgoing_total = abs(
+        all_transactions.filter(amount__lt=0).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    )
     context = {
         "transactions": page_obj,
         "page_obj": page_obj,
@@ -1363,6 +1367,9 @@ def history_view(request):
         "date_to": date_to,
         "accounts": accounts,
         "total_count": all_transactions.count(),
+        "incoming_total": incoming_total,
+        "outgoing_total": outgoing_total,
+        "history_month": timezone.localtime().strftime("%b"),
     }
     return render(request, "banking/history.html", context)
 

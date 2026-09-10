@@ -1,67 +1,139 @@
 {% extends "base_dashboard.html" %}
-{% block title %}Transaction History - Offshore FinTech{% endblock %}
-{% block page_title %}Transaction History{% endblock %}
+{% load humanize %}
+{% block title %}Transactions - Offshore FinTech{% endblock %}
+{% block page_title %}Transactions{% endblock %}
 
 {% block content %}
-<div class="space-y-4 max-w-6xl mx-auto">
-  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-    <div>
-      <h2 class="text-xl font-bold text-gray-800">Transaction history</h2>
-    </div>
-  </div>
-  <!-- Results Header -->
-  <div class="flex justify-between items-center text-sm">
-    <p class="text-gray-600">{{ total_count }} transactions</p>
-    <a href="?category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}&export=csv"
-      class="flex items-center gap-2 px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition">
-      <i data-lucide="download" class="inline w-4 h-4"></i> Export CSV
+<div class="transactions-page">
+  <header class="transactions-header">
+    <a href="{% url 'dashboard' %}" class="transactions-back" aria-label="Back to dashboard">
+      <i data-lucide="arrow-left" aria-hidden="true"></i>
     </a>
-  </div>
+    <h2>Transactions</h2>
+    <a href="?category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}&export=csv" class="transactions-download">
+      <i data-lucide="download" aria-hidden="true"></i><span>Download</span>
+    </a>
+  </header>
 
-  <!-- Transactions -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-    <div class="divide-y divide-gray-50 max-h-[65vh] overflow-y-auto">
+  <form method="get" class="transaction-filters">
+    <label class="transaction-filter">
+      <span class="sr-only">Category</span>
+      <select name="category" onchange="this.form.submit()">
+        <option value="">All Categories</option>
+        {% for value, label in categories %}<option value="{{ value }}" {% if category_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <i data-lucide="chevron-down" aria-hidden="true"></i>
+    </label>
+    <label class="transaction-filter">
+      <span class="sr-only">Account</span>
+      <select name="account" onchange="this.form.submit()">
+        <option value="">All Accounts</option>
+        {% for account in accounts %}<option value="{{ account.id }}" {% if account_filter|stringformat:"s" == account.id|stringformat:"s" %}selected{% endif %}>{{ account.name }}</option>{% endfor %}
+      </select>
+      <i data-lucide="chevron-down" aria-hidden="true"></i>
+    </label>
+    <input type="date" name="date_from" value="{{ date_from }}" aria-label="From date">
+    <input type="date" name="date_to" value="{{ date_to }}" aria-label="To date">
+    <button type="submit" class="transaction-filter-apply">Apply filters</button>
+    {% if category_filter or account_filter or date_from or date_to %}<a href="{% url 'history' %}" class="transaction-clear">Clear</a>{% endif %}
+  </form>
+
+  <main class="transaction-list-card">
+    <div class="transaction-month-header">
+      <div>
+        <h3>{{ history_month }} <i data-lucide="chevron-down" aria-hidden="true"></i></h3>
+        <div class="transaction-totals">
+          <span><b>In</b> {{ header_balance_currency }}{{ incoming_total|floatformat:2|intcomma }}</span>
+          <span><b>Out</b> {{ header_balance_currency }}{{ outgoing_total|floatformat:2|intcomma }}</span>
+        </div>
+      </div>
+      <span class="transaction-count">{{ total_count }} transaction{{ total_count|pluralize }}</span>
+    </div>
+
+    <div class="transaction-items">
       {% for tx in transactions %}
-      <a href="{% url 'transaction_receipt' tx.id %}" class="flex items-center justify-between p-3 hover:bg-gray-50 transition-colors cursor-pointer block">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 bg-gray-100 rounded-lg flex items-center justify-center text-lg flex-shrink-0">{{ tx.icon }}</div>
-          <div>
-            <p class="font-medium text-sm text-gray-800 truncate">{{ tx.name }}</p>
-            <p class="text-xs text-gray-500">{{ tx.account.name }} · {{ tx.date|date:"M j, Y, g:i A" }}</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <p class="font-semibold text-sm {% if tx.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
-            {% if tx.is_credit %}+{% else %}-{% endif %}${{ tx.absolute_amount|floatformat:2 }}
-          </p>
-          <span class="text-gray-400 text-lg">›</span>
-        </div>
+      <a href="{% url 'transaction_receipt' tx.id %}" class="transaction-item">
+        <span class="transaction-icon {% if tx.is_credit %}income{% elif tx.category == 'transfer' %}transfer{% elif tx.category == 'savings' %}savings{% else %}expense{% endif %}">
+          <i data-lucide="{% if tx.is_credit %}arrow-down-left{% elif tx.category == 'transfer' %}arrow-up-right{% elif tx.category == 'bills' %}receipt{% elif tx.category == 'food' %}utensils{% elif tx.category == 'shopping' %}shopping-bag{% else %}wallet-cards{% endif %}" aria-hidden="true"></i>
+        </span>
+        <span class="transaction-info">
+          <strong>{{ tx.name }}</strong>
+          <small>{{ tx.date|date:"M j, Y, g:i A" }}</small>
+        </span>
+        <span class="transaction-amount {% if tx.is_credit %}income{% endif %}">
+          {% if tx.is_credit %}+{% else %}-{% endif %}{{ header_balance_currency }}{{ tx.absolute_amount|floatformat:2|intcomma }}
+          <small>Successful</small>
+        </span>
+        <i data-lucide="chevron-right" class="transaction-chevron" aria-hidden="true"></i>
       </a>
       {% empty %}
-      <div class="text-center py-16 text-gray-400">
-        <i data-lucide="chart-no-axes-column" class="w-12 h-12 mx-auto mb-4 text-slate-400"></i>
-        <p class="text-lg">No transactions found.</p>
-        {% if category_filter or date_from or date_to %}<p class="text-sm mt-2">Try adjusting your filters.</p>{% endif %}
-      </div>
+      <div class="transaction-empty"><i data-lucide="receipt-text" aria-hidden="true"></i><p>No transactions found.</p><small>Try adjusting your filters.</small></div>
       {% endfor %}
     </div>
-  </div>
+  </main>
+
   {% if page_obj.paginator.num_pages > 1 %}
-  <nav class="flex items-center justify-between" aria-label="Transaction history pages">
-    {% if page_obj.has_previous %}
-    <a href="?page={{ page_obj.previous_page_number }}&category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}"
-      class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">← Previous</a>
-    {% else %}
-    <span></span>
-    {% endif %}
-    <span class="text-sm text-gray-500">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}
-    <a href="?page={{ page_obj.next_page_number }}&category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}"
-      class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">Next →</a>
-    {% else %}
-    <span></span>
-    {% endif %}
+  <nav class="transaction-pagination" aria-label="Transaction history pages">
+    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}">Previous</a>{% endif %}
+    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&category={{ category_filter }}&account={{ account_filter }}&date_from={{ date_from }}&date_to={{ date_to }}">Next</a>{% endif %}
   </nav>
   {% endif %}
 </div>
+
+<style>
+.transactions-page { max-width: 58rem; margin: 0 auto; color: #292929; }
+.transactions-header { min-height: 4.5rem; display: flex; align-items: center; justify-content: space-between; padding: .4rem .8rem 1rem; }
+.transactions-header h2 { font-size: 1.7rem; font-weight: 750; }
+.transactions-back, .transactions-download { display: inline-flex; align-items: center; gap: .35rem; color: #45b87d; }
+.transactions-back svg { width: 1.5rem; height: 1.5rem; color: #292929; }
+.transactions-download { font-size: .85rem; font-weight: 700; }
+.transactions-download svg { width: 1.15rem; height: 1.15rem; }
+.transaction-filters { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; padding: 1rem .8rem; background: #fff; border-radius: 1rem; }
+.transaction-filter, .transaction-filters input, .transaction-filter-apply { min-height: 2.9rem; border: 0; border-radius: .8rem; background: #f7f7f9; color: #606060; font-size: .8rem; }
+.transaction-filter { position: relative; display: flex; align-items: center; }
+.transaction-filter select { appearance: none; width: 100%; height: 100%; padding: 0 2rem 0 .9rem; background: transparent; border: 0; outline: 0; color: inherit; }
+.transaction-filter svg { position: absolute; right: .65rem; width: 1rem; pointer-events: none; }
+.transaction-filters input { padding: 0 .75rem; outline: 0; }
+.transaction-filter-apply { padding: 0 .9rem; background: #4fbb83; color: #fff; font-weight: 700; cursor: pointer; }
+.transaction-clear { align-self: center; color: #45b87d; font-size: .8rem; font-weight: 700; }
+.transaction-list-card { margin-top: 1rem; background: #fff; border-radius: 1.25rem; overflow: hidden; }
+.transaction-month-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.35rem; border-bottom: 1px solid #eee; }
+.transaction-month-header h3 { display: flex; align-items: center; gap: .3rem; font-size: 1.25rem; }
+.transaction-month-header h3 svg { width: 1rem; }
+.transaction-totals { display: flex; gap: 1rem; margin-top: .35rem; color: #2d2d2d; font-size: .85rem; }
+.transaction-totals b { color: #929292; font-weight: 500; margin-right: .2rem; }
+.transaction-count { color: #64748b; font-size: .75rem; }
+.transaction-item { display: flex; align-items: center; gap: .75rem; min-height: 5.9rem; padding: .75rem 1rem; border-bottom: 1px solid #f1f1f1; }
+.transaction-item:hover { background: #f8fdf9; }
+.transaction-icon { display: grid; place-items: center; flex: 0 0 3.2rem; width: 3.2rem; height: 3.2rem; border-radius: 50%; background: #fff5e7; color: #f39a2f; }
+.transaction-icon.income { background: #eefaf5; color: #4dbd86; }
+.transaction-icon.transfer { background: #f0e7ff; color: #7546e8; }
+.transaction-icon svg { width: 1.45rem; height: 1.45rem; stroke-width: 2.4; }
+.transaction-info { min-width: 0; flex: 1; }
+.transaction-info strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; font-weight: 600; }
+.transaction-info small { display: block; margin-top: .45rem; color: #969696; font-size: .75rem; }
+.transaction-amount { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; white-space: nowrap; font-size: .95rem; font-weight: 700; }
+.transaction-amount.income { color: #4bb77e; }
+.transaction-amount small { padding: .25rem .4rem; border-radius: .35rem; background: #effaf5; color: #4cb982; font-size: .65rem; font-weight: 600; }
+.transaction-chevron { flex: 0 0 1rem; width: 1rem; color: #94a3b8; }
+.transaction-empty { padding: 4rem 1rem; text-align: center; color: #94a3b8; }
+.transaction-empty svg { width: 3rem; height: 3rem; margin: 0 auto .75rem; }
+.transaction-empty p { color: #475569; font-weight: 600; }
+.transaction-empty small { display: block; margin-top: .3rem; }
+.transaction-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; color: #64748b; font-size: .8rem; }
+.transaction-pagination a { padding: .55rem .8rem; border-radius: .7rem; background: #fff; color: #047857; font-weight: 700; }
+@media (max-width: 640px) {
+  .transactions-header h2 { font-size: 1.35rem; }
+  .transaction-filters { grid-template-columns: 1fr 1fr; padding: .8rem 0; border-radius: 0; }
+  .transaction-filters input, .transaction-filter-apply { grid-column: span 1; }
+  .transaction-month-header { padding: 1.1rem .9rem; }
+  .transaction-item { padding-inline: .65rem; gap: .55rem; }
+  .transaction-icon { flex-basis: 2.8rem; width: 2.8rem; height: 2.8rem; }
+  .transaction-info strong { font-size: .78rem; }
+  .transaction-info small { font-size: .66rem; }
+  .transaction-amount { font-size: .78rem; }
+  .transaction-count { display: none; }
+}
+</style>
 {% endblock %}
