@@ -12,21 +12,21 @@
         <p class="text-gray-300 mb-6">Your account security status and recent activity.</p>
         <div class="space-y-3">
           <div class="flex items-center gap-3">
-            <span class="text-green-400 text-xl">✅</span>
+            <i data-lucide="circle-check" class="w-5 h-5 text-green-400"></i>
             <div>
               <p class="font-medium">Strong Password</p>
               <p class="text-xs text-gray-400">Last changed recently</p>
             </div>
           </div>
           <div class="flex items-center gap-3">
-            <span class="text-yellow-400 text-xl">⚠️</span>
+            <i data-lucide="triangle-alert" class="w-5 h-5 text-yellow-400"></i>
             <div>
               <p class="font-medium">Two-Factor Authentication</p>
               <p class="text-xs text-gray-400">Not enabled - enable for added security</p>
             </div>
           </div>
           <div class="flex items-center gap-3">
-            <span class="text-green-400 text-xl">✅</span>
+            <i data-lucide="circle-check" class="w-5 h-5 text-green-400"></i>
             <div>
               <p class="font-medium">Email Verified</p>
               <p class="text-xs text-gray-400">{{ request.user.email }}</p>
@@ -49,7 +49,7 @@
   <div class="grid md:grid-cols-2 gap-6">
     <!-- 2FA -->
     <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-      <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">🔐 Two-Factor Authentication</h3>
+      <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5"></i> Two-Factor Authentication</h3>
       <p class="text-sm text-gray-600 mb-4">Add an extra layer of security to your account by enabling 2FA.</p>
       <div class="flex items-center justify-between p-4 bg-yellow-50 border border-yellow-200 rounded-xl mb-4">
         <div>
@@ -66,7 +66,7 @@
 
     <!-- Login Alerts -->
     <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-      <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">🔔 Login Alerts</h3>
+      <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2"><i data-lucide="bell" class="w-5 h-5"></i> Login Alerts</h3>
       <p class="text-sm text-gray-600 mb-4">Configure how you receive security notifications.</p>
       <div class="space-y-3">
         <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
@@ -92,6 +92,31 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Passkeys -->
+  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h3 class="font-semibold text-gray-800 mb-1">🔑 Passkeys</h3>
+        <p class="text-sm text-gray-600">Use your device biometrics or security key to sign in without a password or email OTP.</p>
+      </div>
+      <a href="{% url 'transfer' %}" class="px-5 py-2.5 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700 transition">
+        Manage passkeys
+      </a>
+    </div>
+    {% if passkeys %}
+    <div class="mt-4 space-y-2">
+      {% for passkey in passkeys %}
+      <div class="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+        <span class="text-sm font-medium text-gray-700">{{ passkey.name|default:"Passkey" }}</span>
+        <span class="text-xs text-gray-500">Added {{ passkey.created_at|date:"M j, Y" }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="mt-4 text-sm text-gray-500">No passkeys are registered yet. Open Manage passkeys to add one.</p>
+    {% endif %}
   </div>
 
   <!-- Active Sessions -->

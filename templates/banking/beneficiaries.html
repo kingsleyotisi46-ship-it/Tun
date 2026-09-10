@@ -42,8 +42,8 @@
           </form>
         </div>
         <div class="text-sm text-gray-500 space-y-1">
-          <p>🏦 {{ ben.bank_name }}</p>
-          <p>💳 {{ ben.account_number }}</p>
+          <p><i data-lucide="landmark" class="inline w-4 h-4"></i> {{ ben.bank_name }}</p>
+          <p><i data-lucide="credit-card" class="inline w-4 h-4"></i> {{ ben.account_number }}</p>
           {% if ben.last_transfer_at %}<p class="text-xs text-gray-400">Last transfer: {{ ben.last_transfer_at|date:"N j, Y" }}</p>{% endif %}
         </div>
         <div class="flex gap-2 mt-4">
@@ -52,7 +52,7 @@
             {% csrf_token %}
             <input type="hidden" name="action" value="delete">
             <input type="hidden" name="ben_id" value="{{ ben.id }}">
-            <button type="submit" class="py-2 px-3 bg-red-100 text-red-600 rounded-xl text-sm hover:bg-red-200 transition" onclick="return confirm('Remove beneficiary?')">🗑️</button>
+            <button type="submit" class="py-2 px-3 bg-red-100 text-red-600 rounded-xl text-sm hover:bg-red-200 transition" onclick="return confirm('Remove beneficiary?')" aria-label="Remove beneficiary"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
           </form>
         </div>
       </div>
