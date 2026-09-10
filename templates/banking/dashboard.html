@@ -321,6 +321,58 @@
       height: 3rem;
       border-radius: 999px;
     }
+    .mobile-crypto-card {
+      margin-top: 1.35rem;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .7rem;
+    }
+    .mobile-crypto-card a {
+      min-width: 0;
+      padding: 1rem;
+      color: white;
+      border-radius: 1.15rem;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, .1);
+    }
+    .mobile-crypto-card a.usdt {
+      background: linear-gradient(135deg, #16a34a, #059669);
+    }
+    .mobile-crypto-card a.btc {
+      background: linear-gradient(135deg, #f97316, #d97706);
+    }
+    .mobile-crypto-card .crypto-heading {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      font-size: .78rem;
+      font-weight: 800;
+    }
+    .mobile-crypto-card .crypto-heading svg {
+      width: 1.15rem;
+      height: 1.15rem;
+      stroke-width: 2.7;
+    }
+    .mobile-crypto-card .crypto-label {
+      margin-top: .7rem;
+      color: rgba(255,255,255,.78);
+      font-size: .65rem;
+    }
+    .mobile-crypto-card .crypto-amount {
+      margin-top: .15rem;
+      font-size: .95rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mobile-crypto-card .crypto-action {
+      display: inline-flex;
+      align-items: center;
+      gap: .2rem;
+      margin-top: .7rem;
+      font-size: .65rem;
+      font-weight: 700;
+    }
     .mobile-quick-card svg,
     .mobile-services-card svg {
       width: 1.4rem;
@@ -436,6 +488,21 @@
       <a href="{% url 'history' %}"><span><i data-lucide="grid-2x2" aria-hidden="true"></i></span><b>More</b></a>
     </section>
 
+    <section class="mobile-crypto-card" aria-label="Crypto wallets">
+      <a class="usdt" href="{% url 'crypto_asset' 'USDT' %}">
+        <div class="crypto-heading"><i data-lucide="circle-dollar-sign" aria-hidden="true"></i><span>USDT</span></div>
+        <p class="crypto-label">Tether balance</p>
+        <p class="crypto-amount">{% if usdt_wallet %}{{ usdt_wallet.display_balance }} USDT{% else %}0.00 USDT{% endif %}</p>
+        <span class="crypto-action">Open wallet <i data-lucide="arrow-right" aria-hidden="true"></i></span>
+      </a>
+      <a class="btc" href="{% url 'crypto_asset' 'BTC' %}">
+        <div class="crypto-heading"><i data-lucide="bitcoin" aria-hidden="true"></i><span>BTC</span></div>
+        <p class="crypto-label">Bitcoin balance</p>
+        <p class="crypto-amount">{% if btc_wallet %}{{ btc_wallet.display_balance }} BTC{% else %}0.00000000 BTC{% endif %}</p>
+        <span class="crypto-action">Open wallet <i data-lucide="arrow-right" aria-hidden="true"></i></span>
+      </a>
+    </section>
+
     <section class="mobile-promo-card">
       <strong>Secure account tools</strong>
       <div><i data-lucide="shield-check" aria-hidden="true"></i><span><b>Manage your money with confidence</b><small>Review balances, transfers, savings, and statements in one place.</small></span><a href="{% url 'security' %}">Open</a></div>
@@ -492,7 +559,7 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-9 h-9 lg:w-12 lg:h-12 bg-white/20 rounded-xl flex items-center justify-center text-xl lg:text-2xl flex-shrink-0">₮</div>
-          <div class="min-w-0"><p class="text-[10px] lg:text-xs text-green-100">Tether balance</p><p class="text-sm lg:text-2xl font-bold truncate">${{ usdt_wallet.display_balance }} USDT</p></div>
+          <div class="min-w-0"><p class="text-[10px] lg:text-xs text-green-100">Tether balance</p><p class="text-sm lg:text-2xl font-bold truncate">{{ usdt_wallet.display_balance }} USDT</p></div>
         </div>
         <span class="text-[10px] lg:text-xs font-semibold ml-1">Manage →</span>
       </div>
