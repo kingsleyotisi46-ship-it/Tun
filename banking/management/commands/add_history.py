@@ -252,11 +252,16 @@ class Command(BaseCommand):
                         k=1,
                     )[0]
 
+                counterparty_name = ""
+                counterparty_account_name = ""
+
                 if tx_type == "income":
                     template = random.choice(self.INCOME_SOURCES)
                     name = template[0].format(company=company)
                     category = template[1]
                     amount = Decimal(str(random.randint(*template[2])))
+                    counterparty_name = company if "company" in name.lower() else "External sender"
+                    counterparty_account_name = "External account"
 
                 elif tx_type == "company_in":
                     # Money received from featured company
@@ -273,6 +278,8 @@ class Command(BaseCommand):
                     )
                     category = "income"
                     amount = Decimal(str(random.randint(500, 25000)))
+                    counterparty_name = company
+                    counterparty_account_name = "External account"
 
                 elif tx_type == "company_out":
                     # Money withdrawn/sent to the featured company
@@ -288,6 +295,8 @@ class Command(BaseCommand):
                     )
                     category = "transfer"
                     amount = -Decimal(str(random.randint(100, 10000)))
+                    counterparty_name = company
+                    counterparty_account_name = "External account"
 
                 elif tx_type == "transfer":
                     template = random.choice(self.TRANSFER_TEMPLATES)
@@ -295,6 +304,8 @@ class Command(BaseCommand):
                     name = template[0].format(name=recipient)
                     category = template[1]
                     amount = -Decimal(str(random.randint(*template[2])))
+                    counterparty_name = recipient
+                    counterparty_account_name = "External account"
 
                 else:  # expense
                     expense_type = random.choices(
@@ -319,6 +330,8 @@ class Command(BaseCommand):
                     account=account,
                     name=name,
                     amount=amount,
+                    counterparty_name=counterparty_name,
+                    counterparty_account_name=counterparty_account_name,
                     category=category,
                     date=tx_date,
                     description="Historical transaction",
@@ -347,10 +360,15 @@ class Command(BaseCommand):
                 ("Direct Deposit - Payroll", "income", random.randint(2000, 5000)),
             ]
             tx = random.choice(recent_txs)
+            counterparty_name = company if tx[0].startswith(f"{company} -") else (
+                "Payroll provider" if tx[0] == "Direct Deposit - Payroll" else ""
+            )
             Transaction.objects.create(
                 account=account,
                 name=tx[0],
                 amount=Decimal(str(tx[2])),
+                counterparty_name=counterparty_name,
+                counterparty_account_name="External account" if counterparty_name else "",
                 category=tx[1],
                 date=tx_date,
                 description="Recent transaction",

@@ -15,7 +15,11 @@
         {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.absolute_amount|floatformat:2 }}
       </h2>
       <p class="text-green-100 mt-1">
-        {% if transaction.is_credit %}Received{% else %}Paid{% endif %}
+        {% if transaction.is_credit %}
+          {% if transaction.counterparty_name %}Successfully received payment from {{ transaction.counterparty_name }}{% else %}Received{% endif %}
+        {% else %}
+          {% if transaction.counterparty_name %}Payment sent to {{ transaction.counterparty_name }}{% else %}Paid{% endif %}
+        {% endif %}
       </p>
     </div>
 
