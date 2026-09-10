@@ -171,6 +171,20 @@
             </div>
             {% endif %}
             {% endwith %}
+            <div class="hidden sm:block text-right mr-1">
+              <p class="text-[10px] uppercase tracking-wider text-gray-400">Balance</p>
+              <div class="flex items-center gap-1">
+                <span id="header-balance" class="font-semibold text-xs lg:text-sm text-gray-700">
+                  {{ header_balance_currency }} {{ header_balance_display }}
+                </span>
+                <button type="button" onclick="toggleHeaderBalance()" class="p-1 rounded-md text-gray-400 hover:text-green-600 hover:bg-green-50 transition" aria-label="Hide balance" title="Hide balance">
+                  <svg id="header-balance-eye" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/>
+                    <circle cx="12" cy="12" r="2.5" stroke-width="2"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
             <a href="{% url 'settings' %}" class="w-9 h-9 lg:w-10 lg:h-10 rounded-full overflow-hidden flex items-center justify-center hover:opacity-90 transition border-2 border-green-200">
               {% if request.user.profile_picture %}
               <img src="{{ request.user.profile_picture.url }}" alt="Profile" class="w-full h-full object-cover">
@@ -281,6 +295,22 @@ function copyAccountNumber() {
   const copied = document.execCommand('copy');
   input.remove();
   if (copied) showCopied();
+}
+
+function toggleHeaderBalance() {
+  const balance = document.getElementById('header-balance');
+  const button = balance?.nextElementSibling;
+  const eye = document.getElementById('header-balance-eye');
+  if (!balance) return;
+
+  const hidden = balance.dataset.hidden === 'true';
+  balance.textContent = hidden
+    ? '{{ header_balance_currency }} {{ header_balance_display }}'
+    : '••••••••';
+  balance.dataset.hidden = hidden ? 'false' : 'true';
+  button?.setAttribute('aria-label', hidden ? 'Hide balance' : 'Show balance');
+  button?.setAttribute('title', hidden ? 'Hide balance' : 'Show balance');
+  eye?.classList.toggle('opacity-50', !hidden);
 }
 </script>
 {% endblock %}
