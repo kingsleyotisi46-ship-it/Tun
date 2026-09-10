@@ -7,14 +7,14 @@
   <!-- Receipt Card -->
   <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden" id="receipt">
     <!-- Header -->
-    <div class="bg-gradient-to-r from-green-600 to-green-500 text-white p-6 text-center">
-      <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3">
-        <span class="text-4xl">{{ transaction.icon }}</span>
+    <div class="bg-gradient-to-r from-green-600 to-green-500 text-white p-4 text-center">
+      <div class="w-11 h-11 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-2">
+        <span class="text-2xl">{{ transaction.icon }}</span>
       </div>
-      <h2 class="text-2xl font-bold">
+      <h2 class="text-xl font-bold">
         {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.absolute_amount|floatformat:2 }}
       </h2>
-      <p class="text-green-100 mt-1">
+      <p class="text-green-100 mt-0.5 text-sm">
         {% if transaction.is_credit %}
           {% if transaction.counterparty_name %}Successfully received payment from {{ transaction.counterparty_name }}{% else %}Received{% endif %}
         {% else %}
@@ -25,59 +25,59 @@
 
     <!-- Status Badge -->
     <div class="flex justify-center -mt-4">
-      <span class="px-4 py-2 bg-green-100 text-green-700 rounded-full text-sm font-semibold flex items-center gap-2 shadow">
+      <span class="px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-xs font-semibold flex items-center gap-2 shadow">
         ✓ Completed
       </span>
     </div>
 
     <!-- Details -->
-    <div class="p-6 space-y-4">
+    <div class="p-4 space-y-2">
       <!-- Transaction Name -->
-      <div class="text-center pb-4 border-b border-gray-100">
-        <p class="text-xl font-semibold text-gray-800">{{ transaction.name }}</p>
-        <p class="text-gray-500 text-sm mt-1">{{ transaction.get_category_display }}</p>
+      <div class="text-center pb-2 border-b border-gray-100">
+        <p class="text-lg font-semibold text-gray-800">{{ transaction.name }}</p>
+        <p class="text-gray-500 text-xs mt-0.5">{{ transaction.get_category_display }}</p>
       </div>
 
       <!-- Details Grid -->
-      <div class="space-y-3">
-        <div class="flex justify-between py-2">
+      <div class="space-y-1 text-sm">
+        <div class="flex justify-between py-1">
           <span class="text-gray-500">Transaction ID</span>
           <span class="font-mono text-gray-800">#{{ transaction.id|stringformat:"08d" }}</span>
         </div>
-        <div class="flex justify-between py-2">
+        <div class="flex justify-between py-1">
           <span class="text-gray-500">Date & Time</span>
           <span class="text-gray-800">{{ transaction.date|date:"M j, Y" }} at {{ transaction.date|time:"g:i A" }}</span>
         </div>
         {% if transaction.counterparty_name %}
-        <div class="flex justify-between py-2">
+        <div class="flex justify-between py-1">
           <span class="text-gray-500">{% if transaction.is_credit %}Sender{% else %}Recipient{% endif %}</span>
           <span class="text-gray-800 text-right">{{ transaction.counterparty_name }}</span>
         </div>
         {% if transaction.counterparty_account_name %}
-        <div class="flex justify-between py-2">
+        <div class="flex justify-between py-1">
           <span class="text-gray-500">Account</span>
           <span class="text-gray-800 text-right">{{ transaction.counterparty_account_name }}</span>
         </div>
         {% endif %}
-        <div class="flex justify-between py-2">
+        <div class="flex justify-between py-1">
           <span class="text-gray-500">Account Number</span>
           <span class="font-mono text-gray-800">{{ transaction.counterparty_masked_account_number|default:"Not provided" }}</span>
         </div>
         {% else %}
-        <div class="flex justify-between py-2">
+        <div class="flex justify-between py-1">
           <span class="text-gray-500">Account</span>
           <span class="text-gray-800">{{ transaction.account.name }}</span>
         </div>
-        <div class="flex justify-between py-2">
+        <div class="flex justify-between py-1">
           <span class="text-gray-500">Account Number</span>
           <span class="font-mono text-gray-800">{{ transaction.account.masked_number }}</span>
         </div>
         {% endif %}
-        <div class="flex justify-between py-2">
+        <div class="flex justify-between py-1">
           <span class="text-gray-500">Category</span>
           <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-sm">{{ transaction.get_category_display }}</span>
         </div>
-        <div class="flex justify-between py-2">
+        <div class="flex justify-between py-1">
           <span class="text-gray-500">Status</span>
           <span class="text-green-600 font-medium">✓ Completed</span>
         </div>
@@ -90,10 +90,10 @@
       </div>
 
       <!-- Running Balance -->
-      <div class="mt-4 pt-4 border-t border-gray-100">
+      <div class="mt-2 pt-2 border-t border-gray-100">
         <div class="flex justify-between">
           <span class="text-gray-500">Amount</span>
-          <span class="text-xl font-bold {% if transaction.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
+          <span class="text-lg font-bold {% if transaction.is_credit %}text-green-600{% else %}text-gray-800{% endif %}">
             {% if transaction.is_credit %}+{% else %}-{% endif %}${{ transaction.absolute_amount|floatformat:2 }}
           </span>
         </div>
@@ -101,9 +101,9 @@
     </div>
 
     <!-- Footer -->
-    <div class="bg-gray-50 px-6 py-4 text-center border-t border-gray-100">
+    <div class="bg-gray-50 px-4 py-2 text-center border-t border-gray-100">
       <p class="text-xs text-gray-400">Offshore FinTech • Secure Transaction</p>
-      <p class="text-xs text-gray-400 mt-1">Reference: KB{{ transaction.date|date:"Ymd" }}{{ transaction.id|stringformat:"06d" }}</p>
+      <p class="text-[10px] text-gray-400">Reference: KB{{ transaction.date|date:"Ymd" }}{{ transaction.id|stringformat:"06d" }}</p>
     </div>
   </div>
 
