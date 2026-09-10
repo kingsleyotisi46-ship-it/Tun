@@ -24,6 +24,16 @@
   </section>
 
   <section class="bg-white rounded-2xl p-5 lg:p-6 shadow-sm border border-gray-100">
+    <h2 class="text-lg font-semibold text-gray-900">Deposit {{ currency }}</h2>
+    <p class="text-sm text-gray-500 mt-1">Send {{ currency }} to this wallet address from an external wallet.</p>
+    <div class="mt-4 flex items-center gap-2 rounded-xl bg-gray-50 border border-gray-200 p-3">
+      <code id="wallet-address" class="min-w-0 flex-1 break-all text-xs font-mono text-gray-700">{{ wallet.wallet_address }}</code>
+      <button type="button" onclick="copyWalletAddress()" class="shrink-0 rounded-lg bg-white border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100">Copy</button>
+    </div>
+    <p id="wallet-copy-status" class="mt-2 text-xs text-green-600 hidden">Wallet address copied.</p>
+  </section>
+
+  <section class="bg-white rounded-2xl p-5 lg:p-6 shadow-sm border border-gray-100">
     <h2 class="text-lg font-semibold text-gray-900">Withdraw {{ currency }}</h2>
     <p class="text-sm text-gray-500 mt-1">Send this asset to a separate external wallet account.</p>
     <form method="post" class="mt-5 space-y-4">
@@ -52,4 +62,28 @@
     {% endfor %}
   </section>
 </div>
+<script>
+function copyWalletAddress() {
+  const address = document.getElementById('wallet-address')?.textContent.trim();
+  const status = document.getElementById('wallet-copy-status');
+  if (!address) return;
+  const showCopied = () => {
+    status?.classList.remove('hidden');
+    window.setTimeout(() => status?.classList.add('hidden'), 1800);
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(address).then(showCopied).catch(() => {});
+    return;
+  }
+  const input = document.createElement('textarea');
+  input.value = address;
+  input.setAttribute('readonly', '');
+  input.style.position = 'fixed';
+  input.style.opacity = '0';
+  document.body.appendChild(input);
+  input.select();
+  if (document.execCommand('copy')) showCopied();
+  input.remove();
+}
+</script>
 {% endblock %}
