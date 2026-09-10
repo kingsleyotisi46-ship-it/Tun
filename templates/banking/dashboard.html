@@ -398,10 +398,10 @@
         </button>
       </div>
       <div class="mobile-balance-row">
-        <strong id="mobile-dashboard-balance">{{ header_balance_currency }} {{ header_balance_display }}</strong>
+        <strong id="mobile-dashboard-balance">{{ header_balance_currency }}{{ header_balance_display }}</strong>
         <a href="{% url 'deposit_request' %}"><i data-lucide="plus" aria-hidden="true"></i> Add money</a>
       </div>
-      <p class="mobile-earned">Earned today <strong>+{{ header_balance_currency }} 0.00</strong></p>
+      <p class="mobile-earned">Earned today <strong>+{{ header_balance_currency }}0.00</strong></p>
     </section>
 
     <a href="{% url 'withdrawal_request' %}" class="mobile-withdrawal">

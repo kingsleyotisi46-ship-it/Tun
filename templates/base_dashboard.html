@@ -24,6 +24,7 @@
       border: 1px solid #dbe5e1;
       border-radius: 1rem;
       box-shadow: 0 8px 20px rgba(15, 23, 42, .14);
+      padding-bottom: max(.35rem, env(safe-area-inset-bottom));
     }
     .dashboard-mobile-nav a {
       display: flex;
@@ -54,6 +55,16 @@
     iframe[title*="chat" i] {
       bottom: calc(5.75rem + env(safe-area-inset-bottom)) !important;
       z-index: 999 !important;
+    }
+    #sidebar {
+      width: min(19rem, 88vw);
+      box-shadow: 18px 0 40px rgba(15, 23, 42, .24);
+    }
+    #sidebar-overlay {
+      z-index: 2147483050;
+    }
+    #sidebar {
+      z-index: 2147483100;
     }
   }
 </style>
@@ -229,7 +240,7 @@
               <p class="text-[9px] sm:text-[10px] uppercase tracking-wider text-gray-400">Balance</p>
               <div class="flex items-center justify-end gap-0.5 sm:gap-1">
                 <span id="header-balance" class="font-bold text-sm sm:text-base lg:text-lg text-gray-800 truncate">
-                  {{ header_balance_currency }} {{ header_balance_display }}
+                  {{ header_balance_currency }}{{ header_balance_display }}
                 </span>
                 <button type="button" onclick="toggleHeaderBalance()" class="p-1 rounded-md text-gray-400 hover:text-green-600 hover:bg-green-50 transition shrink-0" aria-label="Hide balance" title="Hide balance">
                   <svg id="header-balance-eye" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -377,7 +388,7 @@ function toggleHeaderBalance() {
   if (!balance && !mobileBalance) return;
 
   const hidden = balance?.dataset.hidden === 'true';
-  const visibleText = '{{ header_balance_currency }} {{ header_balance_display }}';
+  const visibleText = '{{ header_balance_currency }}{{ header_balance_display }}';
   if (balance) {
     balance.textContent = hidden ? visibleText : '••••••••';
     balance.dataset.hidden = hidden ? 'false' : 'true';
