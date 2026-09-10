@@ -11,6 +11,7 @@ from decimal import Decimal
 from datetime import timedelta
 import random
 from banking.models import CustomUser, BankAccount
+from banking.account_numbers import generate_unique_account_number
 
 
 class Command(BaseCommand):
@@ -43,7 +44,7 @@ class Command(BaseCommand):
         last_name = name_parts[-1] if len(name_parts) > 1 else ""
 
         # Generate account number
-        account_num = "".join(random.choices("0123456789", k=12))
+        account_num = generate_unique_account_number()
 
         # Create user
         user = CustomUser.objects.create_user(
@@ -67,7 +68,7 @@ class Command(BaseCommand):
         BankAccount.objects.create(
             user=user,
             name="Main Checking",
-            account_number="".join(random.choices("0123456789", k=12)),
+            account_number=account_num,
             account_type="checking",
             balance=balance,
             available=balance,
@@ -79,7 +80,7 @@ class Command(BaseCommand):
         BankAccount.objects.create(
             user=user,
             name="Savings Account",
-            account_number="".join(random.choices("0123456789", k=12)),
+            account_number=generate_unique_account_number(),
             account_type="savings",
             balance=balance * Decimal("0.5"),
             available=balance * Decimal("0.5"),

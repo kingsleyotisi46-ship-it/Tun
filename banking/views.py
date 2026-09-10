@@ -22,6 +22,7 @@ from django.http import HttpResponse, JsonResponse
 from django.core.paginator import Paginator
 from django.urls import reverse
 from functools import wraps
+from banking.account_numbers import generate_unique_account_number
 
 from webauthn import (
     generate_registration_options,
@@ -33,6 +34,7 @@ from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, options_to_
 from webauthn.helpers.structs import (
     AuthenticatorSelectionCriteria,
     PublicKeyCredentialDescriptor,
+    PublicKeyCredentialType,
     ResidentKeyRequirement,
     UserVerificationRequirement,
 )
@@ -269,10 +271,21 @@ def login_view(request):
                 from .email_utils import send_login_otp_email
 
                 try:
-                    send_login_otp_email(user, otp_code, ip)
-                except Exception as e:
-                    # Log error but continue - OTP was created
-                    logger.error(f"Login OTP email send failed for {user.email}: {e}")
+                    email_sent = send_login_otp_email(user, otp_code, ip)
+                except Exception:
+                    logger.exception("Login OTP email send failed for %s", user.email)
+                    email_sent = False
+
+                if not email_sent:
+                    # Do not leave the user on an OTP page when there is no
+                    # deliverable code to verify.
+                    otp.is_used = True
+                    otp.save(update_fields=["is_used"])
+                    form.add_error(
+                        None,
+                        "We couldn't send your verification code. Please try again later.",
+                    )
+                    return render(request, "banking/login.html", {"form": form})
 
                 # Store user ID in session for OTP verification
                 request.session["login_otp_user_id"] = user.id
@@ -342,6 +355,108 @@ def login_verify_otp_view(request):
     )
 
 
+def passkey_login_begin_view(request):
+    """Create a WebAuthn assertion challenge for a user's passkey login."""
+    if request.user.is_authenticated:
+        return JsonResponse({"success": False, "error": "You are already signed in."}, status=400)
+    if request.method != "GET":
+        return JsonResponse({"success": False, "error": "Method not allowed."}, status=405)
+
+    email = (request.GET.get("email") or "").strip().lower()
+    user = CustomUser.objects.filter(
+        username=email,
+        email_verified=True,
+        is_active=True,
+        is_blocked=False,
+    ).first()
+    if not user:
+        return JsonResponse(
+            {"success": False, "error": "Enter your email address and register a passkey first."},
+            status=400,
+        )
+
+    passkeys = list(Passkey.objects.filter(user=user).order_by("created_at"))
+    if not passkeys:
+        return JsonResponse(
+            {"success": False, "error": "No passkey is registered for this account."},
+            status=400,
+        )
+
+    challenge = secrets.token_bytes(32)
+    request.session["webauthn_login_challenge"] = bytes_to_base64url(challenge)
+    request.session["webauthn_login_user_id"] = user.id
+    allow_credentials = [
+        PublicKeyCredentialDescriptor(
+            id=base64url_to_bytes(passkey.credential_id),
+            type=PublicKeyCredentialType.PUBLIC_KEY,
+        )
+        for passkey in passkeys
+    ]
+    options = generate_authentication_options(
+        rp_id=_webauthn_rp_id(request),
+        challenge=challenge,
+        allow_credentials=allow_credentials,
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+    return JsonResponse({"success": True, "options": json.loads(options_to_json(options))})
+
+
+def passkey_login_complete_view(request):
+    """Verify a WebAuthn assertion and sign the user in."""
+    if request.user.is_authenticated:
+        return JsonResponse({"success": False, "error": "You are already signed in."}, status=400)
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "Method not allowed."}, status=405)
+
+    challenge = request.session.get("webauthn_login_challenge")
+    user_id = request.session.get("webauthn_login_user_id")
+    payload = _load_json_body(request)
+    if not challenge or not user_id or not payload:
+        return JsonResponse({"success": False, "error": "Passkey login session expired. Please try again."}, status=400)
+
+    try:
+        user = CustomUser.objects.get(id=user_id, is_active=True, is_blocked=False, email_verified=True)
+    except CustomUser.DoesNotExist:
+        return JsonResponse({"success": False, "error": "Passkey login is unavailable for this account."}, status=400)
+
+    credential_id = payload.get("id")
+    passkey = Passkey.objects.filter(user=user, credential_id=credential_id).first()
+    if not passkey:
+        return JsonResponse({"success": False, "error": "That passkey is not registered to this account."}, status=400)
+
+    try:
+        verified = verify_authentication_response(
+            credential=payload,
+            expected_challenge=base64url_to_bytes(challenge),
+            expected_rp_id=_webauthn_rp_id(request),
+            expected_origin=_webauthn_expected_origins(request),
+            credential_public_key=base64url_to_bytes(passkey.public_key),
+            credential_current_sign_count=passkey.sign_count,
+            require_user_verification=True,
+        )
+    except ValueError as exc:
+        logger.warning("Passkey login failed for %s: %s", user.email, exc)
+        return JsonResponse({"success": False, "error": "Passkey verification failed. Please try again."}, status=400)
+
+    passkey.sign_count = verified.new_sign_count
+    passkey.last_used_at = timezone.now()
+    passkey.save(update_fields=["sign_count", "last_used_at"])
+    request.session.pop("webauthn_login_challenge", None)
+    request.session.pop("webauthn_login_user_id", None)
+
+    login(request, user)
+    device, browser = _get_user_agent_info(request)
+    LoginActivity.objects.create(
+        user=user,
+        ip_address=_get_client_ip(request),
+        device=device,
+        browser=browser,
+        location="Passkey Verified",
+        status="success",
+    )
+    return JsonResponse({"success": True, "redirect_url": reverse("dashboard")})
+
+
 def admin_login_view(request):
     """Separate login page for administrators only."""
     if request.user.is_authenticated:
@@ -389,12 +504,7 @@ def register_view(request):
             user = form.save(commit=False)
             user.username = form.cleaned_data["email"]
             user.set_password(form.cleaned_data["password1"])
-            account_number = "".join(random.choices(string.digits, k=16))
-            while (
-                CustomUser.objects.filter(account_number=account_number).exists()
-                or BankAccount.objects.filter(account_number=account_number).exists()
-            ):
-                account_number = "".join(random.choices(string.digits, k=16))
+            account_number = generate_unique_account_number()
             user.account_number = account_number
             user.email_verified = False
             user.save()
@@ -990,7 +1100,7 @@ def transfer_passkey_assertion_begin_view(request):
     allow_credentials = [
         PublicKeyCredentialDescriptor(
             id=base64url_to_bytes(passkey.credential_id),
-            type="public-key",
+            type=PublicKeyCredentialType.PUBLIC_KEY,
         )
         for passkey in passkeys
     ]
@@ -2532,6 +2642,7 @@ def security_view(request):
     login_history = request.user.login_activities.all()[:20]
     context = {
         "login_history": login_history,
+        "passkeys": request.user.passkeys.all(),
     }
     return render(request, "banking/security.html", context)
 
