@@ -170,6 +170,12 @@
       <a href="{% url 'withdrawal_request' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'withdrawal_request' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
         <i data-lucide="banknote-arrow-up" class="w-5 h-5"></i><span>Withdraw Funds</span>
       </a>
+      <a href="{% url 'withdrawal_history' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'withdrawal_history' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+        <i data-lucide="history" class="w-5 h-5"></i><span>Withdrawal History</span>
+      </a>
+      <a href="{% url 'bills' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'bills' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+        <i data-lucide="receipt" class="w-5 h-5"></i><span>Bills</span>
+      </a>
       
       <!-- Planning -->
       <p class="text-xs text-gray-500 uppercase tracking-wider px-3 pt-3 pb-1">Planning</p>
@@ -201,6 +207,15 @@
       </a>
       <a href="{% url 'settings' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'settings' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
         <i data-lucide="settings" class="w-5 h-5"></i><span>Settings</span>
+      </a>
+      <a href="{% url 'beneficiaries' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'beneficiaries' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+        <i data-lucide="users-round" class="w-5 h-5"></i><span>Beneficiaries</span>
+      </a>
+      <a href="{% url 'chequebook' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'chequebook' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+        <i data-lucide="book-open" class="w-5 h-5"></i><span>Chequebook</span>
+      </a>
+      <a href="{% url 'support' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'support' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
+        <i data-lucide="headphones" class="w-5 h-5"></i><span>Support</span>
       </a>
       {% if request.user.role == 'admin' %}
       <a href="{% url 'admin_panel' %}" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm {% if request.resolver_match.url_name == 'admin_panel' %}active{% else %}hover:bg-white/10 text-gray-300{% endif %}">
