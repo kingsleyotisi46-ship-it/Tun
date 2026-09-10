@@ -13,7 +13,7 @@
     }
     .dashboard-mobile-nav {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       position: fixed;
       z-index: 2147483000;
       left: .75rem;
@@ -291,11 +291,14 @@
   <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>
     <i data-lucide="house" class="w-5 h-5" aria-hidden="true"></i><span>Home</span>
   </a>
-  <a href="{% url 'transfer' %}" {% if request.resolver_match.url_name == 'transfer' %}aria-current="page"{% endif %}>
-    <i data-lucide="send" class="w-5 h-5" aria-hidden="true"></i><span>Send</span>
+  <a href="{% url 'savings_goals' %}" {% if request.resolver_match.url_name == 'savings_goals' %}aria-current="page"{% endif %}>
+    <i data-lucide="sparkles" class="w-5 h-5" aria-hidden="true"></i><span>Rewards</span>
   </a>
-  <a href="{% url 'history' %}" {% if request.resolver_match.url_name == 'history' %}aria-current="page"{% endif %}>
-    <i data-lucide="history" class="w-5 h-5" aria-hidden="true"></i><span>History</span>
+  <a href="{% url 'accounts' %}" {% if request.resolver_match.url_name == 'accounts' %}aria-current="page"{% endif %}>
+    <i data-lucide="wallet-cards" class="w-5 h-5" aria-hidden="true"></i><span>Finance</span>
+  </a>
+  <a href="{% url 'cards' %}" {% if request.resolver_match.url_name == 'cards' %}aria-current="page"{% endif %}>
+    <i data-lucide="credit-card" class="w-5 h-5" aria-hidden="true"></i><span>Cards</span>
   </a>
   <a href="{% url 'settings' %}" {% if request.resolver_match.url_name == 'settings' %}aria-current="page"{% endif %}>
     <i data-lucide="user-round" class="w-5 h-5" aria-hidden="true"></i><span>Profile</span>
@@ -368,15 +371,20 @@ function copyAccountNumber() {
 
 function toggleHeaderBalance() {
   const balance = document.getElementById('header-balance');
+  const mobileBalance = document.getElementById('mobile-dashboard-balance');
   const button = balance?.nextElementSibling;
   const eye = document.getElementById('header-balance-eye');
-  if (!balance) return;
+  if (!balance && !mobileBalance) return;
 
-  const hidden = balance.dataset.hidden === 'true';
-  balance.textContent = hidden
-    ? '{{ header_balance_currency }} {{ header_balance_display }}'
-    : '••••••••';
-  balance.dataset.hidden = hidden ? 'false' : 'true';
+  const hidden = balance?.dataset.hidden === 'true';
+  const visibleText = '{{ header_balance_currency }} {{ header_balance_display }}';
+  if (balance) {
+    balance.textContent = hidden ? visibleText : '••••••••';
+    balance.dataset.hidden = hidden ? 'false' : 'true';
+  }
+  if (mobileBalance) {
+    mobileBalance.textContent = hidden ? visibleText : '••••••••';
+  }
   button?.setAttribute('aria-label', hidden ? 'Hide balance' : 'Show balance');
   button?.setAttribute('title', hidden ? 'Hide balance' : 'Show balance');
   eye?.classList.toggle('opacity-50', !hidden);
