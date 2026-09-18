@@ -92,32 +92,6 @@
       </button>
     </form>
   </div>
-  {% else %}
-
-  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-    <div class="flex items-center justify-between gap-4 mb-4">
-      <div>
-        <h3 class="text-lg font-semibold text-gray-800">Passkeys</h3>
-        <p class="text-sm text-gray-500">Use a passkey to approve transfers without a one-time email code.</p>
-      </div>
-      <button type="button" id="register-passkey-button" class="px-5 py-2.5 bg-green-600 text-white rounded-xl font-medium hover:bg-green-700 transition">
-        Register Passkey
-      </button>
-    </div>
-    {% if passkeys %}
-    <div class="space-y-2">
-      {% for passkey in passkeys %}
-      <div class="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
-        <span class="text-sm font-medium text-gray-700">{{ passkey.name|default:"Passkey" }}</span>
-        <span class="text-xs text-gray-500">Created {{ passkey.created_at|date:"M j, Y" }}</span>
-      </div>
-      {% endfor %}
-    </div>
-    {% else %}
-    <p class="text-sm text-gray-500 mt-2">No passkeys registered yet.</p>
-    {% endif %}
-  </div>
-
   <!-- Account Status Banner -->
   {% if not request.user.is_verified %}
   <div class="flex items-start gap-4 bg-yellow-50 border border-yellow-300 rounded-2xl p-5">

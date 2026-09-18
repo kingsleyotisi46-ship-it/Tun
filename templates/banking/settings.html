@@ -18,15 +18,22 @@
     <h1>{{ request.user.display_name }}</h1>
   </section>
   <section class="mobile-profile-card">
-    <div class="mobile-profile-row"><b>OPay Account Number</b><span>{{ request.user.account_number }} <button type="button" onclick="copyProfileAccount()" aria-label="Copy account number"><i data-lucide="copy" aria-hidden="true"></i></button></span></div>
+    <div class="mobile-profile-row"><b>Account Number</b><span id="account-display">**** <button type="button" onclick="toggleAccountVisibility()" aria-label="Show account number" id="account-toggle"><i data-lucide="eye" aria-hidden="true"></i></button></span></div>
     <div class="mobile-profile-row"><b>Account Tier</b><span class="mobile-tier"><i data-lucide="award" aria-hidden="true"></i>{% with account=request.user.bank_accounts.all|first %}{% if account.tier %}{{ account.tier.name }}{% else %}Standard{% endif %}{% endwith %}<i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
   </section>
   <section class="mobile-profile-card mobile-personal-card">
     <div class="mobile-profile-row"><b>Full Name</b><span>{{ request.user.get_full_name|default:"Not provided" }}</span></div>
     <div class="mobile-profile-row"><b>Mobile Number</b><span>{{ request.user.phone|default:"Not provided" }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
     <div class="mobile-profile-row"><b>Nickname</b><span>{{ request.user.first_name|default:request.user.username }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
-    <div class="mobile-profile-row"><b>Gender</b><span>Not provided</span></div>
-    <div class="mobile-profile-row"><b>Date of birth</b><span>{% if request.user.date_of_birth %}{{ request.user.date_of_birth|date:"Y-m-d" }}{% else %}Not provided{% endif %}</span></div>
+    <div class="mobile-profile-row"><b>Gender</b><span>
+      <select form="mobile-profile-form" name="gender" style="border:none;background:transparent;color:#8b8f92;font-size:.82rem;text-align:right;">
+        <option value="">Select...</option>
+        <option value="M">Male</option>
+        <option value="F">Female</option>
+        <option value="O">Other</option>
+      </select>
+    </span></div>
+    <div class="mobile-profile-row"><b>Date of birth</b><span>{% if request.user.date_of_birth %}{{ request.user.date_of_birth|date:"M d, Y" }}{% else %}Not set{% endif %} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
     <div class="mobile-profile-row"><b>Email</b><span>{{ request.user.email }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
     <div class="mobile-profile-row"><b>Address</b><span>{{ request.user.address|default:"Not provided" }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
   </section>
@@ -37,15 +44,15 @@
     </div>
     <i data-lucide="wallet-cards" aria-hidden="true"></i>
   </section>
-  <section class="mobile-profile-tools" aria-label="Daily Fundz tools">
+  <section class="mobile-profile-tools" aria-label="Account tools">
     <a href="{% url 'history' %}"><span><i data-lucide="receipt-text" aria-hidden="true"></i></span><b>Transactions</b><small>View activity</small></a>
     <a href="{% url 'accounts' %}"><span><i data-lucide="gauge" aria-hidden="true"></i></span><b>Account Limits</b><small>Manage limits</small></a>
     <a href="{% url 'security' %}"><span><i data-lucide="shield-check" aria-hidden="true"></i></span><b>Security Center</b><small>Protect account</small></a>
     <a href="{% url 'loans' %}"><span><i data-lucide="landmark" aria-hidden="true"></i></span><b>My Loan</b><small>Loan services</small></a>
     <a href="{% url 'cards' %}"><span><i data-lucide="credit-card" aria-hidden="true"></i></span><b>Bank Card</b><small>Manage cards</small></a>
     <a href="{% url 'accounts' %}"><span><i data-lucide="wallet-cards" aria-hidden="true"></i></span><b>Bank Account</b><small>View accounts</small></a>
-    <a href="{% url 'bills' %}"><span><i data-lucide="briefcase" aria-hidden="true"></i></span><b>My BizPayment</b><small>Pay bills</small></a>
-    <a href="{% url 'support' %}"><span><i data-lucide="phone-call" aria-hidden="true"></i></span><b>OJunior USSD</b><small>Get assistance</small></a>
+    <a href="{% url 'bills' %}"><span><i data-lucide="briefcase" aria-hidden="true"></i></span><b>Bill Payments</b><small>Pay utility bills</small></a>
+    <a href="{% url 'support' %}"><span><i data-lucide="phone-call" aria-hidden="true"></i></span><b>Support</b><small>Get assistance</small></a>
   </section>
   <a href="{% url 'savings_goals' %}" class="mobile-profile-earn">
     <span class="mobile-profile-earn-icon"><i data-lucide="gift" aria-hidden="true"></i></span>
@@ -104,8 +111,82 @@
 }
 </style>
 <script>
+let accountNumberVisible = false;
+
+function toggleAccountVisibility() {
+  const display = document.getElementById('account-display');
+  const toggle = document.getElementById('account-toggle');
+  const accountNum = '{{ request.user.account_number|escapejs }}';
+  
+  if (accountNumberVisible) {
+    display.innerHTML = '**** <button type="button" onclick="toggleAccountVisibility()" aria-label="Show account number" id="account-toggle"><i data-lucide="eye" aria-hidden="true"></i></button>';
+    accountNumberVisible = false;
+  } else {
+    display.innerHTML = accountNum + ' <button type="button" onclick="copyProfileAccount()" aria-label="Copy account number"><i data-lucide="copy" aria-hidden="true"></i></button> <button type="button" onclick="toggleAccountVisibility()"><i data-lucide="eye-off" aria-hidden="true"></i></button>';
+    accountNumberVisible = true;
+  }
+  // Reinitialize lucide icons
+  if (typeof lucide !== 'undefined') {
+    lucide.createIcons();
+  }
+}
+
 function copyProfileAccount() {
   navigator.clipboard.writeText('{{ request.user.account_number|escapejs }}');
+  alert('Account number copied to clipboard!');
+}
+
+function checkPasswordStrength() {
+  const password = document.getElementById('new_password').value;
+  const strengthDiv = document.getElementById('password-strength');
+  const strengthBar = document.getElementById('strength-bar');
+  const strengthText = document.getElementById('strength-text');
+  
+  if (!password) {
+    strengthDiv.style.display = 'none';
+    return;
+  }
+  
+  strengthDiv.style.display = 'block';
+  
+  let strength = 0;
+  const patterns = {
+    lowercase: /[a-z]/,
+    uppercase: /[A-Z]/,
+    numbers: /\d/,
+    special: /[!@#$%^&*]/,
+    length8: /.{8,}/
+  };
+  
+  for (let key in patterns) {
+    if (patterns[key].test(password)) strength++;
+  }
+  
+  let percentage = (strength / 5) * 100;
+  let color = '';
+  let text = '';
+  
+  if (strength <= 1) {
+    color = '#ef4444';
+    text = 'Weak';
+  } else if (strength <= 2) {
+    color = '#f97316';
+    text = 'Fair';
+  } else if (strength <= 3) {
+    color = '#eab308';
+    text = 'Good';
+  } else if (strength <= 4) {
+    color = '#84cc16';
+    text = 'Strong';
+  } else {
+    color = '#22c55e';
+    text = 'Very Strong';
+  }
+  
+  strengthBar.style.width = percentage + '%';
+  strengthBar.style.backgroundColor = color;
+  strengthText.textContent = text;
+  strengthText.style.color = color;
 }
 </script>
 <div class="max-w-3xl mx-auto space-y-6">
@@ -146,11 +227,11 @@ function copyProfileAccount() {
           </span>
           {% elif request.user.is_verified %}
           <span class="inline-flex items-center gap-1 mt-2 px-3 py-1 bg-green-100 text-green-700 text-xs rounded-full font-semibold">
-            ✅ Verified Account
+            ✅ KYC Verified
           </span>
           {% else %}
           <span class="inline-flex items-center gap-1 mt-2 px-3 py-1 bg-yellow-100 text-yellow-700 text-xs rounded-full font-semibold">
-            ⏳ Pending Verification
+            ⏳ Pending KYC Verification
           </span>
           {% endif %}
           <div class="mt-2 flex items-center gap-3">
@@ -210,7 +291,16 @@ function copyProfileAccount() {
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-2">New Password</label>
-        <input type="password" name="new_password" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500" placeholder="••••••••">
+        <input type="password" name="new_password" id="new_password" required onkeyup="checkPasswordStrength()" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500" placeholder="••••••••">
+        <div id="password-strength" style="display:none;" class="mt-2">
+          <div class="flex items-center gap-2">
+            <div class="flex-1 h-1 bg-gray-200 rounded-full">
+              <div id="strength-bar" class="h-1 rounded-full transition-all" style="width:0%"></div>
+            </div>
+            <span id="strength-text" class="text-xs font-semibold">Weak</span>
+          </div>
+        </div>
+        <p class="text-xs text-gray-400 mt-2">• At least 8 characters • Mix of uppercase, lowercase, numbers</p>
       </div>
       <button type="submit" class="w-full bg-gray-900 text-white py-3 rounded-xl font-semibold hover:bg-gray-800 transition">Change Password</button>
     </form>
