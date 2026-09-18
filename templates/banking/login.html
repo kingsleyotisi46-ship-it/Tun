@@ -91,8 +91,9 @@
           <div class="relative flex justify-center"><span class="bg-white px-3 text-sm text-gray-400">or</span></div>
         </div>
         <button type="button" id="passkey-login-button" class="w-full border border-gray-300 text-gray-700 py-4 rounded-xl font-semibold hover:bg-gray-50 transition">
-          Sign in with a passkey
+          Sign in with passkey
         </button>
+        <p class="text-center text-xs text-gray-500 mt-2">Use your fingerprint, face, or device unlock (email optional)</p>
         <p id="passkey-login-error" class="hidden text-red-600 text-sm text-center mt-3"></p>
 
         <p class="text-center text-gray-500 text-sm mt-6">
@@ -142,17 +143,16 @@
       return;
     }
     const email = emailInput?.value.trim();
-    if (!email) {
-      error.textContent = 'Enter your email address first.';
-      error.classList.remove('hidden');
-      emailInput?.focus();
-      return;
+    // Email is now optional - allows discovery-based passkey login
+    let url = `{% url "passkey_login_begin" %}`;
+    if (email) {
+      url += `?email=${encodeURIComponent(email)}`;
     }
 
     button.disabled = true;
     button.textContent = 'Checking passkey...';
     try {
-      const begin = await fetch(`{% url "passkey_login_begin" %}?email=${encodeURIComponent(email)}`, {
+      const begin = await fetch(url, {
         credentials: 'same-origin',
       });
       const challenge = await begin.json();
