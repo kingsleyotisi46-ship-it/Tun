@@ -363,28 +363,44 @@ def passkey_login_begin_view(request):
         return JsonResponse({"success": False, "error": "Method not allowed."}, status=405)
 
     email = (request.GET.get("email") or "").strip().lower()
-    user = CustomUser.objects.filter(
-        username=email,
-        email_verified=True,
-        is_active=True,
-        is_blocked=False,
-    ).first()
-    if not user:
-        return JsonResponse(
-            {"success": False, "error": "Enter your email address and register a passkey first."},
-            status=400,
-        )
-
-    passkeys = list(Passkey.objects.filter(user=user).order_by("created_at"))
-    if not passkeys:
-        return JsonResponse(
-            {"success": False, "error": "No passkey is registered for this account."},
-            status=400,
-        )
+    
+    # Email is now optional - allows discovery-based login
+    user = None
+    passkeys = []
+    
+    if email:
+        # Traditional flow: email provided, look up user's passkeys
+        user = CustomUser.objects.filter(
+            username=email,
+            email_verified=True,
+            is_active=True,
+            is_blocked=False,
+        ).first()
+        if not user:
+            return JsonResponse(
+                {"success": False, "error": "Enter your email address and register a passkey first."},
+                status=400,
+            )
+        passkeys = list(Passkey.objects.filter(user=user).order_by("created_at"))
+        if not passkeys:
+            return JsonResponse(
+                {"success": False, "error": "No passkey is registered for this account."},
+                status=400,
+            )
+    else:
+        # Discovery flow: no email provided, allow any valid passkey (user will be identified after assertion)
+        # Get all passkeys from active users (this is safe because we verify the assertion signature)
+        passkeys = list(Passkey.objects.filter(user__is_active=True, user__is_blocked=False, user__email_verified=True).order_by("created_at"))
+        if not passkeys:
+            return JsonResponse(
+                {"success": False, "error": "No passkeys are registered. Please sign in with email and password first."},
+                status=400,
+            )
 
     challenge = secrets.token_bytes(32)
     request.session["webauthn_login_challenge"] = bytes_to_base64url(challenge)
-    request.session["webauthn_login_user_id"] = user.id
+    if user:
+        request.session["webauthn_login_user_id"] = user.id
     allow_credentials = [
         PublicKeyCredentialDescriptor(
             id=base64url_to_bytes(passkey.credential_id),
@@ -411,18 +427,25 @@ def passkey_login_complete_view(request):
     challenge = request.session.get("webauthn_login_challenge")
     user_id = request.session.get("webauthn_login_user_id")
     payload = _load_json_body(request)
-    if not challenge or not user_id or not payload:
+    if not challenge or not payload:
         return JsonResponse({"success": False, "error": "Passkey login session expired. Please try again."}, status=400)
 
-    try:
-        user = CustomUser.objects.get(id=user_id, is_active=True, is_blocked=False, email_verified=True)
-    except CustomUser.DoesNotExist:
-        return JsonResponse({"success": False, "error": "Passkey login is unavailable for this account."}, status=400)
-
     credential_id = payload.get("id")
-    passkey = Passkey.objects.filter(user=user, credential_id=credential_id).first()
+    
+    # Try to find the passkey by credential_id
+    passkey = Passkey.objects.select_related('user').filter(credential_id=credential_id).first()
     if not passkey:
-        return JsonResponse({"success": False, "error": "That passkey is not registered to this account."}, status=400)
+        return JsonResponse({"success": False, "error": "That passkey is not registered. Please register a passkey first."}, status=400)
+    
+    user = passkey.user
+    
+    # If user_id was set in session (email-based flow), verify it matches
+    if user_id and user.id != user_id:
+        return JsonResponse({"success": False, "error": "Passkey does not match the email provided."}, status=400)
+    
+    # Verify user is still active
+    if not (user.is_active and not user.is_blocked and user.email_verified):
+        return JsonResponse({"success": False, "error": "This account is not eligible for passkey login."}, status=400)
 
     try:
         verified = verify_authentication_response(
