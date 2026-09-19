@@ -1,21 +1,16 @@
 // Offshore Bank Service Worker
-const CACHE_NAME = 'offshorebank-v1';
-const OFFLINE_URL = '/offline/';
+const CACHE_NAME = 'offshorefintech-v2';
 
 // Assets to cache immediately
 const PRECACHE_ASSETS = [
   '/',
   '/login/',
-  '/static/manifest.json',
+  '/static/manifest.json'
 ];
 
 // Install event - cache core assets
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS);
-    })
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS)));
   self.skipWaiting();
 });
 
@@ -42,8 +37,9 @@ self.addEventListener('fetch', (event) => {
   if (!event.request.url.startsWith(self.location.origin)) return;
   
   // Skip API/admin requests
-  if (event.request.url.includes('/admin') || 
-      event.request.url.includes('/api/')) return;
+  if (event.request.url.includes('/admin') ||
+      event.request.url.includes('/api/') ||
+      event.request.url.includes('/dashboard/')) return;
 
   event.respondWith(
     fetch(event.request)
@@ -62,10 +58,6 @@ self.addEventListener('fetch', (event) => {
         return caches.match(event.request).then((cachedResponse) => {
           if (cachedResponse) {
             return cachedResponse;
-          }
-          // Return offline page for navigation requests
-          if (event.request.mode === 'navigate') {
-            return caches.match(OFFLINE_URL);
           }
           return new Response('Offline', { status: 503 });
         });

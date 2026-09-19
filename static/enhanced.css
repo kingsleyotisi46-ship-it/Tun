@@ -1,10 +1,5 @@
 /* Mobile-Responsive and Enhanced UI Styles */
 
-/* Smooth animations */
-* {
-    transition: all 0.3s ease;
-}
-
 /* Mobile-first responsive utilities */
 @media (max-width: 1023px) {
     html, body {

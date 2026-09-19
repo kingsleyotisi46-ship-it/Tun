@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.db import transaction
 from .models import (
     CustomUser,
     BankAccount,
@@ -81,6 +82,36 @@ class TransferAdmin(admin.ModelAdmin):
 class LoanAdmin(admin.ModelAdmin):
     list_display = ["user", "loan_type", "amount", "outstanding_balance", "status"]
     list_filter = ["loan_type", "status"]
+    search_fields = ["user__username", "user__email", "purpose"]
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        previous_status = None
+        if change:
+            previous_status = Loan.objects.select_for_update().get(pk=obj.pk).status
+
+        if obj.status == "approved" and previous_status == "pending":
+            if not obj.disbursement_account_id:
+                self.message_user(
+                    request,
+                    "A disbursement account is required before approving this loan.",
+                    level="error",
+                )
+                return
+
+            account = BankAccount.objects.select_for_update().get(pk=obj.disbursement_account_id)
+            account.balance += obj.amount
+            account.available += obj.amount
+            account.save(update_fields=["balance", "available"])
+            Transaction.objects.create(
+                account=account,
+                name=f"{obj.get_loan_type_display()} Disbursement",
+                amount=obj.amount,
+                category="income",
+            )
+            obj.status = "active"
+
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(Beneficiary)

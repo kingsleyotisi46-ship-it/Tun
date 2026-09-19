@@ -432,10 +432,10 @@
         <strong>Hi, {{ request.user.first_name|default:request.user.display_name }}</strong>
       </div>
       <div class="mobile-home-header-actions">
-        <button type="button" onclick="if(window.Tawk_API) Tawk_API.maximize()" aria-label="Open support">
+        <button type="button" onclick="if(window.Tawk_API) Tawk_API.maximize(); else window.location.href='{% url 'support' %}'" aria-label="Open support">
           <i data-lucide="headphones" aria-hidden="true"></i>
         </button>
-        <button type="button" onclick="document.documentElement.requestFullscreen?.()" aria-label="Open fullscreen">
+        <button type="button" onclick="if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {})" aria-label="Open fullscreen">
           <i data-lucide="maximize-2" aria-hidden="true"></i>
         </button>
         <a href="{% url 'notifications' %}" aria-label="Notifications">
@@ -460,7 +460,7 @@
     </section>
 
     <a href="{% url 'withdrawal_request' %}" class="mobile-withdrawal">
-      <span><i data-lucide="circle-check" aria-hidden="true"></i> Spend &amp; Save Withdrawal</span>
+      <span><i data-lucide="circle-check" aria-hidden="true"></i> Withdraw funds</span>
       <span>Transactions <i data-lucide="arrow-right" aria-hidden="true"></i></span>
     </a>
 
@@ -471,8 +471,8 @@
     </a>
 
     <section class="mobile-quick-card">
-      <a href="{% url 'transfer' %}"><span><i data-lucide="user-round" aria-hidden="true"></i></span><b>To user</b></a>
-      <a href="{% url 'transfer' %}"><span><i data-lucide="landmark" aria-hidden="true"></i></span><b>To bank</b></a>
+      <a href="{% url 'transfer' %}?destination=user"><span><i data-lucide="user-round" aria-hidden="true"></i></span><b>Send to user</b></a>
+      <a href="{% url 'transfer' %}?destination=bank"><span><i data-lucide="landmark" aria-hidden="true"></i></span><b>Send to bank</b></a>
       <a href="{% url 'savings_goals' %}"><span><i data-lucide="piggy-bank" aria-hidden="true"></i></span><b>Save</b></a>
       <a href="{% url 'loans' %}"><span><i data-lucide="banknote" aria-hidden="true"></i></span><b>Loan</b></a>
     </section>
@@ -485,7 +485,7 @@
       <a href="{% url 'savings_goals' %}"><span><i data-lucide="piggy-bank" aria-hidden="true"></i></span><b>Savings</b></a>
       <a href="{% url 'withdrawal_request' %}"><span><i data-lucide="banknote-arrow-up" aria-hidden="true"></i></span><b>Withdraw</b></a>
       <a href="{% url 'statement' %}"><span><i data-lucide="file-text" aria-hidden="true"></i></span><b>Statements</b></a>
-      <a href="{% url 'history' %}"><span><i data-lucide="grid-2x2" aria-hidden="true"></i></span><b>More</b></a>
+      <a href="{% url 'history' %}"><span><i data-lucide="grid-2x2" aria-hidden="true"></i></span><b>Transaction history</b></a>
     </section>
 
     <section class="mobile-crypto-card" aria-label="Crypto wallets">

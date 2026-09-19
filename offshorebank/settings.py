@@ -137,14 +137,19 @@ if not DEBUG:
     if RENDER_EXTERNAL_HOSTNAME:
         ALLOWED_HOSTS = list(set(ALLOWED_HOSTS + [RENDER_EXTERNAL_HOSTNAME]))
 
-    # Trust both Render hostname and custom domains
-    CSRF_TRUSTED_ORIGINS = [
+    # Trust the Render hostname and configured custom domains.
+    default_csrf_origins = [
         "https://offshorebank.onrender.com",
         "https://offshorefintech-bbyd.onrender.com",
         "https://offshorefintech.com",
         "https://www.offshorefintech.com",
         "https://offshorebank.us",
         "https://www.offshorebank.us",
+    ]
+    CSRF_TRUSTED_ORIGINS = [
+        origin.strip().rstrip("/")
+        for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", " ".join(default_csrf_origins)).split()
+        if origin.strip()
     ]
     CSRF_FAILURE_VIEW = "banking.views.csrf_failure_view"
 

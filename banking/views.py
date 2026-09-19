@@ -710,7 +710,10 @@ def accounts_view(request):
 @block_if_blocked
 def transfer_view(request):
     accounts = request.user.bank_accounts.filter(status="active")
-    account_numbers = list(accounts.values_list("account_number", flat=True))
+    destination = request.GET.get("destination", "user")
+    if destination not in {"user", "bank"}:
+        destination = "user"
+    account_numbers = list(request.user.bank_accounts.values_list("account_number", flat=True))
     outgoing_transfers = list(
         Transfer.objects.filter(from_account__user=request.user).select_related("from_account")
     )
@@ -801,7 +804,7 @@ def transfer_view(request):
                         to_bank = ben.bank_name
                         to_acc_num = ben.account_number
                     else:
-                        to_name = request.POST.get("to_name", "Unknown Recipient")
+                        to_name = request.POST.get("to_name", "").strip()
                         to_bank = request.POST.get("to_bank", "")
                         to_acc_num = request.POST.get("to_account_number", "")
                         recipient = _find_internal_recipient(to_acc_num, exclude_user=request.user)
@@ -811,58 +814,70 @@ def transfer_view(request):
                             to_account_id = recipient.id
                             transfer_type = "internal"
 
-                # Ensure any match against an internal account number is treated as an internal transfer,
-                # even if the user manually types the name or the form is otherwise ambiguous.
-                if not transfer_type == "own" and to_acc_num:
-                    recipient = _find_internal_recipient(to_acc_num, exclude_user=request.user)
-                    if recipient and recipient.id != from_account.id:
-                        to_name = recipient.user.get_full_name() or recipient.user.email
-                        to_bank = "Offshore FinTech"
-                        to_account_id = recipient.id
-                        transfer_type = "internal"
-
-                # Generate OTP for verification
-                otp_code = "".join(random.choices(string.digits, k=6))
-                expires_at = timezone.now() + timedelta(minutes=10)
-
-                # Invalidate any existing OTPs
-                TransferOTP.objects.filter(user=request.user, is_used=False).update(is_used=True)
-
-                # Create new OTP
-                otp_record = TransferOTP.objects.create(
-                    user=request.user,
-                    otp=otp_code,
-                    transfer_data={
-                        "transfer_type": transfer_type,
-                        "from_account_id": from_account.id,
-                        "to_account_id": to_account_id,
-                        "amount": str(amount),
-                        "to_name": to_name,
-                        "to_bank": to_bank,
-                        "to_account_number": to_acc_num,
-                        "note": note,
-                    },
-                    expires_at=expires_at,
-                )
-
-                if passkeys:
-                    messages.info(request, "🔐 Approve this transfer with your passkey. Email verification is available as a fallback.")
+                recipient_is_valid = transfer_type == "own"
+                if transfer_type != "own" and not to_acc_num:
+                    messages.error(request, "Recipient account number is required.")
+                elif transfer_type != "own" and not to_name:
+                    messages.error(request, "Recipient name is required.")
+                elif transfer_type != "own" and not to_bank:
+                    messages.error(request, "Recipient bank is required.")
                 else:
-                    _send_transfer_otp_email(request, otp_code, from_account, amount, to_name, to_bank)
+                    recipient_is_valid = True
+                    # Ensure any match against an internal account number is treated as an internal transfer,
+                    # even if the user manually types the name or the form is otherwise ambiguous.
+                    if not transfer_type == "own" and to_acc_num:
+                        recipient = _find_internal_recipient(to_acc_num, exclude_user=request.user)
+                        if recipient and recipient.id != from_account.id:
+                            to_name = recipient.user.get_full_name() or recipient.user.email
+                            to_bank = "Offshore FinTech"
+                            to_account_id = recipient.id
+                            transfer_type = "internal"
 
-                request.session["pending_otp_id"] = otp_record.id
+                if recipient_is_valid:
+                    # Generate OTP for verification
+                    otp_code = "".join(random.choices(string.digits, k=6))
+                    expires_at = timezone.now() + timedelta(minutes=10)
 
-                context = {
-                    "accounts": accounts,
-                    "recent_transfers": recent_transfers,
-                    "beneficiaries": beneficiaries,
-                    "passkeys": passkeys,
-                    "pending_otp": otp_record,
-                    "otp_data": otp_record.transfer_data,
-                }
-                return render(request, "banking/transfer.html", context)
+                    # Invalidate any existing OTPs
+                    TransferOTP.objects.filter(user=request.user, is_used=False).update(is_used=True)
 
-        except (ValueError, InvalidOperation, Exception):
+                    # Create new OTP
+                    otp_record = TransferOTP.objects.create(
+                        user=request.user,
+                        otp=otp_code,
+                        transfer_data={
+                            "transfer_type": transfer_type,
+                            "from_account_id": from_account.id,
+                            "to_account_id": to_account_id,
+                            "amount": str(amount),
+                            "to_name": to_name,
+                            "to_bank": to_bank,
+                            "to_account_number": to_acc_num,
+                            "note": note,
+                        },
+                        expires_at=expires_at,
+                    )
+
+                    if passkeys:
+                        messages.info(request, "🔐 Approve this transfer with your passkey. Email verification is available as a fallback.")
+                    else:
+                        _send_transfer_otp_email(request, otp_code, from_account, amount, to_name, to_bank)
+
+                    request.session["pending_otp_id"] = otp_record.id
+
+                    context = {
+                        "accounts": accounts,
+                        "recent_transfers": recent_transfers,
+                        "beneficiaries": beneficiaries,
+                        "passkeys": passkeys,
+                        "pending_otp": otp_record,
+                        "otp_data": otp_record.transfer_data,
+                        "destination": destination,
+                    }
+                    response = render(request, "banking/transfer.html", context)
+                    return response
+
+        except (ValueError, InvalidOperation):
             messages.error(request, "Transfer failed. Please try again.")
 
     context = {
@@ -872,6 +887,7 @@ def transfer_view(request):
         "passkeys": passkeys,
         "pending_otp": pending_otp,
         "otp_data": otp_data,
+        "destination": destination,
     }
     return render(request, "banking/transfer.html", context)
 
@@ -2101,18 +2117,6 @@ def loans_view(request):
                     status="pending",
                     next_payment_date=date.today() + timedelta(days=30),
                 )
-                if account:
-                    account.balance += amount
-                    account.available += amount
-                    account.save()
-                    loan.status = "active"
-                    loan.save()
-                    Transaction.objects.create(
-                        account=account,
-                        name=f"{loan.get_loan_type_display()} Disbursement",
-                        amount=amount,
-                        category="income",
-                    )
                 Notification.objects.create(
                     user=request.user,
                     title="Loan Application Received",
@@ -2123,7 +2127,11 @@ def loans_view(request):
 
                 notify_admin_loan_application(loan)
                 send_loan_application_email(loan)
-                messages.success(request, f"Loan application submitted! ${amount:,.2f} disbursed to your account.")
+                messages.success(
+                    request,
+                    f"Loan application submitted for ${amount:,.2f}. "
+                    "It will remain pending until an administrator reviews it.",
+                )
             except Exception:
                 logger.exception("Loan application failed during loan application")
                 messages.error(request, "Loan application failed. Please try again.")
