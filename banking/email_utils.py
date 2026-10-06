@@ -149,7 +149,7 @@ def send_verification_email(user, verification_link):
 
 Hello {user.get_full_name() or user.email},
 
-Thank you for registering with Offshore FinTech. Please verify your email address by clicking the link below:
+Thank you for registering with Offshore FinTech. Open the link below, then confirm on the page to verify your email address:
 
 {verification_link}
 

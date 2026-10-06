@@ -529,17 +529,11 @@ def register_view(request):
             user.set_password(form.cleaned_data["password1"])
             account_number = generate_unique_account_number()
             user.account_number = account_number
+            # Do not activate or provision a banking account until ownership of
+            # the submitted email address has been confirmed.
+            user.is_active = False
             user.email_verified = False
             user.save()
-            BankAccount.objects.create(
-                user=user,
-                name="Main Checking",
-                account_number=account_number,
-                account_type="checking",
-                balance=Decimal("0.00"),
-                available=Decimal("0.00"),
-                interest_rate=Decimal("0.01"),
-            )
             Notification.objects.create(
                 user=user,
                 title="Welcome to Offshore FinTech!",
@@ -566,14 +560,6 @@ def register_view(request):
             except Exception as e:
                 logger.error(f"Registration verification email failed for {user.email}: {e}")
 
-            # Notify administrators without ever sharing the user's password.
-            from .email_utils import notify_admin_new_registration
-
-            try:
-                notify_admin_new_registration(user)
-            except Exception as e:
-                logger.error(f"Failed to send admin notification for {user.email}: {e}")
-
             messages.success(request, "✅ Account created! Please check your email for a verification link.")
             return render(
                 request,
@@ -582,12 +568,6 @@ def register_view(request):
                     "form": RegisterForm(),
                     "verification_link": True,
                     "registered_email": user.email,
-                    "trustpilot_invitation": {
-                        "recipientEmail": user.email,
-                        "recipientName": user.get_full_name(),
-                        "referenceId": user.account_number,
-                        "source": "InvitationScript",
-                    },
                 },
             )
     else:
@@ -2478,11 +2458,39 @@ def verify_email_view(request, token):
             messages.error(request, "This verification link has expired or already been used.")
             return redirect("login")
 
+        if request.method != "POST":
+            return render(
+                request,
+                "banking/verify_email_confirm.html",
+                {"token": token, "email": verification.user.email},
+            )
+
         user = verification.user
         user.email_verified = True
+        user.is_active = True
         user.save()
         verification.is_used = True
         verification.save()
+
+        BankAccount.objects.get_or_create(
+            user=user,
+            account_number=user.account_number,
+            defaults={
+                "name": "Main Checking",
+                "account_type": "checking",
+                "balance": Decimal("0.00"),
+                "available": Decimal("0.00"),
+                "interest_rate": Decimal("0.01"),
+            },
+        )
+
+        # Notify administrators only after the email address has been proven.
+        from .email_utils import notify_admin_new_registration
+
+        try:
+            notify_admin_new_registration(user)
+        except Exception as e:
+            logger.error(f"Failed to send admin notification for {user.email}: {e}")
 
         Notification.objects.create(
             user=user,

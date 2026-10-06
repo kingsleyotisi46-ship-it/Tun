@@ -77,7 +77,10 @@ class RegisterForm(forms.ModelForm):
         if p1 and p2 and p1 != p2:
             raise forms.ValidationError("Passwords do not match.")
         email = cleaned_data.get("email")
-        if email and CustomUser.objects.filter(username=email).exists():
+        if email:
+            email = email.strip().lower()
+            cleaned_data["email"] = email
+        if email and CustomUser.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("An account with this email already exists.")
         return cleaned_data
 

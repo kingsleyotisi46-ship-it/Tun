@@ -22,6 +22,7 @@ from banking.models import (
     Transfer,
     TransferOTP,
     KYCDocument,
+    EmailVerificationToken,
 )
 
 User = get_user_model()
@@ -72,6 +73,48 @@ class TestAuthenticationViews:
     def test_register_page_loads(self, client):
         response = client.get(reverse('register'))
         assert response.status_code == 200
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        ADMIN_EMAIL="admin@example.com",
+    )
+    def test_registration_does_not_provision_account_before_email_verification(self, client, mailoutbox):
+        response = client.post(
+            reverse("register"),
+            {
+                "first_name": "New",
+                "last_name": "User",
+                "email": "new.user@example.com",
+                "password1": "StrongPass123!",
+                "password2": "StrongPass123!",
+            },
+        )
+
+        assert response.status_code == 200
+        user = User.objects.get(email="new.user@example.com")
+        assert not user.is_active
+        assert not user.email_verified
+        assert not BankAccount.objects.filter(user=user).exists()
+        assert len(mailoutbox) == 1
+
+        verify_url = reverse(
+            "verify_email",
+            kwargs={"token": EmailVerificationToken.objects.get(user=user).token},
+        )
+        response = client.get(verify_url)
+        assert response.status_code == 200
+        user.refresh_from_db()
+        assert not user.is_active
+        assert not user.email_verified
+        assert not BankAccount.objects.filter(user=user).exists()
+
+        client.post(verify_url)
+
+        user.refresh_from_db()
+        assert user.is_active
+        assert user.email_verified
+        assert BankAccount.objects.filter(user=user, account_number=user.account_number).exists()
+        assert len(mailoutbox) == 2
     
     def test_login_with_valid_credentials(self, client, user):
         response = client.post(reverse('login'), {
