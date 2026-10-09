@@ -127,6 +127,13 @@ def _get_client_ip(request):
     return request.META.get("REMOTE_ADDR", "127.0.0.1")
 
 
+def _decode_passkey_value(value):
+    """Decode base64url data stored as bytes in the Passkey binary fields."""
+    if isinstance(value, bytes):
+        value = value.decode("ascii")
+    return base64url_to_bytes(value)
+
+
 def _get_user_agent_info(request):
     ua = request.META.get("HTTP_USER_AGENT", "")
     if "Mobile" in ua or "Android" in ua:
@@ -403,7 +410,7 @@ def passkey_login_begin_view(request):
         request.session["webauthn_login_user_id"] = user.id
     allow_credentials = [
         PublicKeyCredentialDescriptor(
-            id=base64url_to_bytes(passkey.credential_id),
+            id=_decode_passkey_value(passkey.credential_id),
             type=PublicKeyCredentialType.PUBLIC_KEY,
         )
         for passkey in passkeys
@@ -431,9 +438,13 @@ def passkey_login_complete_view(request):
         return JsonResponse({"success": False, "error": "Passkey login session expired. Please try again."}, status=400)
 
     credential_id = payload.get("id")
-    
+    if not isinstance(credential_id, str) or not credential_id:
+        return JsonResponse({"success": False, "error": "No credential identifier supplied."}, status=400)
+
     # Try to find the passkey by credential_id
-    passkey = Passkey.objects.select_related('user').filter(credential_id=credential_id).first()
+    passkey = Passkey.objects.select_related("user").filter(
+        credential_id=credential_id.encode("ascii")
+    ).first()
     if not passkey:
         return JsonResponse({"success": False, "error": "That passkey is not registered. Please register a passkey first."}, status=400)
     
@@ -453,7 +464,7 @@ def passkey_login_complete_view(request):
             expected_challenge=base64url_to_bytes(challenge),
             expected_rp_id=_webauthn_rp_id(request),
             expected_origin=_webauthn_expected_origins(request),
-            credential_public_key=base64url_to_bytes(passkey.public_key),
+            credential_public_key=_decode_passkey_value(passkey.public_key),
             credential_current_sign_count=passkey.sign_count,
             require_user_verification=True,
         )
@@ -1087,8 +1098,8 @@ def passkey_registration_complete_view(request):
         logger.warning("Passkey registration failed for %s: %s", request.user.email, exc)
         return JsonResponse({"success": False, "error": "Passkey registration failed. Please try again."}, status=400)
 
-    credential_id = bytes_to_base64url(verified.credential_id)
-    public_key = bytes_to_base64url(verified.credential_public_key)
+    credential_id = bytes_to_base64url(verified.credential_id).encode("ascii")
+    public_key = bytes_to_base64url(verified.credential_public_key).encode("ascii")
     passkey, created = Passkey.objects.get_or_create(
         user=request.user,
         credential_id=credential_id,
@@ -1128,7 +1139,7 @@ def transfer_passkey_assertion_begin_view(request):
     request.session["webauthn_assertion_challenge"] = bytes_to_base64url(challenge)
     allow_credentials = [
         PublicKeyCredentialDescriptor(
-            id=base64url_to_bytes(passkey.credential_id),
+            id=_decode_passkey_value(passkey.credential_id),
             type=PublicKeyCredentialType.PUBLIC_KEY,
         )
         for passkey in passkeys
@@ -1168,7 +1179,10 @@ def transfer_passkey_assertion_complete_view(request):
     if not credential_id:
         return JsonResponse({"success": False, "error": "No credential identifier supplied."}, status=400)
 
-    passkey = Passkey.objects.filter(user=request.user, credential_id=credential_id).first()
+    passkey = Passkey.objects.filter(
+        user=request.user,
+        credential_id=credential_id.encode("ascii"),
+    ).first()
     if not passkey:
         return JsonResponse({"success": False, "error": "That passkey is not registered to this account."}, status=400)
 
@@ -1178,7 +1192,7 @@ def transfer_passkey_assertion_complete_view(request):
             expected_challenge=base64url_to_bytes(challenge),
             expected_rp_id=_webauthn_rp_id(request),
             expected_origin=_webauthn_expected_origins(request),
-            credential_public_key=base64url_to_bytes(passkey.public_key),
+            credential_public_key=_decode_passkey_value(passkey.public_key),
             credential_current_sign_count=passkey.sign_count,
             require_user_verification=True,
         )

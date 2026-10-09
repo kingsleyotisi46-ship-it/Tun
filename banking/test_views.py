@@ -1,6 +1,8 @@
 """
 Unit tests for banking views
 """
+import json
+import re
 import pytest
 from unittest.mock import patch
 from decimal import Decimal
@@ -24,7 +26,9 @@ from banking.models import (
     KYCDocument,
     EmailVerificationToken,
     LoginOTP,
+    Passkey,
 )
+from webauthn.helpers import bytes_to_base64url
 
 User = get_user_model()
 
@@ -140,7 +144,75 @@ class TestAuthenticationViews:
         assert response.url == reverse("login_verify_otp")
         assert LoginOTP.objects.get(user=user).ip_address == "203.0.113.7"
         assert len(mailoutbox) == 1
-    
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_otp_login_completes_to_dashboard(self, client, user, mailoutbox):
+        user.email_verified = True
+        user.save(update_fields=["email_verified"])
+
+        response = client.post(
+            reverse("login"),
+            {"email": user.email, "password": "TestPass123!"},
+            HTTP_X_FORWARDED_FOR="203.0.113.7, 10.0.0.1",
+        )
+
+        assert response.status_code == 302
+        assert response.url == reverse("login_verify_otp")
+        assert len(mailoutbox) == 1
+        otp_match = re.search(r"verification code is: (\d{6})", mailoutbox[0].body)
+        assert otp_match
+
+        response = client.post(reverse("login_verify_otp"), {"otp": otp_match.group(1)})
+
+        assert response.status_code == 302
+        assert response.url == reverse("dashboard")
+        assert client.get(reverse("dashboard")).status_code == 200
+
+    def test_passkey_login_completes_to_dashboard(self, client, user):
+        user.email_verified = True
+        user.save(update_fields=["email_verified"])
+        credential_id = bytes_to_base64url(b"test-credential-id")
+        public_key = bytes_to_base64url(b"test-public-key")
+        passkey = Passkey.objects.create(
+            user=user,
+            credential_id=credential_id.encode("ascii"),
+            public_key=public_key.encode("ascii"),
+        )
+
+        begin_response = client.get(reverse("passkey_login_begin"), {"email": user.email})
+
+        assert begin_response.status_code == 200
+        options = begin_response.json()["options"]
+        assert options["allowCredentials"][0]["id"] == credential_id
+
+        with patch(
+            "banking.views.verify_authentication_response",
+            return_value=type("VerifiedAssertion", (), {"new_sign_count": 1})(),
+        ) as verify_assertion:
+            response = client.post(
+                reverse("passkey_login_complete"),
+                data=json.dumps(
+                    {
+                        "id": credential_id,
+                        "type": "public-key",
+                        "response": {
+                            "clientDataJSON": "dGVzdA",
+                            "authenticatorData": "dGVzdA",
+                            "signature": "dGVzdA",
+                            "userHandle": None,
+                        },
+                    }
+                ),
+                content_type="application/json",
+            )
+
+        assert response.status_code == 200
+        assert response.json() == {"success": True, "redirect_url": reverse("dashboard")}
+        assert verify_assertion.call_args.kwargs["credential_public_key"] == b"test-public-key"
+        passkey.refresh_from_db()
+        assert passkey.sign_count == 1
+        assert client.get(reverse("dashboard")).status_code == 200
+
     def test_login_with_invalid_credentials(self, client):
         response = client.post(reverse('login'), {
             'email': 'wrong@example.com',
