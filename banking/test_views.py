@@ -23,6 +23,7 @@ from banking.models import (
     TransferOTP,
     KYCDocument,
     EmailVerificationToken,
+    LoginOTP,
 )
 
 User = get_user_model()
@@ -123,6 +124,22 @@ class TestAuthenticationViews:
         })
         # Should redirect to dashboard or OTP page
         assert response.status_code in [200, 302]
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_login_uses_first_forwarded_ip_when_proxy_header_has_no_space(self, client, user, mailoutbox):
+        user.email_verified = True
+        user.save(update_fields=["email_verified"])
+
+        response = client.post(
+            reverse("login"),
+            {"email": "testuser@example.com", "password": "TestPass123!"},
+            HTTP_X_FORWARDED_FOR="203.0.113.7,203.0.113.7",
+        )
+
+        assert response.status_code == 302
+        assert response.url == reverse("login_verify_otp")
+        assert LoginOTP.objects.get(user=user).ip_address == "203.0.113.7"
+        assert len(mailoutbox) == 1
     
     def test_login_with_invalid_credentials(self, client):
         response = client.post(reverse('login'), {
