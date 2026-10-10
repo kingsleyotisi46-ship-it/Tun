@@ -41,7 +41,9 @@ def backfill_transaction_counterparties(apps, schema_editor):
             if candidates:
                 transfer = min(candidates, key=lambda item: abs(item.date - transaction.date))
                 sender = transfer.from_account
-                transaction.counterparty_name = sender.user.get_full_name() or sender.user.email
+                transaction.counterparty_name = (
+                    f"{sender.user.first_name} {sender.user.last_name}".strip() or sender.user.email
+                )
                 transaction.counterparty_account_number = sender.account_number
                 transaction.counterparty_account_name = sender.name
 

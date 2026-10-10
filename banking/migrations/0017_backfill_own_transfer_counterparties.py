@@ -31,7 +31,9 @@ def backfill_own_transfer_counterparties(apps, schema_editor):
             continue
 
         recipient = incoming.account
-        owner_name = recipient.user.get_full_name() or recipient.user.email
+        owner_name = (
+            f"{recipient.user.first_name} {recipient.user.last_name}".strip() or recipient.user.email
+        )
         transaction.counterparty_name = owner_name
         transaction.counterparty_account_name = recipient.name
         transaction.counterparty_account_number = recipient.account_number
