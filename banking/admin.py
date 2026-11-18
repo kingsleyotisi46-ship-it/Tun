@@ -1,6 +1,10 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.db import transaction
+from .forms import AdminEmailAuthenticationForm
+
+# Use email address instead of username on the built-in Django Admin login.
+admin.site.login_form = AdminEmailAuthenticationForm
 from .models import (
     CustomUser,
     BankAccount,
