@@ -11,8 +11,9 @@ DEBUG = os.environ.get("DEBUG", "True") == "True"
 
 ALLOWED_HOSTS = os.environ.get(
     "ALLOWED_HOSTS",
-    "localhost 127.0.0.1 0.0.0.0 10.1.0.127 testserver .offshorefintech.com .offshorebank.us",
+    "localhost 127.0.0.1 0.0.0.0 10.1.0.127 testserver .offshorefintech.com .offshorebank.us app.offshorebank.us",
 ).split()
+ALLOWED_HOSTS = list(dict.fromkeys(ALLOWED_HOSTS + ["app.offshorebank.us", "offshorebank.us"]))
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -151,6 +152,9 @@ if not DEBUG:
         for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", " ".join(default_csrf_origins)).split()
         if origin.strip()
     ]
+    CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+        CSRF_TRUSTED_ORIGINS + ["https://app.offshorebank.us", "https://offshorebank.us"]
+    ))
     CSRF_FAILURE_VIEW = "banking.views.csrf_failure_view"
 
     # Render terminates TLS at the edge and forwards as HTTP internally.
