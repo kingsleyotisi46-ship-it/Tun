@@ -494,7 +494,7 @@ def passkey_login_complete_view(request):
 def admin_login_view(request):
     """Separate login page for administrators only."""
     if request.user.is_authenticated:
-        if request.user.role == "admin":
+        if request.user.is_staff or request.user.is_superuser or request.user.role == "admin":
             return redirect("admin_panel")
         return redirect("dashboard")
 
@@ -507,7 +507,7 @@ def admin_login_view(request):
                 password=form.cleaned_data["password"],
             )
             if user:
-                if user.role != "admin":
+                if not (user.is_staff or user.is_superuser or user.role == "admin"):
                     form.add_error(None, "Access denied. This login is for administrators only.")
                 else:
                     device, browser = _get_user_agent_info(request)
@@ -1473,7 +1473,7 @@ def settings_view(request):
 
 @login_required
 def admin_panel_view(request):
-    if request.user.role != "admin":
+    if not (request.user.is_staff or request.user.is_superuser or request.user.role == "admin"):
         messages.error(request, "Access denied. Please use the admin login.")
         return redirect("admin_login")
 
@@ -1601,24 +1601,34 @@ def admin_panel_view(request):
             new_balance_str = request.POST.get("new_balance", "0")
             try:
                 new_balance = Decimal(new_balance_str)
-                if new_balance < 0:
-                    messages.error(request, "Balance cannot be negative.")
+                if not new_balance.is_finite() or new_balance < 0:
+                    messages.error(request, "Enter a valid non-negative balance.")
                     return redirect("admin_panel")
-                account = get_object_or_404(BankAccount, id=account_id)
-                old_balance = account.balance
-                account.balance = new_balance
-                account.available = new_balance
-                account.save()
-                # Create transaction record for audit
-                Transaction.objects.create(
-                    account=account,
-                    name="Admin Balance Adjustment",
-                    amount=new_balance - old_balance,
-                    category="admin",
-                    description=f"Balance adjusted by admin from ${old_balance} to ${new_balance}",
-                )
+                with db_transaction.atomic():
+                    account = get_object_or_404(
+                        BankAccount.objects.select_for_update(), id=account_id
+                    )
+                    old_balance = account.balance
+                    delta = new_balance - old_balance
+                    new_available = account.available + delta
+                    if new_available < 0:
+                        messages.error(
+                            request,
+                            "The new balance cannot be lower than funds currently on hold.",
+                        )
+                        return redirect("admin_panel")
+                    account.balance = new_balance
+                    account.available = new_available
+                    account.save(update_fields=["balance", "available"])
+                    Transaction.objects.create(
+                        account=account,
+                        name="Admin Balance Adjustment",
+                        amount=delta,
+                        category="admin",
+                        description=f"Balance adjusted by admin from {old_balance} to {new_balance}",
+                    )
                 messages.success(request, f"Balance updated for account {account.account_number}.")
-            except (ValueError, InvalidOperation):
+            except (TypeError, ValueError, InvalidOperation):
                 messages.error(request, "Invalid balance amount provided.")
             return redirect("admin_panel")
 
@@ -1626,33 +1636,39 @@ def admin_panel_view(request):
             account_number = request.POST.get("recipient_account_number", "").strip()
             amount_str = request.POST.get("amount", "0")
             note = request.POST.get("note", "").strip()
+            sender_name = request.POST.get("sender_name", "").strip()[:120] or request.user.display_name
             try:
                 amount = Decimal(amount_str)
-                recipient_account = _find_internal_recipient(account_number)
-                if not recipient_account:
-                    messages.error(request, "No active user account matches that account number.")
-                    return redirect("admin_panel")
-                if amount <= 0:
+                if not amount.is_finite() or amount <= 0:
                     messages.error(request, "Amount must be greater than zero.")
+                    return redirect("admin_panel")
+                matched_account = _find_internal_recipient(account_number)
+                if not matched_account:
+                    messages.error(request, "No active user account matches that account number.")
                     return redirect("admin_panel")
 
                 with db_transaction.atomic():
+                    recipient_account = (
+                        BankAccount.objects.select_for_update()
+                        .select_related("user")
+                        .get(pk=matched_account.pk)
+                    )
                     recipient_account.balance += amount
                     recipient_account.available += amount
                     recipient_account.save(update_fields=["balance", "available"])
                     Transaction.objects.create(
                         account=recipient_account,
-                        name="Admin Credit",
+                        name=f"Credit from {sender_name}",
                         amount=amount,
                         category="admin",
-                        description=note or f"Credit issued by administrator {request.user.display_name}.",
+                        description=note or f"Virtual credit issued by administrator {request.user.display_name}.",
                     )
                     Notification.objects.create(
                         user=recipient_account.user,
                         title="Funds Added by Administrator",
                         message=(
                             f"{recipient_account.currency_symbol}{amount:,.2f} was added to your "
-                            f"{recipient_account.name} account by an administrator."
+                            f"{recipient_account.name} account. Sender: {sender_name}."
                         ),
                         notification_type="transaction",
                     )
@@ -1661,37 +1677,53 @@ def admin_panel_view(request):
                     f"{recipient_account.currency_symbol}{amount:,.2f} sent to "
                     f"{recipient_account.user.display_name} ({recipient_account.account_number}).",
                 )
-            except (ValueError, InvalidOperation):
+            except (TypeError, ValueError, InvalidOperation):
                 messages.error(request, "Enter a valid amount.")
+            except BankAccount.DoesNotExist:
+                messages.error(request, "The recipient account is no longer available.")
             return redirect("admin_panel")
 
         elif action == "add_transaction":
             account_id = request.POST.get("account_id")
             tx_name = request.POST.get("tx_name", "").strip()
             tx_amount_str = request.POST.get("tx_amount", "0")
-            tx_type = request.POST.get("tx_type", "credit")  # 'credit' or 'debit'
+            tx_type = request.POST.get("tx_type", "credit")
             tx_category = request.POST.get("tx_category", "admin")
-            tx_description = request.POST.get("tx_description", "")
+            tx_description = request.POST.get("tx_description", "").strip()
             try:
-                account = get_object_or_404(BankAccount, id=account_id)
-                amount = abs(Decimal(tx_amount_str))
-                if tx_type == "debit":
-                    amount = -amount
-                Transaction.objects.create(
-                    account=account,
-                    name=tx_name or ("Admin Credit" if tx_type == "credit" else "Admin Debit"),
-                    amount=amount,
-                    category=tx_category,
-                    description=tx_description,
+                amount = Decimal(tx_amount_str)
+                if not amount.is_finite() or amount <= 0:
+                    messages.error(request, "Enter an amount greater than zero.")
+                    return redirect("admin_panel")
+                if tx_type not in {"credit", "debit"}:
+                    messages.error(request, "Select a valid transaction type.")
+                    return redirect("admin_panel")
+
+                with db_transaction.atomic():
+                    account = get_object_or_404(
+                        BankAccount.objects.select_for_update(), id=account_id
+                    )
+                    signed_amount = amount if tx_type == "credit" else -amount
+                    if signed_amount < 0 and amount > account.available:
+                        messages.error(request, "Debit exceeds the account's available balance.")
+                        return redirect("admin_panel")
+                    account.balance += signed_amount
+                    account.available += signed_amount
+                    account.save(update_fields=["balance", "available"])
+                    Transaction.objects.create(
+                        account=account,
+                        name=tx_name or ("Admin Credit" if tx_type == "credit" else "Admin Debit"),
+                        amount=signed_amount,
+                        category=tx_category,
+                        description=tx_description,
+                    )
+                sign = "+" if signed_amount > 0 else "-"
+                messages.success(
+                    request,
+                    f"Transaction {sign}${amount:,.2f} added to {account.name}.",
                 )
-                # Update account balance
-                account.balance += amount
-                account.available += amount
-                account.save()
-                sign = "+" if amount > 0 else ""
-                messages.success(request, f"Transaction {sign}${abs(amount):, .2f} added to {account.name}.")
-            except Exception as e:
-                messages.error(request, f"Failed to add transaction: {e}")
+            except (TypeError, ValueError, InvalidOperation):
+                messages.error(request, "Enter a valid transaction amount.")
             return redirect("admin_panel")
 
         elif action == "toggle_verify_status":
@@ -1704,6 +1736,14 @@ def admin_panel_view(request):
                 user.save(update_fields=["is_verified", "kyc_status"])
                 messages.success(request, f"User {user.email} has been unverified.")
             else:
+                submitted_types = set(user.kyc_documents.values_list("document_type", flat=True))
+                missing_types = set(REQUIRED_KYC_DOCUMENT_TYPES) - submitted_types
+                if missing_types:
+                    messages.error(
+                        request,
+                        "KYC cannot be approved until all required documents have been submitted.",
+                    )
+                    return redirect("admin_panel")
                 reviewed_at = timezone.now()
                 user.kyc_status = "verified"
                 user.kyc_verified_at = reviewed_at
@@ -1820,184 +1860,6 @@ def admin_panel_view(request):
             messages.success(request, f'{created} random account entr{"y" if created == 1 else "ies"} generated.')
             return redirect("admin_panel")
 
-        elif action == "delete_user":
-            user_id = request.POST.get("user_id")
-            user = get_object_or_404(CustomUser, id=user_id)
-            email = user.email
-            user.delete()
-            messages.success(request, f"User {email} deleted successfully.")
-            return redirect("admin_panel")
-
-        elif action == "generate_history":
-            user_id = request.POST.get("user_id")
-            years = int(request.POST.get("history_years", 4))
-            company = request.POST.get("company_name", "Elite Wealth Capital").strip()
-            density = request.POST.get("density", "normal")
-
-            user = get_object_or_404(CustomUser, id=user_id)
-            accounts = user.bank_accounts.all()
-
-            if not accounts.exists():
-                messages.error(request, f"User {user.email} has no bank accounts.")
-                return redirect("admin_panel")
-
-            # Transaction templates
-            INCOME_SOURCES = [
-                ("Salary Deposit", "income", (2500, 8000)),
-                ("Direct Deposit - Payroll", "income", (2000, 6000)),
-                ("Wire Transfer Received", "income", (500, 15000)),
-                ("ACH Credit", "income", (100, 5000)),
-                ("Dividend Payment", "income", (50, 500)),
-                ("Interest Credit", "income", (5, 100)),
-                ("Cashback Reward", "income", (5, 50)),
-            ]
-            EXPENSES = [
-                ("Amazon.com", "shopping", (15, 300)),
-                ("Walmart", "shopping", (30, 200)),
-                ("Starbucks", "food", (5, 25)),
-                ("Uber Eats", "food", (15, 60)),
-                ("Uber", "transport", (10, 50)),
-                ("Shell Gas", "transport", (30, 80)),
-                ("Electric Company", "bills", (80, 250)),
-                ("Internet Bill", "bills", (60, 120)),
-                ("Netflix", "bills", (15, 25)),
-                ("Rent Payment", "bills", (1000, 3000)),
-                ("CVS Pharmacy", "health", (10, 100)),
-                ("AMC Theaters", "entertainment", (15, 50)),
-            ]
-            RECIPIENTS = ["John Smith", "Maria Garcia", "James Johnson", "Sarah Williams", "Michael Brown"]
-
-            # Density settings
-            weekly_range = {"light": (2, 4), "normal": (5, 10), "heavy": (10, 20)}.get(density, (5, 10))
-
-            end_date = timezone.now()
-            start_date = end_date - timedelta(days=years * 365)
-
-            # Update user join date
-            if user.date_joined > start_date:
-                user.date_joined = start_date - timedelta(days=random.randint(1, 30))
-                user.save()
-
-            total_created = 0
-            current_date = start_date
-
-            while current_date < end_date:
-                week_end = current_date + timedelta(days=7)
-                num_tx = random.randint(*weekly_range)
-
-                for _ in range(num_tx):
-                    tx_date = current_date + timedelta(
-                        days=random.randint(0, 6), hours=random.randint(6, 22), minutes=random.randint(0, 59)
-                    )
-                    if tx_date > end_date:
-                        break
-
-                    account = random.choice(list(accounts))
-                    tx_type = random.choices(
-                        ["income", "expense", "company_in", "company_out", "transfer"],
-                        weights=[15, 50, 10, 10, 15],
-                        k=1,
-                    )[0]
-
-                    if tx_type == "income":
-                        tpl = random.choice(INCOME_SOURCES)
-                        name, category = tpl[0], tpl[1]
-                        amount = Decimal(str(random.randint(*tpl[2])))
-                    elif tx_type == "company_in":
-                        name = random.choice(
-                            [
-                                f"{company} - Investment Return",
-                                f"{company} - Dividend Payment",
-                                f"{company} - Bonus Payout",
-                                f"{company} - Profit Share",
-                                f"Wire from {company}",
-                            ]
-                        )
-                        category, amount = "income", Decimal(str(random.randint(500, 25000)))
-                    elif tx_type == "company_out":
-                        name = random.choice(
-                            [
-                                f"Investment - {company}",
-                                f"Transfer to {company}",
-                                f"Payment to {company}",
-                                f"{company} - Service Fee",
-                            ]
-                        )
-                        category, amount = "transfer", -Decimal(str(random.randint(100, 10000)))
-                    elif tx_type == "transfer":
-                        recipient = random.choice(RECIPIENTS)
-                        name = f"Transfer to {recipient}"
-                        category, amount = "transfer", -Decimal(str(random.randint(50, 2000)))
-                    else:
-                        tpl = random.choice(EXPENSES)
-                        name, category = tpl[0], tpl[1]
-                        amount = -Decimal(str(random.randint(*tpl[2])))
-
-                    Transaction.objects.create(
-                        account=account,
-                        name=name,
-                        amount=amount,
-                        category=category,
-                        date=tx_date,
-                        description="Generated history",
-                    )
-                    total_created += 1
-
-                current_date = week_end
-
-            messages.success(
-                request, f"Generated {total_created} transactions for {user.display_name} spanning {years} years."
-            )
-            return redirect("admin_panel")
-
-        elif action == "add_crypto":
-            user_id = request.POST.get("user_id")
-            currency = request.POST.get("crypto_currency", "USDT")
-            amount_str = request.POST.get("crypto_amount", "0")
-            wallet_address = request.POST.get("wallet_address", "").strip()
-            tx_note = request.POST.get("crypto_note", "").strip()
-
-            try:
-                user = get_object_or_404(CustomUser, id=user_id)
-                amount = Decimal(amount_str)
-
-                if amount <= 0:
-                    messages.error(request, "Amount must be greater than zero.")
-                    return redirect("admin_panel")
-
-                # Get or create the wallet
-                wallet, created = CryptoWallet.objects.get_or_create(
-                    user=user,
-                    currency=currency,
-                    defaults={
-                        "wallet_address": wallet_address
-                        or f"{currency.lower()}_"
-                        + "".join(random.choices(string.ascii_lowercase + string.digits, k=32))
-                    },
-                )
-
-                # Update wallet address if provided
-                if wallet_address and not wallet.wallet_address:
-                    wallet.wallet_address = wallet_address
-
-                # Add the amount
-                wallet.balance += amount
-                wallet.save()
-
-                # Create transaction record
-                CryptoTransaction.objects.create(
-                    wallet=wallet,
-                    transaction_type="deposit",
-                    amount=amount,
-                    tx_hash="admin_" + "".join(random.choices(string.ascii_lowercase + string.digits, k=16)),
-                    note=tx_note or f"Admin deposit by {request.user.username}",
-                )
-
-                messages.success(request, f"Added {amount} {currency} to {user.display_name}'s wallet.")
-            except (ValueError, InvalidOperation):
-                messages.error(request, "Invalid crypto amount provided.")
-            return redirect("admin_panel")
-
         elif action == "adjust_crypto":
             wallet_id = request.POST.get("wallet_id")
             new_balance_str = request.POST.get("new_crypto_balance", "0")
@@ -2029,14 +1891,21 @@ def admin_panel_view(request):
                 messages.error(request, "Invalid balance amount provided.")
             return redirect("admin_panel")
 
-    users = CustomUser.objects.filter(role="user").prefetch_related(
-        "bank_accounts", "crypto_wallets", "kyc_documents"
+    users = (
+        CustomUser.objects.filter(role="user", is_staff=False, is_superuser=False)
+        .prefetch_related("bank_accounts", "crypto_wallets", "kyc_documents")
+        .order_by("-date_joined", "-id")
     )
-    kyc_ready_user_ids = {user.id for user in users if user.kyc_documents.exists()}
+    kyc_ready_user_ids = set(
+        users.filter(kyc_documents__isnull=False).values_list("id", flat=True).distinct()
+    )
     total_users = users.count()
     total_accounts = BankAccount.objects.count()
     total_transactions = Transaction.objects.count()
-    total_deposits = Transaction.objects.filter(amount__gt=0).aggregate(total=Sum("amount"))["total"] or 0
+    total_deposits = (
+        DepositRequest.objects.filter(status="approved").aggregate(total=Sum("amount"))["total"]
+        or Decimal("0")
+    )
     total_loans = Loan.objects.filter(status="active").count()
     total_loan_amount = Loan.objects.filter(status="active").aggregate(total=Sum("outstanding_balance"))["total"] or 0
     fake_accounts = FakeAccount.objects.select_related("created_by").order_by("account_name")
@@ -3065,7 +2934,7 @@ def admin_required(view_func):
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect("login")
-        if not request.user.is_staff and not request.user.is_superuser:
+        if not (request.user.is_staff or request.user.is_superuser or request.user.role == "admin"):
             messages.error(request, "⛔ Access denied. Admin privileges required.")
             return redirect("dashboard")
         return view_func(request, *args, **kwargs)
@@ -3522,6 +3391,12 @@ def admin_verify_kyc_view(request, user_id):
         admin_notes = request.POST.get("admin_notes", "").strip()
 
         if action == "approve":
+            if not has_all_required_documents:
+                messages.error(
+                    request,
+                    "KYC cannot be approved until all required documents have been submitted.",
+                )
+                return redirect("admin_verify_kyc", user_id=user.id)
             documents.update(
                 status="approved",
                 reviewed_at=timezone.now(),
