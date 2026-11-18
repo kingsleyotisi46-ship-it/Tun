@@ -1729,6 +1729,14 @@ def admin_panel_view(request):
                 user.save(update_fields=["is_verified", "kyc_status"])
                 messages.success(request, f"User {user.email} has been unverified.")
             else:
+                submitted_types = set(user.kyc_documents.values_list("document_type", flat=True))
+                missing_types = set(REQUIRED_KYC_DOCUMENT_TYPES) - submitted_types
+                if missing_types:
+                    messages.error(
+                        request,
+                        "KYC cannot be approved until all required documents have been submitted.",
+                    )
+                    return redirect("admin_panel")
                 reviewed_at = timezone.now()
                 user.kyc_status = "verified"
                 user.kyc_verified_at = reviewed_at
@@ -3376,6 +3384,12 @@ def admin_verify_kyc_view(request, user_id):
         admin_notes = request.POST.get("admin_notes", "").strip()
 
         if action == "approve":
+            if not has_all_required_documents:
+                messages.error(
+                    request,
+                    "KYC cannot be approved until all required documents have been submitted.",
+                )
+                return redirect("admin_verify_kyc", user_id=user.id)
             documents.update(
                 status="approved",
                 reviewed_at=timezone.now(),
