@@ -146,7 +146,6 @@
           <span class="flex items-center gap-1.5"><span class="w-7 h-7 bg-red-100 rounded-lg flex items-center justify-center">🚫</span> Block User</span>
           <span class="flex items-center gap-1.5"><span class="w-7 h-7 bg-amber-100 rounded-lg flex items-center justify-center">⏸️</span> Deactivate</span>
           <span class="flex items-center gap-1.5"><span class="w-7 h-7 bg-purple-100 rounded-lg flex items-center justify-center">📝</span> Add Transaction</span>
-          <span class="flex items-center gap-1.5"><span class="w-7 h-7 bg-red-100 rounded-lg flex items-center justify-center">🗑️</span> Delete User</span>
         </div>
       </div>
 
@@ -257,12 +256,6 @@
                   <!-- Transaction -->
                   <button onclick="openTxModal({{ u.id }}, '{{ u.display_name|escapejs }}')" 
                     class="w-8 h-8 flex items-center justify-center text-purple-600 hover:bg-purple-50 rounded-lg transition" title="Add Transaction">📝</button>
-                  <!-- Delete -->
-                  <form method="POST" class="inline" onsubmit="return confirm('Delete {{ u.display_name|escapejs }}? This cannot be undone.');">{% csrf_token %}
-                    <input type="hidden" name="action" value="delete_user">
-                    <input type="hidden" name="user_id" value="{{ u.id }}">
-                    <button type="submit" class="w-8 h-8 flex items-center justify-center text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete User">🗑️</button>
-                  </form>
                 </div>
               </td>
             </tr>
@@ -528,12 +521,16 @@
       <div class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
         <h3 class="text-lg font-semibold text-slate-800">Send Funds to a User</h3>
         <p class="mt-1 text-sm text-slate-600">Enter the user’s registered account number. The recipient name is resolved automatically and the credit is recorded as an administrator credit.</p>
-        <form method="post" class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-4 items-end">
+        <form method="post" class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-5 items-end">
           {% csrf_token %}
           <input type="hidden" name="action" value="send_admin_funds">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1.5">Recipient account number</label>
             <input name="recipient_account_number" required class="w-full px-3 py-2.5 bg-white border border-emerald-200 rounded-xl font-mono" placeholder="Enter exact account number">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Sender name shown to customer</label>
+            <input name="sender_name" maxlength="120" class="w-full px-3 py-2.5 bg-white border border-emerald-200 rounded-xl" placeholder="e.g. Offshore Bank Admin">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1.5">Amount</label>
@@ -568,114 +565,6 @@
         </div>
       </div>
 
-      <!-- History Generator Tool -->
-      <div class="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-6">
-        <div class="flex items-center gap-3 mb-4">
-          <div class="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center text-2xl">📜</div>
-          <div>
-            <h3 class="font-semibold text-lg text-slate-800">Transaction History Generator</h3>
-            <p class="text-sm text-slate-500">Make an account look old with years of realistic transaction history</p>
-          </div>
-        </div>
-        
-        <form method="post" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="generate_history">
-          
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Select User *</label>
-            <select name="user_id" required class="w-full px-3 py-2.5 bg-white border border-amber-200 rounded-xl text-sm focus:ring-2 focus:ring-amber-400">
-              <option value="">Choose user...</option>
-              {% for u in users %}
-              <option value="{{ u.id }}">{{ u.display_name }} ({{ u.email }})</option>
-              {% endfor %}
-            </select>
-          </div>
-          
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Years of History *</label>
-            <select name="history_years" class="w-full px-3 py-2.5 bg-white border border-amber-200 rounded-xl text-sm focus:ring-2 focus:ring-amber-400">
-              <option value="1">1 Year</option>
-              <option value="2">2 Years</option>
-              <option value="3">3 Years</option>
-              <option value="4" selected>4 Years (Since 2021)</option>
-              <option value="5">5 Years</option>
-              <option value="6">6 Years</option>
-            </select>
-          </div>
-          
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Featured Company</label>
-            <input type="text" name="company_name" value="Elite Wealth Capital" 
-              class="w-full px-3 py-2.5 bg-white border border-amber-200 rounded-xl text-sm focus:ring-2 focus:ring-amber-400"
-              placeholder="Company name">
-          </div>
-          
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Transaction Density</label>
-            <select name="density" class="w-full px-3 py-2.5 bg-white border border-amber-200 rounded-xl text-sm focus:ring-2 focus:ring-amber-400">
-              <option value="light">Light (2-4/week)</option>
-              <option value="normal" selected>Normal (5-10/week)</option>
-              <option value="heavy">Heavy (10-20/week)</option>
-            </select>
-          </div>
-          
-          <div>
-            <button type="submit" onclick="return confirm('This will generate hundreds/thousands of transactions. Continue?')"
-              class="w-full px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl font-semibold hover:from-amber-600 hover:to-orange-600 transition shadow-lg shadow-amber-500/30">
-              🚀 Generate History
-            </button>
-          </div>
-        </form>
-        
-        <div class="mt-4 pt-4 border-t border-amber-200">
-          <p class="text-xs text-amber-700 font-medium mb-2">📋 What gets generated:</p>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-amber-600">
-            <span>✓ Salary deposits</span>
-            <span>✓ Bill payments</span>
-            <span>✓ Shopping (Amazon, Walmart)</span>
-            <span>✓ Food (Starbucks, Uber Eats)</span>
-            <span>✓ Transportation (Uber, Gas)</span>
-            <span>✓ Entertainment (Netflix, etc)</span>
-            <span>✓ Transfers to/from people</span>
-            <span>✓ Company transactions (frequent)</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bulk Transaction Templates Info -->
-      <div class="mt-6 bg-slate-50 rounded-2xl p-6">
-        <h4 class="font-semibold text-slate-800 mb-3">💡 Transaction Categories Generated</h4>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-          <div class="bg-white rounded-xl p-4 border border-gray-100">
-            <p class="font-semibold text-emerald-600 mb-2">💵 Income (15%)</p>
-            <ul class="text-slate-500 text-xs space-y-1">
-              <li>• Salary Deposit ($2,500-$8,000)</li>
-              <li>• Wire Transfer Received</li>
-              <li>• Dividends & Interest</li>
-              <li>• Company Investment Returns</li>
-            </ul>
-          </div>
-          <div class="bg-white rounded-xl p-4 border border-gray-100">
-            <p class="font-semibold text-red-600 mb-2">🛒 Expenses (50%)</p>
-            <ul class="text-slate-500 text-xs space-y-1">
-              <li>• Shopping (Amazon, Walmart, Target)</li>
-              <li>• Food (Starbucks, Uber Eats)</li>
-              <li>• Transport (Uber, Gas stations)</li>
-              <li>• Bills (Rent, Electric, Internet)</li>
-            </ul>
-          </div>
-          <div class="bg-white rounded-xl p-4 border border-gray-100">
-            <p class="font-semibold text-blue-600 mb-2">💸 Transfers (35%)</p>
-            <ul class="text-slate-500 text-xs space-y-1">
-              <li>• Transfers to individuals</li>
-              <li>• Payments to featured company</li>
-              <li>• Investment deposits</li>
-              <li>• Wire transfers</li>
-            </ul>
-          </div>
-        </div>
-      </div>
     </div>
 
     <!-- ════════════════════════════════════════════════════════════════════════
@@ -909,7 +798,12 @@
       <div class="space-y-4">
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1.5">Account</label>
-          <input type="text" id="balanceAccountName" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl" readonly>
+          <select id="balanceAccountSelect" required onchange="syncBalanceAccount()" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl">
+            <option value="">Choose account...</option>
+            {% for acct in all_accounts %}
+            <option value="{{ acct.id }}" data-user="{{ acct.user.id }}" data-balance="{{ acct.balance }}" data-name="{{ acct.name|escape }}">{{ acct.user.display_name }} — {{ acct.name }} ({{ acct.account_number }})</option>
+            {% endfor %}
+          </select>
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1.5">New Balance ($)</label>
@@ -1092,14 +986,34 @@ function closeEditModal() {
 }
 
 // Balance Modal
+function syncBalanceAccount() {
+  const select = document.getElementById('balanceAccountSelect');
+  const option = select.options[select.selectedIndex];
+  const accountId = option && option.value ? option.value : '';
+  document.getElementById('balanceAccountId').value = accountId;
+  document.getElementById('newBalance').value = accountId ? option.dataset.balance : '';
+  document.getElementById('balanceModalDesc').innerText = accountId ? option.textContent.trim() : 'Choose an account';
+}
 function openBalanceModal(userId, userName) {
-  document.getElementById('balanceModalDesc').innerText = 'Select account for ' + userName;
+  const select = document.getElementById('balanceAccountSelect');
+  const matching = Array.from(select.options).filter(option => option.value && option.dataset.user === String(userId));
+  Array.from(select.options).forEach(option => {
+    option.hidden = !!option.value && option.dataset.user !== String(userId);
+  });
+  if (!matching.length) {
+    alert(userName + ' does not have a bank account yet.');
+    return;
+  }
+  select.value = matching[0].value;
+  syncBalanceAccount();
   document.getElementById('balanceModal').classList.remove('hidden');
   document.getElementById('balanceModal').classList.add('flex');
 }
 function openSingleBalanceModal(accountId, accountName, currentBalance) {
-  document.getElementById('balanceAccountId').value = accountId;
-  document.getElementById('balanceAccountName').value = accountName;
+  const select = document.getElementById('balanceAccountSelect');
+  Array.from(select.options).forEach(option => { option.hidden = false; });
+  select.value = String(accountId);
+  syncBalanceAccount();
   document.getElementById('newBalance').value = currentBalance;
   document.getElementById('balanceModalDesc').innerText = accountName;
   document.getElementById('balanceModal').classList.remove('hidden');
