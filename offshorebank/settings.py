@@ -64,17 +64,24 @@ TEMPLATES = [
 WSGI_APPLICATION = "offshorebank.wsgi.application"
 
 # Database Configuration
-# Priority: DATABASE_URL env var > SQLite default
-# Neon PostgreSQL:
-# postgresql://neondb_owner:npg_sdJ3lKi7crub@ep-fancy-wave-ancv7rlb-pooler.c-6.us-east-1.aws.neon.tech/bank
+# Production must use the configured PostgreSQL database (Neon). Never silently
+# fall back to an ephemeral SQLite file on Render, which can make the admin
+# panel appear to contain only a small subset of the real customer records.
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if not DEBUG and not DATABASE_URL:
+    raise ImproperlyConfigured(
+        "DATABASE_URL must be configured in production. Set the Neon PostgreSQL URL in Render."
+    )
 
 DATABASES = {
     "default": dj_database_url.config(
-        default=f'sqlite:///{BASE_DIR / "db.sqlite3"}',
+        default=f'sqlite:///{BASE_DIR / "db.sqlite3"}' if DEBUG else None,
         conn_max_age=600,
         conn_health_checks=True,
     )
 }
+if not DEBUG and DATABASES["default"].get("ENGINE") != "django.db.backends.postgresql":
+    raise ImproperlyConfigured("Production DATABASE_URL must point to PostgreSQL (Neon).")
 
 # If using Neon, set DATABASE_URL environment variable
 # postgresql://neondb_owner:password@host/bank?sslmode=require&channel_binding=require
