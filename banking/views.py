@@ -340,7 +340,7 @@ def login_verify_otp_view(request):
             del request.session["login_otp_id"]
 
             # Log in
-            login(request, user)
+            login(request, user, backend="banking.authentication.EmailBackend")
             device, browser = _get_user_agent_info(request)
             ip = _get_client_ip(request)
             LoginActivity.objects.create(
@@ -478,7 +478,7 @@ def passkey_login_complete_view(request):
     request.session.pop("webauthn_login_challenge", None)
     request.session.pop("webauthn_login_user_id", None)
 
-    login(request, user)
+    login(request, user, backend="banking.authentication.EmailBackend")
     device, browser = _get_user_agent_info(request)
     LoginActivity.objects.create(
         user=user,
@@ -512,7 +512,7 @@ def admin_login_view(request):
                 else:
                     device, browser = _get_user_agent_info(request)
                     ip = _get_client_ip(request)
-                    login(request, user)
+                    login(request, user, backend="banking.authentication.EmailBackend")
                     LoginActivity.objects.create(
                         user=user,
                         ip_address=ip,
