@@ -239,6 +239,87 @@
     .mobile-earned strong {
       margin-left: .35rem;
     }
+    .mobile-menu-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: .75rem;
+      background: #e8faf4;
+      color: #047857 !important;
+      flex-shrink: 0;
+    }
+    .mobile-menu-button svg { width: 1.4rem; height: 1.4rem; }
+    .mobile-recent-card {
+      margin-top: 1.35rem;
+      padding: 1.15rem;
+      background: #fff;
+      border-radius: 1.25rem;
+      box-shadow: 0 3px 15px rgba(0,0,0,.035);
+    }
+    .mobile-recent-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      margin-bottom: .65rem;
+      font-size: .9rem;
+    }
+    .mobile-recent-heading a {
+      color: #059669;
+      font-size: .75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .mobile-recent-row {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+      min-width: 0;
+      padding: .75rem 0;
+      border-top: 1px solid #eef2f0;
+    }
+    .mobile-recent-icon {
+      display: grid;
+      place-items: center;
+      width: 2.35rem;
+      height: 2.35rem;
+      flex-shrink: 0;
+      color: #047857;
+      background: #e8faf4;
+      border-radius: .8rem;
+    }
+    .mobile-recent-icon svg { width: 1.15rem; height: 1.15rem; }
+    .mobile-recent-description {
+      display: grid;
+      gap: .15rem;
+      min-width: 0;
+      flex: 1;
+    }
+    .mobile-recent-description b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: .78rem;
+      color: #1f2937;
+    }
+    .mobile-recent-description small {
+      font-size: .68rem;
+      color: #64748b;
+    }
+    .mobile-recent-row > strong {
+      flex-shrink: 0;
+      font-size: .75rem;
+      color: #334155;
+    }
+    .mobile-recent-row > strong.is-credit { color: #059669; }
+    .mobile-recent-empty {
+      padding: 1rem 0 .25rem;
+      text-align: center;
+      color: #94a3b8;
+      font-size: .78rem;
+    }
     .mobile-withdrawal {
       min-height: 3.85rem;
       justify-content: space-between;
@@ -432,6 +513,9 @@
         <strong>Hi, {{ request.user.first_name|default:request.user.display_name }}</strong>
       </div>
       <div class="mobile-home-header-actions">
+        <button type="button" class="mobile-menu-button" data-sidebar-toggle onclick="toggleSidebar()" aria-expanded="false" aria-controls="sidebar" aria-label="Open navigation menu">
+          <i data-lucide="menu" aria-hidden="true"></i>
+        </button>
         <button type="button" onclick="if(window.Tawk_API) Tawk_API.maximize(); else window.location.href='{% url 'support' %}'" aria-label="Open support">
           <i data-lucide="headphones" aria-hidden="true"></i>
         </button>
@@ -456,7 +540,7 @@
         <strong id="mobile-dashboard-balance">{{ header_balance_currency }}{{ header_balance_display }}</strong>
         <a href="{% url 'deposit_request' %}"><i data-lucide="plus" aria-hidden="true"></i> Add money</a>
       </div>
-      <p class="mobile-earned">Earned today <strong>+{{ header_balance_currency }}0.00</strong></p>
+      <p class="mobile-earned">Received today <strong>+{{ header_balance_currency }}{{ today_income|floatformat:2|intcomma }}</strong></p>
     </section>
 
     <a href="{% url 'withdrawal_request' %}" class="mobile-withdrawal">
@@ -469,6 +553,25 @@
       <span>Account service<br><small>Today's activity: <b>{{ recent_transactions|length }} transactions</b></small></span>
       <i data-lucide="chevron-right" aria-hidden="true"></i>
     </a>
+
+    <section class="mobile-recent-card" aria-label="Recent transactions">
+      <div class="mobile-recent-heading">
+        <strong>Recent transactions</strong>
+        <a href="{% url 'history' %}">View all</a>
+      </div>
+      {% for tx in recent_transactions %}
+      <a class="mobile-recent-row" href="{% url 'transaction_receipt' tx.id %}">
+        <span class="mobile-recent-icon"><i data-lucide="receipt" aria-hidden="true"></i></span>
+        <span class="mobile-recent-description">
+          <b>{{ tx.name }}</b>
+          <small>{{ tx.date|date:"N j, P" }}</small>
+        </span>
+        <strong class="{% if tx.is_credit %}is-credit{% endif %}">{% if tx.is_credit %}+{% else %}-{% endif %}{{ header_balance_currency }}{{ tx.absolute_amount|floatformat:2|intcomma }}</strong>
+      </a>
+      {% empty %}
+      <p class="mobile-recent-empty">No transactions yet.</p>
+      {% endfor %}
+    </section>
 
     <section class="mobile-quick-card">
       <a href="{% url 'transfer' %}?destination=user"><span><i data-lucide="user-round" aria-hidden="true"></i></span><b>Send to user</b></a>

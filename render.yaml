@@ -22,9 +22,9 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: ALLOWED_HOSTS
-        value: ".onrender.com offshorefintech.com www.offshorefintech.com offshorebank.us www.offshorebank.us localhost 127.0.0.1"
+        value: ".onrender.com offshorefintech.com www.offshorefintech.com offshorebank.us www.offshorebank.us app.offshorebank.us localhost 127.0.0.1"
       - key: CSRF_TRUSTED_ORIGINS
-        value: "https://offshorebank.onrender.com https://offshorebank.us https://www.offshorebank.us https://offshorefintech.com https://www.offshorefintech.com"
+        value: "https://offshorebank.onrender.com https://offshorebank.us https://www.offshorebank.us https://app.offshorebank.us https://offshorefintech.com https://www.offshorefintech.com"
       - key: SECURE_SSL_REDIRECT
         value: "True"
       - key: SECURE_HSTS_SECONDS
