@@ -1,7 +1,7 @@
 # Offshore Bank Admin — ChatGPT MCP integration
 
 The private ChatGPT plugin connects to the existing Django application through
-the Streamable HTTP MCP endpoint at `/mcp/`. It is not the Django admin login
+the stateless Streamable HTTP MCP endpoint at `/mcp/`. It is not the Django admin login
 and must never use an administrator's website password.
 
 ## Required Render configuration
@@ -27,7 +27,6 @@ and arbitrary SQL are not exposed.
 
 ## Deployment
 
-The existing Render web service must start the ASGI entrypoint:
-`uvicorn offshorebank.asgi:app --host 0.0.0.0 --port $PORT`.
-The app continues to serve the Django website and health endpoint. The
-`mcp` Python dependency is installed from requirements.txt.
+The existing Render service keeps its current Gunicorn WSGI start command. The MCP
+endpoint is a Django view and shares the existing application/database connection.
+Set the Render environment variable `ADMIN_MCP_API_KEY` before enabling the plugin.
