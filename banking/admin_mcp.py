@@ -14,13 +14,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from mcp.server.fastmcp import FastMCP
 
 from .models import BankAccount, Loan, Notification, Transaction
 
 logger = logging.getLogger("banking.admin_mcp")
 User = get_user_model()
-mcp = FastMCP("Offshore Bank Admin")
 
 
 def _audit_notice(user, title, message):
@@ -30,7 +28,6 @@ def _audit_notice(user, title, message):
     logger.warning("ADMIN_MCP_AUDIT %s", message)
 
 
-@mcp.tool()
 def search_customers(query: str, limit: int = 10) -> dict:
     """Search customers by name, email, username, phone, or account number. Returns limited identifying details only."""
     query = (query or "").strip()
@@ -51,7 +48,6 @@ def search_customers(query: str, limit: int = 10) -> dict:
     ]}
 
 
-@mcp.tool()
 def get_customer_details(customer_id: int) -> dict:
     """View one customer's profile, account balances, recent transaction summaries, and loan statuses. Sensitive credentials and full card numbers are never returned."""
     try:
@@ -88,7 +84,6 @@ def get_customer_details(customer_id: int) -> dict:
     }
 
 
-@mcp.tool()
 def update_customer_profile(customer_id: int, reason: str, confirmation: str,
                             first_name: str = "", last_name: str = "",
                             email: str = "", phone: str = "") -> dict:
@@ -124,7 +119,6 @@ def update_customer_profile(customer_id: int, reason: str, confirmation: str,
         return {"error": "Customer not found."}
 
 
-@mcp.tool()
 def update_customer_controls(customer_id: int, reason: str, confirmation: str,
                              is_blocked: bool = None, is_verified: bool = None,
                              kyc_status: str = "") -> dict:
@@ -157,7 +151,6 @@ def update_customer_controls(customer_id: int, reason: str, confirmation: str,
         return {"error": "Customer not found."}
 
 
-@mcp.tool()
 def credit_virtual_account(account_id: int, amount: str, source_label: str,
                            reason: str, request_id: str, confirmation: str) -> dict:
     """Credit an existing virtual account. Maximum one credit of USD 10,000 per call. Ask the user to confirm the account, amount, source label, and reason before calling; confirmation must be 'CONFIRM VIRTUAL CREDIT'. Requires a unique request_id to prevent duplicate credits. Creates a ledger Transaction and customer Notification atomically. This is virtual balance only, not a real-money deposit."""
