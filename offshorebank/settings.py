@@ -88,6 +88,9 @@ if not DEBUG and DATABASES["default"].get("ENGINE") != "django.db.backends.postg
 
 AUTH_USER_MODEL = "banking.CustomUser"
 
+# Email-based authentication is used by the website and the Django Admin login.
+AUTHENTICATION_BACKENDS = ["banking.authentication.EmailBackend"]
+
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/dashboard/"
 LOGOUT_REDIRECT_URL = "/"
