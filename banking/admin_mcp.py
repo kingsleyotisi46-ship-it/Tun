@@ -173,6 +173,8 @@ def credit_virtual_account(account_id: int, amount: str, source_label: str,
             marker = f"[mcp:{request_id}]"
             if Transaction.objects.filter(account=account, description__contains=marker).exists():
                 return {"error": "This request_id has already been processed; no additional credit was made."}
+            if account.currency != "USD":
+                return {"error": "This admin credit tool currently supports USD accounts only."}
             if account.status != "active":
                 return {"error": "Only active accounts can receive a virtual credit."}
             account.balance += value
