@@ -636,6 +636,15 @@ def dashboard_view(request):
         .select_related("account")
         .order_by("-date")[:5]
     )
+    today_income = (
+        Transaction.objects.filter(
+            account__user=request.user,
+            date__date=timezone.localdate(),
+            date__lte=now,
+            amount__gt=0,
+        ).aggregate(total=Sum("amount"))["total"]
+        or Decimal("0")
+    )
 
     # Monthly overview - filter by current month
     monthly_txs = Transaction.objects.filter(
@@ -667,6 +676,7 @@ def dashboard_view(request):
         "accounts": accounts,
         "total_balance": total_balance,
         "recent_transactions": recent_transactions,
+        "today_income": today_income,
         "spending": spending,
         "income": income,
         "expenses": expenses,
