@@ -513,7 +513,7 @@
         <strong>Hi, {{ request.user.first_name|default:request.user.display_name }}</strong>
       </div>
       <div class="mobile-home-header-actions">
-        <button type="button" class="mobile-menu-button" onclick="toggleSidebar()" aria-expanded="false" aria-controls="sidebar" aria-label="Open navigation menu">
+        <button type="button" class="mobile-menu-button" data-sidebar-toggle onclick="toggleSidebar()" aria-expanded="false" aria-controls="sidebar" aria-label="Open navigation menu">
           <i data-lucide="menu" aria-hidden="true"></i>
         </button>
         <button type="button" onclick="if(window.Tawk_API) Tawk_API.maximize(); else window.location.href='{% url 'support' %}'" aria-label="Open support">
