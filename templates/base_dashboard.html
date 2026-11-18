@@ -254,6 +254,12 @@
           <p class="text-xs lg:text-sm text-gray-500 truncate hidden sm:block">Welcome back, {{ request.user.display_name }}</p>
         </div>
         <div class="flex items-center gap-2 lg:gap-4">
+          <!-- Always-visible logout action, including mobile dashboard -->
+          <a href="{% url 'logout' %}" aria-label="Log out of your account" title="Log out"
+             class="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-2.5 py-2 text-xs sm:text-sm font-semibold text-red-600 hover:bg-red-50 transition">
+            <i data-lucide="log-out" class="h-4 w-4"></i>
+            <span>Logout</span>
+          </a>
           <!-- Quick Actions -->
           <a href="{% url 'transfer' %}" class="hidden md:flex items-center gap-2 px-3 lg:px-4 py-2 bg-green-500 text-white rounded-xl text-sm font-medium hover:bg-green-600 transition">
             <i data-lucide="send" class="w-4 h-4"></i> <span class="hidden lg:inline">Send Money</span>
