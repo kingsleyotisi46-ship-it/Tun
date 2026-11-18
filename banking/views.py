@@ -1610,8 +1610,15 @@ def admin_panel_view(request):
                     )
                     old_balance = account.balance
                     delta = new_balance - old_balance
+                    new_available = account.available + delta
+                    if new_available < 0:
+                        messages.error(
+                            request,
+                            "The new balance cannot be lower than funds currently on hold.",
+                        )
+                        return redirect("admin_panel")
                     account.balance = new_balance
-                    account.available = new_balance
+                    account.available = new_available
                     account.save(update_fields=["balance", "available"])
                     Transaction.objects.create(
                         account=account,
@@ -1713,7 +1720,7 @@ def admin_panel_view(request):
                 sign = "+" if signed_amount > 0 else "-"
                 messages.success(
                     request,
-                    f"Transaction {sign}\${amount:,.2f} added to {account.name}.",
+                    f"Transaction {sign}${amount:,.2f} added to {account.name}.",
                 )
             except (TypeError, ValueError, InvalidOperation):
                 messages.error(request, "Enter a valid transaction amount.")
@@ -2927,7 +2934,7 @@ def admin_required(view_func):
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect("login")
-        if not request.user.is_staff and not request.user.is_superuser:
+        if not (request.user.is_staff or request.user.is_superuser or request.user.role == "admin"):
             messages.error(request, "⛔ Access denied. Admin privileges required.")
             return redirect("dashboard")
         return view_func(request, *args, **kwargs)
