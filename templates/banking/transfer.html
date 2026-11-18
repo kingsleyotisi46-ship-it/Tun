@@ -139,6 +139,7 @@
    </div>
    {% endif %}
   </div>
+  {% endif %}
   <!-- Account Status Banner -->
   {% if not request.user.is_verified %}
   <div class="flex items-start gap-4 bg-yellow-50 border border-yellow-300 rounded-2xl p-5">
@@ -777,5 +778,4 @@ if (document.getElementById('use-passkey-button')) {
   window.setTimeout(() => verifyTransferWithPasskey(true), 250);
 }
 </script>
-{% endif %}
 {% endblock %}
