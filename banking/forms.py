@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth.forms import AuthenticationForm
 from .models import CustomUser
 
 INPUT_CLS = (
@@ -180,3 +181,21 @@ class PasswordStrengthValidator:
     
     def get_help_text(self):
         return "Password must be at least 8 characters with uppercase, lowercase, and numbers."
+
+
+class AdminEmailAuthenticationForm(AuthenticationForm):
+    """Django admin login form that asks for the administrator's email address."""
+
+    username = forms.EmailField(
+        label="Email address",
+        widget=forms.EmailInput(
+            attrs={
+                "autofocus": True,
+                "autocomplete": "email",
+                "placeholder": "admin@example.com",
+            }
+        ),
+    )
+
+    def clean_username(self):
+        return self.cleaned_data["username"].strip().lower()
