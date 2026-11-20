@@ -123,8 +123,8 @@ document.getElementById('card-request-modal')?.addEventListener('click',e=>{if(e
               <i data-lucide="{% if card.status == 'frozen' %}lock-open{% else %}snowflake{% endif %}" class="inline w-3 h-3"></i> {% if card.status == 'frozen' %}Unfreeze{% else %}Freeze{% endif %}
             </button>
           </form>
-          <button class="py-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-medium transition"><i data-lucide="chart-no-axes-column" class="inline w-3 h-3"></i> Limits</button>
-          <button class="py-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-medium transition"><i data-lucide="lock" class="inline w-3 h-3"></i> PIN</button>
+          <a href="{% url 'accounts' %}" class="py-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-medium transition text-center"><i data-lucide="chart-no-axes-column" class="inline w-3 h-3"></i> Account limits</a>
+          <a href="{% url 'security' %}" class="py-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-medium transition text-center"><i data-lucide="lock" class="inline w-3 h-3"></i> Security</a>
         </div>
 
         <!-- Cashback Rate -->
