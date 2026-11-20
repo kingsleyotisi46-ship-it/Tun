@@ -210,7 +210,6 @@ For local development with demo data:
 | `/dashboard/chequebook/` | Cheque book |
 | `/dashboard/settings/` | Account settings |
 | `/admin-panel/` | Admin dashboard |
-| `/admin/` | Django admin |
 | `/about/`, `/personal/`, `/business/`, etc. | Public pages |
 
 ## 🛠️ Tech Stack
