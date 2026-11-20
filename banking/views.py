@@ -859,10 +859,13 @@ def transfer_view(request):
                         expires_at=expires_at,
                     )
 
-                    if passkeys:
-                        messages.info(request, "🔐 Approve this transfer with your passkey. Email verification is available as a fallback.")
-                    else:
-                        _send_transfer_otp_email(request, otp_code, from_account, amount, to_name, to_bank)
+                    # Always send the email OTP as a usable fallback; passkey approval remains the preferred option when registered.
+                    email_sent = _send_transfer_otp_email(request, otp_code, from_account, amount, to_name, to_bank)
+                    request.session["transfer_use_email_otp"] = not bool(passkeys)
+                    if passkeys and email_sent:
+                        messages.info(request, "Approve with your passkey, or use the email code already sent if passkey approval fails.")
+                    elif passkeys and not email_sent:
+                        messages.warning(request, "Passkey approval is available, but email fallback could not be sent. Check your email settings.")
 
                     request.session["pending_otp_id"] = otp_record.id
 
@@ -874,6 +877,7 @@ def transfer_view(request):
                         "pending_otp": otp_record,
                         "otp_data": otp_record.transfer_data,
                         "destination": destination,
+                        "use_email_otp": request.session.get("transfer_use_email_otp", False),
                     }
                     response = render(request, "banking/transfer.html", context)
                     return response
@@ -889,6 +893,7 @@ def transfer_view(request):
         "pending_otp": pending_otp,
         "otp_data": otp_data,
         "destination": destination,
+        "use_email_otp": request.session.get("transfer_use_email_otp", False),
     }
     return render(request, "banking/transfer.html", context)
 
@@ -2515,7 +2520,7 @@ def verify_transfer_otp_view(request):
                 return redirect("transfer")
             data = otp_record.transfer_data
             from_account = get_object_or_404(BankAccount, id=data["from_account_id"], user=request.user)
-            _send_transfer_otp_email(
+            email_sent = _send_transfer_otp_email(
                 request,
                 otp_record.otp,
                 from_account,
@@ -2523,6 +2528,9 @@ def verify_transfer_otp_view(request):
                 data["to_name"],
                 data.get("to_bank", ""),
             )
+            request.session["transfer_use_email_otp"] = True
+            if email_sent:
+                messages.success(request, "Email verification selected. Enter the code sent to your email to approve this transfer.")
             return redirect("transfer")
 
         otp_input = request.POST.get("otp", "").strip()
@@ -2540,9 +2548,11 @@ def verify_transfer_otp_view(request):
                 return redirect("transfer")
 
             if otp_record.otp == otp_input:
-                if not _execute_verified_transfer(request, otp_record, "OTP"):
+                if not _execute_verified_transfer(request, otp_record, "Email OTP"):
                     messages.error(request, "Transfer verification failed. Please try again.")
                     return redirect("transfer")
+                request.session.pop("transfer_use_email_otp", None)
+                request.session.pop("webauthn_assertion_challenge", None)
                 return redirect("transfer_success")
 
             messages.error(request, "❌ Invalid OTP. Please try again.")
