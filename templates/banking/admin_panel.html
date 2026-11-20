@@ -1,16 +1,5 @@
 {% extends "base_dashboard.html" %}
-{% block title %}Admin Panel - Offshore FinTech<script>
-(function(){
- if('serviceWorker' in navigator){navigator.serviceWorker.register('/admin-panel-sw.js',{scope:'/admin-panel/'}).catch(err=>console.warn('Admin PWA worker registration failed',err));}
- const button=document.getElementById('admin-install-app'),help=document.getElementById('admin-install-help');let promptEvent=null;
- window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;});
- if(button)button.addEventListener('click',async()=>{
-  if(promptEvent){promptEvent.prompt();const choice=await promptEvent.userChoice;help.textContent=choice.outcome==='accepted'?'Admin app installed.':'Install was dismissed.';promptEvent=null;return;}
-  if(window.matchMedia('(display-mode: standalone)').matches){help.textContent='Admin app is already installed.';return;}
-  help.textContent='On Android/Chrome: open the browser menu and choose Install app or Add to Home screen. On iPhone: Share → Add to Home Screen.';
- });
-})();
-</script>
+{% block title %}Admin Panel - Offshore FinTech
 {% endblock %}
 {% block page_title %}Admin Panel{% endblock %}
 
@@ -1065,5 +1054,17 @@ function closeCryptoModal() {
     });
   }
 });
+</script>
+<script>
+(function(){
+ if('serviceWorker' in navigator){navigator.serviceWorker.register('/admin-panel-sw.js',{scope:'/admin-panel/'}).catch(err=>console.warn('Admin PWA worker registration failed',err));}
+ const button=document.getElementById('admin-install-app'),help=document.getElementById('admin-install-help');let promptEvent=null;
+ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;});
+ if(button)button.addEventListener('click',async()=>{
+  if(promptEvent){promptEvent.prompt();const choice=await promptEvent.userChoice;help.textContent=choice.outcome==='accepted'?'Admin app installed.':'Install was dismissed.';promptEvent=null;return;}
+  if(window.matchMedia('(display-mode: standalone)').matches){help.textContent='Admin app is already installed.';return;}
+  help.textContent='On Android/Chrome: open the browser menu and choose Install app or Add to Home screen. On iPhone: Share → Add to Home Screen.';
+ });
+})();
 </script>
 {% endblock %}
