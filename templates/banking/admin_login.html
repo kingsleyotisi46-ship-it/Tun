@@ -1,5 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Admin Login - Offshore FinTech{% endblock %}
+{% block title %}Admin Login - Offshore FinTech<script>
+(function(){
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/admin-panel-sw.js', {scope:'/admin-panel/'}).catch(function(e){console.warn('Admin app worker registration failed',e);});
+  }
+  var deferred=null, btn=document.getElementById('admin-install-app'), help=document.getElementById('admin-install-help');
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;});
+  if(btn) btn.addEventListener('click',async function(){
+    if(deferred){deferred.prompt();var result=await deferred.userChoice;help.textContent=result.outcome==='accepted'?'Admin app installed.':'Install was dismissed.';deferred=null;}
+    else help.textContent='On Android/Chrome use the browser menu → Install app. On iPhone use Share → Add to Home Screen.';
+  });
+})();
+</script>
+{% endblock %}
+
+{% block extra_head %}
+<link rel="manifest" href="/static/admin-panel.webmanifest">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Offshore Admin">
+<link rel="apple-touch-icon" href="/static/admin-app-icon.svg">
+{% endblock %}
 
 {% block body %}
 <div class="min-h-screen bg-gradient-to-br from-gray-900 via-slate-900 to-gray-900 flex items-center justify-center p-6">
@@ -27,6 +48,7 @@
       </div>
       {% endif %}
 
+      <div class="mb-4 text-center"><button id="admin-install-app" type="button" class="px-4 py-2 bg-emerald-500 text-slate-950 font-semibold rounded-xl">Install Admin App</button><p id="admin-install-help" class="text-xs text-slate-400 mt-2">Install the separate administrator app on this device.</p></div>
       <form method="post" class="space-y-5">
         {% csrf_token %}
         <div>
