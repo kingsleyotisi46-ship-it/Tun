@@ -496,7 +496,8 @@ def admin_login_view(request):
     if request.user.is_authenticated:
         if request.user.is_staff or request.user.is_superuser or request.user.role == "admin":
             return redirect("admin_panel")
-        return redirect("dashboard")
+        # Do not reuse a customer-dashboard session for the administrator portal.
+        logout(request)
 
     if request.method == "POST":
         form = LoginForm(request.POST)
@@ -1662,11 +1663,33 @@ def admin_panel_view(request):
                 user.credit_score = credit_score
             except (ValueError, TypeError):
                 messages.warning(request, "Invalid credit score provided, keeping existing value.")
+            requested_verified = request.POST.get("is_verified") == "on"
+            verification_changed = requested_verified != user.is_verified
+            if requested_verified and not user.is_verified:
+                submitted_types = set(user.kyc_documents.values_list("document_type", flat=True))
+                missing_types = set(REQUIRED_KYC_DOCUMENT_TYPES) - submitted_types
+                if missing_types:
+                    messages.error(request, "Verification requires all five KYC documents. Review the user's KYC first.")
+                    return redirect("admin_panel")
+                reviewed_at = timezone.now()
+                user.is_verified = True
+                user.kyc_status = "verified"
+                user.kyc_verified_at = reviewed_at
+                user.kyc_documents.update(status="approved", reviewed_at=reviewed_at, reviewed_by=request.user, rejection_reason="")
+            elif not requested_verified and user.is_verified:
+                user.is_verified = False
+                user.kyc_status = "under_review" if user.kyc_documents.exists() else "not_started"
+                user.kyc_verified_at = None
+                user.kyc_documents.update(status="pending", reviewed_at=None, reviewed_by=None, rejection_reason="")
             user.save()
             if new_account_number:
                 user.bank_accounts.filter(account_number=previous_account_number).update(
                     account_number=new_account_number
                 )
+            if verification_changed:
+                notice_title = "Identity Verification Approved" if requested_verified else "Verification Status Updated"
+                notice_message = "Your identity verification has been approved by an administrator." if requested_verified else "Your verification status has been changed. Contact support if you need help."
+                Notification.objects.create(user=user, title=notice_title, message=notice_message, notification_type="system")
             messages.success(request, f"User {user.email} updated successfully.")
             return redirect("admin_panel")
 
