@@ -1053,7 +1053,7 @@ function closeCryptoModal() {
 </script>
 <script>
 (function(){
- if('serviceWorker' in navigator){navigator.serviceWorker.register('/admin-panel-sw.js',{scope:'/admin-panel/'}).catch(err=>console.warn('Admin PWA worker registration failed',err));}
+ if('serviceWorker' in navigator){navigator.serviceWorker.register('/admin-panel-sw.js',{scope:'/admin/'}).catch(err=>console.warn('Admin PWA worker registration failed',err));}
  const button=document.getElementById('admin-install-app'),help=document.getElementById('admin-install-help');let promptEvent=null;
  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;});
  if(button)button.addEventListener('click',async()=>{
