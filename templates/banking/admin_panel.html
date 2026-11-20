@@ -298,9 +298,21 @@
     <div id="panel-directory" class="tab-panel hidden p-6">
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-1">
-          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5">
-            <h3 class="font-semibold text-amber-900">Legacy directory disabled</h3>
-            <p class="mt-2 text-sm text-amber-800">New fake recipient entries and random account generation are disabled. Transfer recipient lookups use only active registered users.</p>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-900 mb-1">Create a real user account</h3>
+            <p class="text-xs text-slate-500 mb-4">Admin-only. A unique account number is generated. The user must verify their email before activation; account balance starts at $0.</p>
+            <form method="post" class="space-y-3">
+              {% csrf_token %}<input type="hidden" name="action" value="admin_create_user">
+              <label class="block text-sm font-medium">Email address<input type="email" name="email" required autocomplete="email" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="block text-sm font-medium">First name<input name="first_name" required maxlength="150" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></label>
+                <label class="block text-sm font-medium">Last name<input name="last_name" required maxlength="150" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></label>
+              </div>
+              <label class="block text-sm font-medium">Phone<input type="tel" name="phone" maxlength="20" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></label>
+              <label class="block text-sm font-medium">Initial password (12+ characters)<input type="password" name="initial_password" minlength="12" required autocomplete="new-password" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></label>
+              <button type="submit" class="w-full rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5">Create user pending verification</button>
+            </form>
+            <div class="mt-4 rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">Fake directory entries and random account generation remain disabled. Recipient lookup uses actual registered users only.</div>
           </div>
         </div>
 
