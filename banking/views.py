@@ -1,5 +1,8 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.hashers import make_password, check_password
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.conf import settings
@@ -489,6 +492,98 @@ def passkey_login_complete_view(request):
         status="success",
     )
     return JsonResponse({"success": True, "redirect_url": reverse("dashboard")})
+
+
+
+def _get_offshore_admin_account():
+    """Resolve only the designated Offshore Bank administrator account."""
+    user = CustomUser.objects.filter(email__iexact="admin@offshorebank.us", is_active=True).first()
+    if user and (user.is_staff or user.is_superuser or user.role == "admin"):
+        return user
+    return None
+
+
+def admin_password_setup_view(request):
+    """Admin-only email-code flow to establish or reset the designated admin password."""
+    session_key = "offshore_admin_password_setup"
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        if action == "send_code":
+            admin_user = _get_offshore_admin_account()
+            if admin_user is None:
+                messages.error(request, "The administrator account is unavailable. Contact support.")
+                return redirect("admin_password_setup")
+            from .email_utils import send_admin_password_setup_code
+            code = f"{secrets.randbelow(1000000):06d}"
+            request.session[session_key] = {
+                "user_id": admin_user.pk,
+                "code_hash": make_password(code),
+                "expires_at": (timezone.now() + timedelta(minutes=10)).timestamp(),
+                "attempts": 0,
+                "verified": False,
+            }
+            if not send_admin_password_setup_code(admin_user.email, code):
+                request.session.pop(session_key, None)
+                messages.error(request, "We couldn't send the code. Please try again later.")
+            else:
+                messages.success(request, "A six-digit security code has been sent to admin@offshorebank.us. It expires in 10 minutes.")
+            return redirect("admin_password_setup")
+
+        state = request.session.get(session_key)
+        admin_user = _get_offshore_admin_account()
+        if not state or not admin_user or state.get("user_id") != admin_user.pk:
+            request.session.pop(session_key, None)
+            messages.error(request, "Your setup session expired. Request a new code.")
+            return redirect("admin_password_setup")
+
+        if action == "verify_code":
+            if timezone.now().timestamp() > state.get("expires_at", 0) or state.get("attempts", 0) >= 5:
+                request.session.pop(session_key, None)
+                messages.error(request, "That code has expired. Request a new one.")
+                return redirect("admin_password_setup")
+            code = (request.POST.get("code") or "").strip()
+            if len(code) != 6 or not code.isdigit() or not check_password(code, state.get("code_hash", "")):
+                state["attempts"] = state.get("attempts", 0) + 1
+                request.session[session_key] = state
+                messages.error(request, "Invalid code. Please check the email and try again.")
+                return redirect("admin_password_setup")
+            state["verified"] = True
+            state["verified_at"] = timezone.now().timestamp()
+            request.session[session_key] = state
+            messages.success(request, "Email verified. You can now create your administrator password.")
+            return redirect("admin_password_setup")
+
+        if action == "set_password":
+            if not state.get("verified") or timezone.now().timestamp() - state.get("verified_at", 0) > 600:
+                request.session.pop(session_key, None)
+                messages.error(request, "Verification expired. Request a new code.")
+                return redirect("admin_password_setup")
+            password = request.POST.get("password", "")
+            confirmation = request.POST.get("confirm_password", "")
+            if password != confirmation:
+                messages.error(request, "The passwords do not match.")
+                return redirect("admin_password_setup")
+            try:
+                validate_password(password, user=admin_user)
+            except ValidationError as exc:
+                for error in exc.messages:
+                    messages.error(request, error)
+                return redirect("admin_password_setup")
+            admin_user.set_password(password)
+            admin_user.save(update_fields=["password"])
+            request.session.pop(session_key, None)
+            messages.success(request, "Administrator password created. You can now sign in.")
+            return redirect("admin_app_login")
+
+    state = request.session.get(session_key, {})
+    if state and timezone.now().timestamp() > state.get("expires_at", 0):
+        request.session.pop(session_key, None)
+        state = {}
+    return render(request, "banking/admin_password_setup.html", {
+        "code_sent": bool(state),
+        "verified": bool(state.get("verified")),
+        "admin_email": "admin@offshorebank.us",
+    })
 
 
 def admin_login_view(request):
