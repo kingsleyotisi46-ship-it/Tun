@@ -8,7 +8,8 @@ urlpatterns = [
     path("login/passkey/begin/", views.passkey_login_begin_view, name="passkey_login_begin"),
     path("login/passkey/complete/", views.passkey_login_complete_view, name="passkey_login_complete"),
     path("admin-login/", views.admin_login_view, name="admin_login"),
-    path("admin-panel/login/", views.admin_login_view, name="admin_app_login"),
+    path("admin/login/", views.admin_login_view, name="admin_app_login"),
+    path("admin-panel/login/", views.admin_login_view, name="admin_login_legacy"),
     path("register/", views.register_view, name="register"),
     path("logout/", views.logout_view, name="logout"),
     # Password Reset
@@ -36,7 +37,8 @@ urlpatterns = [
     path("dashboard/transaction/<int:transaction_id>/", views.transaction_receipt_view, name="transaction_receipt"),
     path("dashboard/settings/", views.settings_view, name="settings"),
     path("admin-panel-sw.js", views.admin_panel_service_worker_view, name="admin_panel_service_worker"),
-    path("admin-panel/", views.admin_panel_view, name="admin_panel"),
+    path("admin/", views.admin_panel_view, name="admin_panel"),
+    path("admin-panel/", views.admin_panel_view, name="admin_panel_legacy"),
     # New features
     path("dashboard/loans/", views.loans_view, name="loans"),
     path("dashboard/beneficiaries/", views.beneficiaries_view, name="beneficiaries"),
