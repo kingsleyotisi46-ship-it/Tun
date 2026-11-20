@@ -9,6 +9,7 @@ urlpatterns = [
     path("login/passkey/complete/", views.passkey_login_complete_view, name="passkey_login_complete"),
     path("admin-login/", views.admin_login_view, name="admin_login"),
     path("admin/login/", views.admin_login_view, name="admin_app_login"),
+    path("admin/password-setup/", views.admin_password_setup_view, name="admin_password_setup"),
     path("admin-panel/login/", views.admin_login_view, name="admin_login_legacy"),
     path("register/", views.register_view, name="register"),
     path("logout/", views.logout_view, name="logout"),
