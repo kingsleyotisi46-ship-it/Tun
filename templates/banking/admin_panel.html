@@ -297,59 +297,10 @@
          ════════════════════════════════════════════════════════════════════════ -->
     <div id="panel-directory" class="tab-panel hidden p-6">
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Add Form -->
         <div class="lg:col-span-1">
-          <div class="bg-slate-50 rounded-2xl p-6 sticky top-6">
-            <h3 class="font-semibold text-slate-800 mb-1 flex items-center gap-2">
-              <span class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center">🗂️</span>
-              Add Account
-            </h3>
-            <p class="text-xs text-slate-500 mb-5">Add recipient accounts for transfer lookups</p>
-            
-            <form method="post" class="space-y-4">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="add_fake_account">
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1.5">Account Number *</label>
-                <input type="text" name="account_number" required maxlength="30"
-                  class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono text-sm"
-                  placeholder="0123456789">
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1.5">Account Name *</label>
-                <input type="text" name="account_name" required maxlength="200"
-                  class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
-                  placeholder="John Doe or Company Ltd">
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1.5">Bank Name</label>
-                <select name="bank_name" class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
-                  <option value="Offshore FinTech">Offshore FinTech</option>
-                  <option value="Chase Bank">Chase Bank</option>
-                  <option value="Bank of America">Bank of America</option>
-                  <option value="Wells Fargo">Wells Fargo</option>
-                  <option value="Citibank">Citibank</option>
-                  <option value="HSBC">HSBC</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <button type="submit" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl font-semibold hover:bg-indigo-700 transition text-sm">
-                + Add to Directory
-              </button>
-            </form>
-
-            <div class="mt-5 pt-5 border-t border-slate-200">
-              <p class="text-xs font-semibold text-slate-600 mb-2">🎲 Generate Random</p>
-              <form method="post" class="flex gap-2">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="generate_fake_accounts">
-                <input type="number" name="generate_count" value="5" min="1" max="20"
-                  class="w-20 px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm text-center">
-                <button type="submit" class="flex-1 bg-purple-600 text-white py-2 rounded-xl font-semibold hover:bg-purple-700 transition text-sm">
-                  Generate
-                </button>
-              </form>
-            </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5">
+            <h3 class="font-semibold text-amber-900">Legacy directory disabled</h3>
+            <p class="mt-2 text-sm text-amber-800">New fake recipient entries and random account generation are disabled. Transfer recipient lookups use only active, verified registered users.</p>
           </div>
         </div>
 
