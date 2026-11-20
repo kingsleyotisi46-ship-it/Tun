@@ -236,7 +236,7 @@
               <td class="px-4 py-4">
                 <div class="flex items-center gap-1 justify-center opacity-70 group-hover:opacity-100 transition-opacity">
                   <!-- Edit -->
-                  <button onclick="openEditModal({{ u.id }}, '{{ u.first_name|escapejs }}', '{{ u.last_name|escapejs }}', '{{ u.phone|default:""|escapejs }}', {{ u.credit_score }}, '{{ u.account_number|default:""|escapejs }}', '{{ u.address|default:""|escapejs }}')" 
+                  <button onclick="openEditModal({{ u.id }}, '{{ u.first_name|escapejs }}', '{{ u.last_name|escapejs }}', '{{ u.phone|default:""|escapejs }}', {{ u.credit_score }}, '{{ u.account_number|default:""|escapejs }}', '{{ u.address|default:""|escapejs }}', {{ u.is_verified|yesno:"true,false" }})" 
                     class="w-8 h-8 flex items-center justify-center text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Edit User">✏️</button>
                   <!-- Balance -->
                   <button onclick="openBalanceModal({{ u.id }}, '{{ u.display_name|escapejs }}')" 
@@ -745,7 +745,8 @@
           <textarea name="address" id="editAddress" rows="2" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1.5">Credit Score (300-850)</label>
+          <div class="rounded-xl border border-emerald-100 bg-emerald-50 p-3"><label class="flex items-center gap-2 text-sm font-semibold text-emerald-900"><input type="checkbox" name="is_verified" id="editUserVerified" class="w-4 h-4 accent-emerald-600"> Mark user as verified</label><p class="text-xs text-emerald-700 mt-1">Verification requires all five KYC documents. Saving updates verification and review records.</p></div>
+        <label class="block text-xs font-medium text-slate-600 mb-1.5">Credit Score (300-850)</label>
           <input type="number" name="credit_score" id="editCreditScore" min="300" max="850" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500">
         </div>
       </div>
@@ -945,7 +946,7 @@ function showTab(tabName) {
 }
 
 // Edit User Modal
-function openEditModal(userId, firstName, lastName, phone, creditScore, accountNumber, address) {
+function openEditModal(userId, firstName, lastName, phone, creditScore, accountNumber, address, isVerified) {
   document.getElementById('editUserId').value = userId;
   document.getElementById('editFirstName').value = firstName;
   document.getElementById('editLastName').value = lastName;
@@ -953,6 +954,7 @@ function openEditModal(userId, firstName, lastName, phone, creditScore, accountN
   document.getElementById('editCreditScore').value = creditScore;
   document.getElementById('editAccountNumber').value = accountNumber || '';
   document.getElementById('editAddress').value = address || '';
+  document.getElementById('editUserVerified').checked = !!isVerified;
   document.getElementById('editUserModal').classList.remove('hidden');
   document.getElementById('editUserModal').classList.add('flex');
 }
