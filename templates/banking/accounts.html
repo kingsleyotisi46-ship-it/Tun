@@ -14,8 +14,8 @@
         <p class="text-white/80 text-sm mt-2">{{ accounts.count }} Active Account{{ accounts.count|pluralize }}</p>
       </div>
       <div class="flex gap-3">
-        <button class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-xl text-sm font-medium transition">+ Open New Account</button>
-        <button class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-xl text-sm font-medium transition">📄 Download Statements</button>
+        <a href="{% url 'open_account' %}" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-xl text-sm font-medium transition inline-block">+ Open New Account</a>
+        <a href="{% url 'statement' %}" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-xl text-sm font-medium transition inline-block">📄 View Statements</a>
       </div>
     </div>
   </div>
