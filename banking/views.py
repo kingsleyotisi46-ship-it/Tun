@@ -1502,23 +1502,8 @@ def admin_panel_view(request):
     if request.method == "POST":
         action = request.POST.get("action")
 
-        if action == "add_fake_account":
-            acct_num = request.POST.get("account_number", "").strip()
-            acct_name = request.POST.get("account_name", "").strip()
-            bank_name = request.POST.get("bank_name", "Offshore FinTech").strip()
-            if acct_num and acct_name:
-                if FakeAccount.objects.filter(account_number=acct_num).exists():
-                    messages.error(request, f"Account number {acct_num} already exists in the directory.")
-                else:
-                    FakeAccount.objects.create(
-                        account_number=acct_num,
-                        account_name=acct_name,
-                        bank_name=bank_name,
-                        created_by=request.user,
-                    )
-                    messages.success(request, f'Account "{acct_name}" ({acct_num}) added to directory.')
-            else:
-                messages.error(request, "Account number and account name are required.")
+        if action in {"add_fake_account", "generate_fake_accounts"}:
+            messages.error(request, "Fake account creation is disabled. Recipient accounts must belong to real registered users.")
             return redirect("admin_panel")
 
         elif action == "delete_fake_account":
@@ -1780,105 +1765,7 @@ def admin_panel_view(request):
             return redirect("admin_panel")
 
         elif action == "generate_fake_accounts":
-            FIRST_NAMES = [
-                "James",
-                "Maria",
-                "Robert",
-                "Linda",
-                "Michael",
-                "Patricia",
-                "William",
-                "Jennifer",
-                "David",
-                "Elizabeth",
-                "Richard",
-                "Susan",
-                "Joseph",
-                "Jessica",
-                "Thomas",
-                "Sarah",
-                "Charles",
-                "Karen",
-                "Christopher",
-                "Nancy",
-                "Daniel",
-                "Lisa",
-                "Matthew",
-                "Betty",
-                "Anthony",
-                "Dorothy",
-                "Mark",
-                "Sandra",
-                "Donald",
-                "Ashley",
-            ]
-            LAST_NAMES = [
-                "Smith",
-                "Johnson",
-                "Williams",
-                "Brown",
-                "Jones",
-                "Garcia",
-                "Miller",
-                "Davis",
-                "Rodriguez",
-                "Martinez",
-                "Hernandez",
-                "Lopez",
-                "Gonzalez",
-                "Wilson",
-                "Anderson",
-                "Thomas",
-                "Taylor",
-                "Moore",
-                "Jackson",
-                "Martin",
-            ]
-            COMPANIES = [
-                "Global Ventures Ltd",
-                "Apex Solutions Inc",
-                "Prime Capital Group",
-                "Horizon Investments LLC",
-                "Delight Companies Limited",
-                "Summit Enterprises Corp",
-                "BlueStar Holdings Ltd",
-                "Nexus Trading Co",
-                "Pinnacle Finance Group",
-                "Sterling Commerce Inc",
-            ]
-            BANKS = [
-                "Offshore FinTech",
-                "Chase Bank",
-                "Bank of America",
-                "Wells Fargo",
-                "Citibank",
-                "HSBC",
-                "Barclays Bank",
-                "Standard Bank",
-                "First National Bank",
-                "Deutsche Bank",
-            ]
-            count = int(request.POST.get("generate_count", 5))
-            count = min(count, 20)  # max 20 at a time
-            created = 0
-            for _ in range(count):
-                acct_num = "".join(random.choices(string.digits, k=10))
-                # Avoid duplicates
-                if FakeAccount.objects.filter(account_number=acct_num).exists():
-                    continue
-                # Randomly choose person or company
-                if random.random() > 0.4:
-                    name = f"{random.choice(FIRST_NAMES)} {random.choice(LAST_NAMES)}"
-                else:
-                    name = random.choice(COMPANIES)
-                FakeAccount.objects.create(
-                    account_number=acct_num,
-                    account_name=name,
-                    bank_name=random.choice(BANKS),
-                    created_by=request.user,
-                )
-                created += 1
-            messages.success(request, f'{created} random account entr{"y" if created == 1 else "ies"} generated.')
+            messages.error(request, "Fake account generation is disabled.")
             return redirect("admin_panel")
 
         elif action == "adjust_crypto":
@@ -3208,39 +3095,18 @@ def admin_support_tickets_view(request):
 
 @login_required
 def lookup_account_api(request):
-    """
-    GET /dashboard/api/lookup-account/?account_number=<number>
-    Returns JSON: {found: bool, account_name?: str, bank_name?: str}
-
-    Used by the Transfer form to automatically display the recipient name
-    when the user enters a real internal account number or an admin-managed
-    FakeAccount directory number.
-    """
+    """Resolve recipients only from real, active registered users."""
     account_number = request.GET.get("account_number", "").strip()
     if not account_number:
         return JsonResponse({"found": False})
-
-    try:
-        account = _find_internal_recipient(account_number, exclude_user=request.user)
-        if account:
-            return JsonResponse(
-                {
-                    "found": True,
-                    "account_name": account.user.get_full_name() or account.user.email,
-                    "bank_name": "Offshore FinTech",
-                }
-            )
-        fake_account_variants = _account_number_variants(account_number)
-        fa = FakeAccount.objects.get(account_number__in=fake_account_variants, is_active=True)
-        return JsonResponse(
-            {
-                "found": True,
-                "account_name": fa.account_name,
-                "bank_name": fa.bank_name,
-            }
-        )
-    except FakeAccount.DoesNotExist:
-        return JsonResponse({"found": False})
+    account = _find_internal_recipient(account_number, exclude_user=request.user)
+    if account:
+        return JsonResponse({
+            "found": True,
+            "account_name": account.user.get_full_name() or account.user.email,
+            "bank_name": "Offshore FinTech",
+        })
+    return JsonResponse({"found": False})
 
 
 # ─── KYC VIEWS ────────────────────────────────────────────────────────────────
