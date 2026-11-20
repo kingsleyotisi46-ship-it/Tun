@@ -1,11 +1,9 @@
 from django.contrib import admin
-from banking import views
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
-    path("admin/admin-app-sw.js", views.admin_root_service_worker_view, name="admin_root_service_worker"),
     path("django-admin/", admin.site.urls),
     path("", include("core.urls")),
     path("", include("banking.urls")),
