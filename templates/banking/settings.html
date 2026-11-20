@@ -1,405 +1,53 @@
 {% extends "base_dashboard.html" %}
-{% block title %}Settings - Offshore FinTech{% endblock %}
-{% block page_title %}Settings{% endblock %}
-
+{% block title %}Profile & Settings{% endblock %}
+{% block page_title %}Profile & Settings{% endblock %}
 {% block content %}
-<div class="mobile-profile-page">
-  <header class="mobile-profile-header">
-    <a href="{% url 'dashboard' %}" aria-label="Back to dashboard"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
-    <h2>My Profile</h2>
-    <span></span>
-  </header>
-  <section class="mobile-profile-hero">
-    <label class="mobile-profile-avatar">
-      {% if request.user.profile_picture %}<img src="{{ request.user.profile_picture.url }}" alt="Profile">{% else %}<span>{{ request.user.initials }}</span>{% endif %}
-      <span class="mobile-profile-camera"><i data-lucide="camera" aria-hidden="true"></i></span>
-      <input type="file" form="mobile-profile-form" name="profile_picture" accept="image/jpeg,image/png,image/gif,image/webp">
-    </label>
-    <h1>{{ request.user.display_name }}</h1>
-  </section>
-  <section class="mobile-profile-card">
-    <div class="mobile-profile-row"><b>Account Number</b><span id="account-display">**** <button type="button" onclick="toggleAccountVisibility()" aria-label="Show account number" id="account-toggle"><i data-lucide="eye" aria-hidden="true"></i></button></span></div>
-    <div class="mobile-profile-row"><b>Account Tier</b><span class="mobile-tier"><i data-lucide="award" aria-hidden="true"></i>{% with account=request.user.bank_accounts.all|first %}{% if account.tier %}{{ account.tier.name }}{% else %}Standard{% endif %}{% endwith %}<i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
-  </section>
-  <section class="mobile-profile-card mobile-personal-card">
-    <div class="mobile-profile-row"><b>Full Name</b><span>{{ request.user.get_full_name|default:"Not provided" }}</span></div>
-    <div class="mobile-profile-row"><b>Mobile Number</b><span>{{ request.user.phone|default:"Not provided" }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
-    <div class="mobile-profile-row"><b>Nickname</b><span>{{ request.user.first_name|default:request.user.username }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
-    <div class="mobile-profile-row"><b>Gender</b><span>
-      <select form="mobile-profile-form" name="gender" style="border:none;background:transparent;color:#8b8f92;font-size:.82rem;text-align:right;">
-        <option value="">Select...</option>
-        <option value="M">Male</option>
-        <option value="F">Female</option>
-        <option value="O">Other</option>
-      </select>
-    </span></div>
-    <div class="mobile-profile-row"><b>Date of birth</b><span>{% if request.user.date_of_birth %}{{ request.user.date_of_birth|date:"M d, Y" }}{% else %}Not set{% endif %} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
-    <div class="mobile-profile-row"><b>Email</b><span>{{ request.user.email }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
-    <div class="mobile-profile-row"><b>Address</b><span>{{ request.user.address|default:"Not provided" }} <i data-lucide="chevron-right" aria-hidden="true"></i></span></div>
-  </section>
-  <section class="mobile-profile-balance">
-    <div>
-      <small>Available balance</small>
-      <strong>{{ header_balance_currency }}{{ header_balance_display }}</strong>
-    </div>
-    <i data-lucide="wallet-cards" aria-hidden="true"></i>
-  </section>
-  <section class="mobile-profile-tools" aria-label="Account tools">
-    <a href="{% url 'history' %}"><span><i data-lucide="receipt-text" aria-hidden="true"></i></span><b>Transactions</b><small>View activity</small></a>
-    <a href="{% url 'accounts' %}"><span><i data-lucide="gauge" aria-hidden="true"></i></span><b>Account Limits</b><small>Manage limits</small></a>
-    <a href="{% url 'security' %}"><span><i data-lucide="shield-check" aria-hidden="true"></i></span><b>Security Center</b><small>Protect account</small></a>
-    <a href="{% url 'loans' %}"><span><i data-lucide="landmark" aria-hidden="true"></i></span><b>My Loan</b><small>Loan services</small></a>
-    <a href="{% url 'cards' %}"><span><i data-lucide="credit-card" aria-hidden="true"></i></span><b>Bank Card</b><small>Manage cards</small></a>
-    <a href="{% url 'accounts' %}"><span><i data-lucide="wallet-cards" aria-hidden="true"></i></span><b>Bank Account</b><small>View accounts</small></a>
-    <a href="{% url 'bills' %}"><span><i data-lucide="briefcase" aria-hidden="true"></i></span><b>Bill Payments</b><small>Pay utility bills</small></a>
-    <a href="{% url 'support' %}"><span><i data-lucide="phone-call" aria-hidden="true"></i></span><b>Support</b><small>Get assistance</small></a>
-  </section>
-  <a href="{% url 'savings_goals' %}" class="mobile-profile-earn">
-    <span class="mobile-profile-earn-icon"><i data-lucide="gift" aria-hidden="true"></i></span>
-    <span><b>Join to Earn</b><small>Build savings goals and unlock rewards</small></span>
-    <i data-lucide="chevron-right" aria-hidden="true"></i>
-  </a>
-  <form id="mobile-profile-form" method="post" enctype="multipart/form-data" class="mobile-profile-save">
-    {% csrf_token %}<input type="hidden" name="action" value="update_profile"><input type="hidden" name="first_name" value="{{ request.user.first_name }}"><input type="hidden" name="last_name" value="{{ request.user.last_name }}"><input type="hidden" name="phone" value="{{ request.user.phone }}"><input type="hidden" name="address" value="{{ request.user.address }}">
-    <button type="submit">Save profile photo</button>
-  </form>
-</div>
-<style>
-.mobile-profile-page { display:none; }
-@media (max-width:640px) {
-  .mobile-profile-page { display:block; margin:-.5rem -.5rem 0; background:#f7f7f9; min-height:calc(100vh - 1rem); color:#292929; }
-  .mobile-profile-header { height:4.7rem; background:#fff; display:flex; align-items:flex-end; justify-content:space-between; padding:.7rem 1.2rem 1rem; }
-  .mobile-profile-header h2 { font-size:1.35rem; font-weight:750; }
-  .mobile-profile-header a,.mobile-profile-header>span { width:1.5rem; color:#292929; }
-  .mobile-profile-header svg { width:1.4rem; }
-  .mobile-profile-hero { height:13rem; background:#fff; display:flex; flex-direction:column; align-items:center; padding-top:1rem; }
-  .mobile-profile-avatar { position:relative; width:8.3rem; height:8.3rem; border-radius:50%; overflow:hidden; background:#dff8ed; display:grid; place-items:center; color:#008f73; font-size:2.2rem; font-weight:800; }
-  .mobile-profile-avatar img,.mobile-profile-avatar>span:first-child { width:100%; height:100%; object-fit:cover; display:grid; place-items:center; }
-  .mobile-profile-avatar input { display:none; }
-  .mobile-profile-camera { position:absolute; inset:auto 0 0; height:2.4rem; background:#64748bbd; color:#fff; display:grid!important; place-items:center; }
-  .mobile-profile-camera svg { width:1.2rem; }
-  .mobile-profile-hero h1 { margin-top:.65rem; font-size:1.5rem; font-weight:600; }
-  .mobile-profile-card { margin:0 1.2rem; padding:.3rem 1rem 1rem; background:#fff; border-radius:0 0 1.8rem 1.8rem; }
-  .mobile-personal-card { margin-top:1.7rem; border-radius:1.8rem; padding-top:.3rem; margin-bottom:5rem; }
-  .mobile-profile-row { min-height:4.4rem; display:flex; align-items:center; justify-content:space-between; gap:.7rem; border-bottom:1px solid #f1f1f1; }
-  .mobile-profile-row:last-child { border-bottom:0; }
-  .mobile-profile-row b { font-size:.9rem; font-weight:500; white-space:nowrap; }
-  .mobile-profile-row>span { display:flex; align-items:center; justify-content:flex-end; gap:.3rem; min-width:0; color:#8b8f92; font-size:.82rem; text-align:right; overflow-wrap:anywhere; }
-  .mobile-profile-row button { color:#8b8f92; }
-  .mobile-profile-row svg { width:1rem; height:1rem; flex:none; }
-  .mobile-tier { padding:.25rem .55rem; border-radius:999px; color:#a87820!important; background:#fff5dc; }
-  .mobile-profile-save { display:none; }
-  .mobile-profile-balance { margin:1.1rem 1.2rem 0; padding:1.1rem 1.2rem; border-radius:1.25rem; display:flex; align-items:center; justify-content:space-between; color:#fff; background:linear-gradient(135deg,#00c878,#04b879); box-shadow:0 8px 18px #00bd7826; }
-  .mobile-profile-balance small { display:block; color:#d8fff0; font-size:.72rem; }
-  .mobile-profile-balance strong { display:block; margin-top:.2rem; font-size:1.5rem; letter-spacing:-.03em; }
-  .mobile-profile-balance>svg { width:2rem; height:2rem; opacity:.9; }
-  .mobile-profile-tools { margin:1.1rem 1.2rem 0; padding:1rem .65rem; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; border-radius:1.4rem; background:#fff; }
-  .mobile-profile-tools a { min-height:5.4rem; padding:.65rem .45rem; border-radius:.9rem; display:grid; justify-items:center; align-content:center; gap:.18rem; text-align:center; color:#292929; }
-  .mobile-profile-tools a:hover { background:#eaf9f4; color:#047857; }
-  .mobile-profile-tools span { width:2.3rem; height:2.3rem; display:grid; place-items:center; border-radius:.75rem; color:#00a86b; background:#e8faf4; }
-  .mobile-profile-tools svg { width:1.2rem; height:1.2rem; stroke-width:2.4; }
-  .mobile-profile-tools b { font-size:.73rem; font-weight:700; }
-  .mobile-profile-tools small { color:#94a3b8; font-size:.62rem; }
-  .mobile-profile-earn { margin:1.1rem 1.2rem 5.5rem; padding:1rem; display:flex; align-items:center; gap:.7rem; border-radius:1.2rem; color:#292929; background:linear-gradient(120deg,#edf9f2,#f6fbdc); }
-  .mobile-profile-earn-icon { width:2.6rem; height:2.6rem; display:grid; place-items:center; border-radius:50%; color:#00a86b; background:#d8f6e8; }
-  .mobile-profile-earn-icon svg { width:1.35rem; }
-  .mobile-profile-earn b,.mobile-profile-earn small { display:block; }
-  .mobile-profile-earn b { font-size:.85rem; }
-  .mobile-profile-earn small { margin-top:.2rem; color:#64748b; font-size:.68rem; }
-  .mobile-profile-earn>svg { width:1.1rem; margin-left:auto; color:#64748b; }
-  .max-w-3xl.mx-auto.space-y-6 { display:none; }
-}
-</style>
-<script>
-let accountNumberVisible = false;
-
-function toggleAccountVisibility() {
-  const display = document.getElementById('account-display');
-  const toggle = document.getElementById('account-toggle');
-  const accountNum = '{{ request.user.account_number|escapejs }}';
-  
-  if (accountNumberVisible) {
-    display.innerHTML = '**** <button type="button" onclick="toggleAccountVisibility()" aria-label="Show account number" id="account-toggle"><i data-lucide="eye" aria-hidden="true"></i></button>';
-    accountNumberVisible = false;
-  } else {
-    display.innerHTML = accountNum + ' <button type="button" onclick="copyProfileAccount()" aria-label="Copy account number"><i data-lucide="copy" aria-hidden="true"></i></button> <button type="button" onclick="toggleAccountVisibility()"><i data-lucide="eye-off" aria-hidden="true"></i></button>';
-    accountNumberVisible = true;
-  }
-  // Reinitialize lucide icons
-  if (typeof lucide !== 'undefined') {
-    lucide.createIcons();
-  }
-}
-
-function copyProfileAccount() {
-  navigator.clipboard.writeText('{{ request.user.account_number|escapejs }}');
-  alert('Account number copied to clipboard!');
-}
-
-function checkPasswordStrength() {
-  const password = document.getElementById('new_password').value;
-  const strengthDiv = document.getElementById('password-strength');
-  const strengthBar = document.getElementById('strength-bar');
-  const strengthText = document.getElementById('strength-text');
-  
-  if (!password) {
-    strengthDiv.style.display = 'none';
-    return;
-  }
-  
-  strengthDiv.style.display = 'block';
-  
-  let strength = 0;
-  const patterns = {
-    lowercase: /[a-z]/,
-    uppercase: /[A-Z]/,
-    numbers: /\d/,
-    special: /[!@#$%^&*]/,
-    length8: /.{8,}/
-  };
-  
-  for (let key in patterns) {
-    if (patterns[key].test(password)) strength++;
-  }
-  
-  let percentage = (strength / 5) * 100;
-  let color = '';
-  let text = '';
-  
-  if (strength <= 1) {
-    color = '#ef4444';
-    text = 'Weak';
-  } else if (strength <= 2) {
-    color = '#f97316';
-    text = 'Fair';
-  } else if (strength <= 3) {
-    color = '#eab308';
-    text = 'Good';
-  } else if (strength <= 4) {
-    color = '#84cc16';
-    text = 'Strong';
-  } else {
-    color = '#22c55e';
-    text = 'Very Strong';
-  }
-  
-  strengthBar.style.width = percentage + '%';
-  strengthBar.style.backgroundColor = color;
-  strengthText.textContent = text;
-  strengthText.style.color = color;
-}
-</script>
-<div class="max-w-3xl mx-auto space-y-6">
-  <!-- Profile Settings -->
-  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-    <h3 class="text-lg font-semibold text-gray-800 mb-6">Profile Information</h3>
-    <form method="post" enctype="multipart/form-data" class="space-y-5">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="update_profile">
-      <div class="flex items-center gap-5 mb-6">
-        <!-- Profile Picture Preview -->
-        <div class="relative group">
-          {% if request.user.profile_picture %}
-          <img src="{{ request.user.profile_picture.url }}" alt="Profile"
-            id="profile-preview"
-            class="w-24 h-24 rounded-full object-cover border-4 border-green-100 shadow">
-          {% else %}
-          <div id="profile-initials"
-            class="w-24 h-24 bg-gradient-to-br from-green-500 to-green-400 rounded-full flex items-center justify-center text-3xl font-bold text-white border-4 border-green-100 shadow">
-            {{ request.user.initials }}
-          </div>
-          <img id="profile-preview" src="" alt="Profile" class="hidden w-24 h-24 rounded-full object-cover border-4 border-green-100 shadow">
-          {% endif %}
-          <!-- Upload overlay -->
-          <label for="profile_picture_input"
-            class="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
-            <span class="text-white text-xs font-medium text-center leading-tight">📷<br>Change</span>
-          </label>
+<div class="max-w-3xl mx-auto space-y-5 px-1 sm:px-0">
+  {% if messages %}<div class="space-y-2" aria-live="polite">{% for message in messages %}<div role="status" class="rounded-xl border p-4 text-sm font-medium {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-800{% elif message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800{% else %}bg-blue-50 border-blue-200 text-blue-800{% endif %}">{{ message }}</div>{% endfor %}</div>{% endif %}
+  <section class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 sm:p-6">
+    <h2 class="text-lg font-bold mb-1">Personal details</h2><p class="text-sm text-slate-500 mb-5">Edit your details and photo, then save. Email and account number are protected.</p>
+    <form method="post" enctype="multipart/form-data" class="space-y-4" id="profile-edit-form">
+      {% csrf_token %}<input type="hidden" name="action" value="update_profile">
+      <div class="flex items-center gap-4">
+        <div class="w-20 h-20 shrink-0 rounded-full overflow-hidden bg-emerald-100 grid place-items-center text-2xl font-bold text-emerald-700">
+          {% if request.user.profile_picture %}<img id="photo-preview" src="{{ request.user.profile_picture.url }}" alt="Profile photo" class="w-full h-full object-cover">{% else %}<span id="initials">{{ request.user.initials }}</span><img id="photo-preview" alt="Photo preview" class="hidden w-full h-full object-cover">{% endif %}
         </div>
-        <div class="flex-1">
-          <p class="font-semibold text-gray-800">{{ request.user.display_name }}</p>
-          <p class="text-gray-500 text-sm">{{ request.user.email }}</p>
-          <p class="text-gray-400 text-xs mt-1">Account: {{ request.user.account_number }}</p>
-          <!-- Verified / Blocked Badge -->
-          {% if request.user.is_blocked %}
-          <span class="inline-flex items-center gap-1 mt-2 px-3 py-1 bg-red-100 text-red-700 text-xs rounded-full font-semibold">
-            🚫 Account Blocked — Contact Support
-          </span>
-          {% elif request.user.is_verified %}
-          <span class="inline-flex items-center gap-1 mt-2 px-3 py-1 bg-green-100 text-green-700 text-xs rounded-full font-semibold">
-            ✅ KYC Verified
-          </span>
-          {% else %}
-          <span class="inline-flex items-center gap-1 mt-2 px-3 py-1 bg-yellow-100 text-yellow-700 text-xs rounded-full font-semibold">
-            ⏳ Pending KYC Verification
-          </span>
-          {% endif %}
-          <div class="mt-2 flex items-center gap-3">
-            <label for="profile_picture_input"
-              class="inline-block text-xs text-green-600 hover:text-green-700 cursor-pointer font-medium underline">
-              Upload New Photo
-            </label>
-            {% if request.user.profile_picture %}
-            <button type="button" onclick="deleteProfilePicture()"
-              class="inline-block text-xs text-red-600 hover:text-red-700 cursor-pointer font-medium underline">
-              Remove Photo
-            </button>
-            {% endif %}
-          </div>
-          <input type="file" id="profile_picture_input" name="profile_picture"
-            accept="image/jpeg,image/png,image/gif,image/webp" class="hidden"
-            onchange="previewProfilePicture(this)">
-          <p class="text-xs text-gray-400 mt-1">JPEG, PNG, GIF or WebP · Max 5 MB</p>
-        </div>
+        <div class="min-w-0"><label for="photo-file" class="inline-block cursor-pointer rounded-lg bg-emerald-50 text-emerald-800 font-semibold px-3 py-2 text-sm">Upload / change photo</label><input id="photo-file" name="profile_picture" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only"><p class="text-xs text-slate-500 mt-1">JPEG, PNG or WebP · 5 MB max</p>
+        {% if request.user.profile_picture %}<button type="submit" form="remove-photo-form" class="block mt-2 text-xs text-red-600 underline">Remove current photo</button>{% endif %}</div>
       </div>
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">First Name</label>
-          <input type="text" name="first_name" value="{{ request.user.first_name }}" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">Last Name</label>
-          <input type="text" name="last_name" value="{{ request.user.last_name }}" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
-        </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label class="block text-sm font-medium">First name<input name="first_name" maxlength="150" value="{{ request.user.first_name }}" autocomplete="given-name" class="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-3 text-base"></label>
+        <label class="block text-sm font-medium">Last name<input name="last_name" maxlength="150" value="{{ request.user.last_name }}" autocomplete="family-name" class="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-3 text-base"></label>
+        <label class="block text-sm font-medium">Phone number<input type="tel" name="phone" maxlength="20" value="{{ request.user.phone }}" autocomplete="tel" class="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-3 text-base"></label>
+        <label class="block text-sm font-medium">Date of birth<input type="date" name="date_of_birth" value="{{ request.user.date_of_birth|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" class="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-3 text-base"></label>
       </div>
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
-        <input type="email" value="{{ request.user.email }}" disabled class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-gray-50 text-gray-500">
-        <p class="text-xs text-gray-400 mt-1">Email cannot be changed. Contact support for assistance.</p>
+      <label class="block text-sm font-medium">Residential address<textarea name="address" rows="3" autocomplete="street-address" class="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-3 text-base">{{ request.user.address }}</textarea></label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><small class="text-slate-500 block">Verified email · locked</small><span class="font-medium break-all">{{ request.user.email }}</span></div>
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><small class="text-slate-500 block">Account number · protected</small><span class="font-medium">••••••{{ request.user.account_number|slice:'-4:' }}</span></div>
       </div>
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
-        <input type="tel" name="phone" value="{{ request.user.phone }}" placeholder="+1 (555) 123-4567" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500">
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">Address</label>
-        <textarea name="address" rows="3" placeholder="Your address" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 resize-none">{{ request.user.address }}</textarea>
-      </div>
-      <button type="submit" class="w-full bg-green-500 text-white py-3 rounded-xl font-semibold hover:bg-green-600 transition">Update Profile</button>
+      <button class="w-full sm:w-auto rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-3" type="submit">Save changes</button>
     </form>
-  </div>
-
-  <!-- Password Settings -->
-  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-    <h3 class="text-lg font-semibold text-gray-800 mb-6">Change Password</h3>
-    <form method="post" class="space-y-5">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="change_password">
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">Current Password</label>
-        <input type="password" name="old_password" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500" placeholder="••••••••">
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">New Password</label>
-        <input type="password" name="new_password" id="new_password" required onkeyup="checkPasswordStrength()" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500" placeholder="••••••••">
-        <div id="password-strength" style="display:none;" class="mt-2">
-          <div class="flex items-center gap-2">
-            <div class="flex-1 h-1 bg-gray-200 rounded-full">
-              <div id="strength-bar" class="h-1 rounded-full transition-all" style="width:0%"></div>
-            </div>
-            <span id="strength-text" class="text-xs font-semibold">Weak</span>
-          </div>
-        </div>
-        <p class="text-xs text-gray-400 mt-2">• At least 8 characters • Mix of uppercase, lowercase, numbers</p>
-      </div>
-      <button type="submit" class="w-full bg-gray-900 text-white py-3 rounded-xl font-semibold hover:bg-gray-800 transition">Change Password</button>
+    {% if request.user.profile_picture %}<form id="remove-photo-form" method="post" class="hidden">{% csrf_token %}<input name="action" value="delete_profile_picture"></form>{% endif %}
+  </section>
+  <section class="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 sm:p-6">
+    <h2 class="text-lg font-bold mb-1">Change password</h2><p class="text-sm text-slate-500 mb-4">Use a long, unique password. You will be asked to sign in again after changing it.</p>
+    <form method="post" class="space-y-3">{% csrf_token %}<input type="hidden" name="action" value="change_password">
+      <label class="block text-sm font-medium">Current password<input type="password" name="old_password" autocomplete="current-password" required class="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-3 text-base"></label>
+      <label class="block text-sm font-medium">New password<input type="password" name="new_password" autocomplete="new-password" minlength="12" required class="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-3 text-base"></label>
+      <button class="w-full sm:w-auto rounded-xl bg-slate-900 text-white font-semibold px-5 py-3" type="submit">Update password</button>
     </form>
-  </div>
-
-  <!-- Security Settings -->
-  <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-    <h3 class="text-lg font-semibold text-gray-800 mb-4">Security Preferences</h3>
-    <div class="space-y-4">
-      <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-        <div>
-          <p class="font-medium text-gray-800">Two-Factor Authentication</p>
-          <p class="text-sm text-gray-500">Add an extra layer of security to your account</p>
-        </div>
-        <label class="relative inline-flex items-center cursor-pointer">
-          <input type="checkbox" class="sr-only peer">
-          <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-green-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
-        </label>
-      </div>
-      <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-        <div>
-          <p class="font-medium text-gray-800">Email Notifications</p>
-          <p class="text-sm text-gray-500">Receive alerts for transactions and account activity</p>
-        </div>
-        <label class="relative inline-flex items-center cursor-pointer">
-          <input type="checkbox" checked class="sr-only peer">
-          <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-green-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
-        </label>
-      </div>
-    </div>
-  </div>
-
-  <!-- Danger Zone -->
-  <div class="bg-red-50 rounded-2xl p-6 border border-red-200">
-    <h3 class="text-lg font-semibold text-red-800 mb-4"><i data-lucide="triangle-alert" class="inline w-5 h-5"></i> Danger Zone</h3>
-    <div class="flex items-center justify-between">
-      <div>
-        <p class="font-medium text-gray-800">Close Account</p>
-        <p class="text-sm text-gray-500">This action cannot be undone. All data will be permanently deleted.</p>
-      </div>
-      <button class="px-4 py-2 bg-red-600 text-white rounded-xl text-sm font-medium hover:bg-red-700 transition">Close Account</button>
-    </div>
-  </div>
+  </section>
+  <p class="text-xs text-slate-500 px-1">For changes to your email address or account number, contact support. Those fields are not editable here.</p>
 </div>
-
 <script>
-function previewProfilePicture(input) {
-  if (input.files && input.files[0]) {
-    const file = input.files[0];
-    // Client-side validation
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-    if (!allowedTypes.includes(file.type)) {
-      alert('Only JPEG, PNG, GIF, and WebP images are allowed.');
-      input.value = '';
-      return;
-    }
-    const maxSize = 5 * 1024 * 1024; // 5MB
-    if (file.size > maxSize) {
-      alert('File size must be less than 5MB.');
-      input.value = '';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const preview = document.getElementById('profile-preview');
-      const initials = document.getElementById('profile-initials');
-      preview.src = e.target.result;
-      preview.classList.remove('hidden');
-      if (initials) initials.classList.add('hidden');
-    };
-    reader.readAsDataURL(file);
+document.getElementById('photo-file')?.addEventListener('change', function() {
+  const file=this.files?.[0]; if(!file) return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>5*1024*1024) {
+    alert('Please select a JPEG, PNG, or WebP image up to 5 MB.'); this.value=''; return;
   }
-}
-
-function deleteProfilePicture() {
-  if (confirm('Are you sure you want to remove your profile picture?')) {
-    // Create a hidden form to delete the profile picture
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = window.location.href;
-    
-    // Add CSRF token
-    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-    const csrfInput = document.createElement('input');
-    csrfInput.type = 'hidden';
-    csrfInput.name = 'csrfmiddlewaretoken';
-    csrfInput.value = csrfToken;
-    form.appendChild(csrfInput);
-    
-    // Add action field
-    const actionInput = document.createElement('input');
-    actionInput.type = 'hidden';
-    actionInput.name = 'action';
-    actionInput.value = 'delete_profile_picture';
-    form.appendChild(actionInput);
-    
-    document.body.appendChild(form);
-    form.submit();
-  }
-}
+  const preview=document.getElementById('photo-preview'), initials=document.getElementById('initials');
+  preview.src=URL.createObjectURL(file); preview.classList.remove('hidden'); if(initials) initials.classList.add('hidden');
+});
 </script>
 {% endblock %}
