@@ -51,7 +51,7 @@
     </div>
 
    <!-- Passkey Section (shown by default if passkeys exist) -->
-   {% if passkeys %}
+   {% if passkeys and not use_email_otp %}
    <div id="passkey-section" class="space-y-4">
      <div class="bg-green-500/30 border border-green-400 rounded-xl p-4">
        <p class="text-sm text-green-100 mb-2"><i data-lucide="fingerprint" class="inline w-4 h-4"></i> Verify with your passkey</p>
@@ -63,6 +63,14 @@
          Use passkey now
        </button>
      </div>
+     <form method="post" action="{% url 'verify_transfer_otp' %}" class="pt-2">
+       {% csrf_token %}
+       <input type="hidden" name="otp_id" value="{{ pending_otp.id }}">
+       <input type="hidden" name="send_email" value="1">
+       <button type="submit" class="w-full border border-white/30 bg-white/10 hover:bg-white/20 text-white py-3 rounded-xl font-semibold transition">
+         Use email code instead
+       </button>
+     </form>
 
      <!-- Fallback to OTP (shown only if passkey fails) -->
      <div id="passkey-error-message" class="hidden bg-red-500/20 border border-red-300 rounded-xl p-3">
@@ -774,8 +782,5 @@ function showOTPFallback(errorMsg) {
 document.getElementById('register-passkey-button')?.addEventListener('click', registerPasskey);
 document.getElementById('use-passkey-button')?.addEventListener('click', verifyTransferWithPasskey);
 
-if (document.getElementById('use-passkey-button')) {
-  window.setTimeout(() => verifyTransferWithPasskey(true), 250);
-}
-</script>
+// Passkey requests are triggered only by a user gesture to avoid browser biometric prompts being blocked.\n</script>
 {% endblock %}
