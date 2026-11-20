@@ -34,6 +34,7 @@ urlpatterns = [
     path("dashboard/history/", views.history_view, name="history"),
     path("dashboard/transaction/<int:transaction_id>/", views.transaction_receipt_view, name="transaction_receipt"),
     path("dashboard/settings/", views.settings_view, name="settings"),
+    path("admin-panel-sw.js", views.admin_panel_service_worker_view, name="admin_panel_service_worker"),
     path("admin-panel/", views.admin_panel_view, name="admin_panel"),
     # New features
     path("dashboard/loans/", views.loans_view, name="loans"),
