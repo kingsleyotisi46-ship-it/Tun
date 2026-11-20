@@ -1,5 +1,30 @@
 {% extends "base_dashboard.html" %}
-{% block title %}Security Center - Offshore FinTech{% endblock %}
+{% block title %}Security Center - Offshore FinTech<script>
+(function(){
+ const button=document.getElementById('register-passkey-button');
+ if(!button)return;
+ const status=document.createElement('p');status.id='passkey-status';status.className='mt-3 text-sm';button.parentElement.appendChild(status);
+ function enc(buf){const b=new Uint8Array(buf);let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}
+ function dec(v){const p=v.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-v.length%4)%4);const s=atob(p);return Uint8Array.from(s,x=>x.charCodeAt(0));}
+ function csrf(){return document.cookie.split('; ').find(x=>x.startsWith('csrftoken='))?.split('=')[1]||'';}
+ async function json(url,opt){const r=await fetch(url,opt);if(!r.headers.get('content-type')?.includes('application/json'))throw new Error('Unexpected server response. Refresh and try again.');const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d;}
+ button.addEventListener('click',async()=>{
+  if(!window.PublicKeyCredential||!window.isSecureContext){status.textContent='Passkeys require browser support and HTTPS.';status.className='mt-3 text-sm text-red-600';return;}
+  button.disabled=true;button.textContent='Waiting for device...';status.textContent='';
+  try{
+   const start=await json('{% url "passkey_registration_begin" %}',{credentials:'same-origin'});
+   const options={...start.options,challenge:dec(start.options.challenge),user:{...start.options.user,id:dec(start.options.user.id)},excludeCredentials:(start.options.excludeCredentials||[]).map(x=>({...x,id:dec(x.id)})),rp:{...start.options.rp,id:window.location.hostname}};
+   const credential=await navigator.credentials.create({publicKey:options});
+   if(!credential)throw new Error('Registration was cancelled.');
+   const payload={id:credential.id,rawId:enc(credential.rawId),type:credential.type,response:{clientDataJSON:enc(credential.response.clientDataJSON),attestationObject:enc(credential.response.attestationObject),transports:credential.response.getTransports?credential.response.getTransports():[]},clientExtensionResults:credential.getClientExtensionResults?credential.getClientExtensionResults():{}};
+   await json('{% url "passkey_registration_complete" %}',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':decodeURIComponent(csrf())},body:JSON.stringify(payload)});
+   status.textContent='Passkey added successfully.';status.className='mt-3 text-sm text-green-600';setTimeout(()=>location.reload(),700);
+  }catch(e){status.textContent=e.message||'Could not add passkey.';status.className='mt-3 text-sm text-red-600';}
+  finally{button.disabled=false;button.textContent='Add a passkey';}
+ });
+})();
+</script>
+{% endblock %}
 {% block page_title %}Security Center{% endblock %}
 
 {% block content %}
@@ -101,16 +126,16 @@
         <h3 class="font-semibold text-gray-800 mb-1">🔑 Passkeys</h3>
         <p class="text-sm text-gray-600">Use your device biometrics or security key to sign in without a password or email OTP.</p>
       </div>
-      <a href="{% url 'transfer' %}" class="px-5 py-2.5 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700 transition">
-        Manage passkeys
-      </a>
+      <button type="button" id="register-passkey-button" class="px-5 py-2.5 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700 transition">
+        Add a passkey
+      </button>
     </div>
     {% if passkeys %}
     <div class="mt-4 space-y-2">
       {% for passkey in passkeys %}
-      <div class="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
-        <span class="text-sm font-medium text-gray-700">{{ passkey.name|default:"Passkey" }}</span>
-        <span class="text-xs text-gray-500">Added {{ passkey.created_at|date:"M j, Y" }}</span>
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+        <div><span class="text-sm font-medium text-gray-700">{{ passkey.name|default:"Passkey" }}</span><span class="block text-xs text-gray-500">Added {{ passkey.created_at|date:"M j, Y" }}</span></div>
+        <form method="post" action="{% url 'passkey_delete' passkey.id %}" onsubmit="return confirm('Remove this passkey from your account?');">{% csrf_token %}<button type="submit" class="text-sm text-red-600 hover:text-red-800 font-semibold">Remove</button></form>
       </div>
       {% endfor %}
     </div>
