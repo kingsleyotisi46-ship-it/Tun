@@ -2130,6 +2130,7 @@ def notifications_view(request):
         "notifications": page_obj,
         "page_obj": page_obj,
         "unread_count": unread_count,
+        "notification_filters": [("all", "All"), ("transaction", "Transactions"), ("security", "Security"), ("loan", "Loans"), ("promotion", "Promotions")],
     }
     return render(request, "banking/notifications.html", context)
 
