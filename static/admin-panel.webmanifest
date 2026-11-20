@@ -2,8 +2,8 @@
   "name": "Offshore Admin Panel",
   "short_name": "Admin Panel",
   "description": "Admin console for Offshore FinTech",
-  "start_url": "/admin-panel/login/",
-  "scope": "/admin-panel/",
+  "start_url": "/admin/login/",
+  "scope": "/admin/",
   "display": "standalone",
   "display_override": [
     "standalone",
