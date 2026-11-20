@@ -565,3 +565,37 @@ View Ticket: {ticket_url}
             logger.error(f"Failed to attach screenshot: {e}")
 
     return send_admin_notification(subject, message, html_message, attachments if attachments else None)
+
+
+def send_admin_password_setup_code(email_address, otp_code):
+    """Send a one-time code only for the designated administrator password setup flow."""
+    if (email_address or "").strip().lower() != "admin@offshorebank.us":
+        logger.warning("Blocked admin password code delivery to an unexpected address.")
+        return False
+    plain_message = (
+        "Offshore Bank administrator password setup\\n\\n"
+        f"Your six-digit verification code is: {otp_code}\\n\\n"
+        "This code expires in 10 minutes and can be used only once. "
+        "If you did not request this, ignore this email."
+    )
+    html_message = get_email_base_html(
+        "<h2>Administrator password setup</h2>"
+        "<p>Use this one-time code to create or reset the Offshore Bank administrator password:</p>"
+        f'<div class="otp-code">{otp_code}</div>'
+        "<p>This code expires in 10 minutes. Never share it with anyone.</p>",
+        "Administrator password setup",
+    )
+    try:
+        email = EmailMultiAlternatives(
+            subject="Offshore Bank administrator verification code",
+            body=plain_message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=["admin@offshorebank.us"],
+        )
+        email.attach_alternative(html_message, "text/html")
+        email.send(fail_silently=False)
+        logger.info("Administrator password setup code sent.")
+        return True
+    except Exception:
+        logger.exception("Failed to send administrator password setup code.")
+        return False
