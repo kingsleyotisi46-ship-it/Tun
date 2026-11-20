@@ -1247,15 +1247,23 @@ def cards_view(request):
             while Card.objects.filter(number=card_number).exists():
                 card_number = "".join(random.choices(string.digits, k=16))
             expiry = (date.today().replace(year=date.today().year + 4)).strftime("%m/%y")
-            card_name = "Virtual Visa" if is_virtual else "Offshore FinTech Visa"
+            requested_type = request.POST.get("card_type", "visa").lower()
+            requested_color = request.POST.get("card_color", "blue").lower()
+            if requested_type not in {"visa", "mastercard"}:
+                requested_type = "visa"
+            if requested_color not in {"blue", "gold", "black", "green"}:
+                requested_color = "blue"
+            if is_virtual:
+                requested_type, requested_color = "visa", "purple"
+            card_name = ("Virtual " if is_virtual else "") + requested_color.title() + " " + requested_type.title()
             card = Card.objects.create(
                 user=request.user,
                 name=card_name,
                 number=card_number,
                 expiry=expiry,
-                card_type="visa",
+                card_type=requested_type,
                 credit_limit=Decimal("0.00"),
-                color="from-purple-700 to-indigo-900" if is_virtual else "from-gray-800 to-gray-600",
+                color=requested_color,
             )
             action_label = "virtual card generated" if is_virtual else "card request created"
             Notification.objects.create(
