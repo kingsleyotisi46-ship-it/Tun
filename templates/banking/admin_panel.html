@@ -1,6 +1,26 @@
 {% extends "base_dashboard.html" %}
-{% block title %}Admin Panel - Offshore FinTech{% endblock %}
+{% block title %}Admin Panel - Offshore FinTech<script>
+(function(){
+ if('serviceWorker' in navigator){navigator.serviceWorker.register('/admin-panel-sw.js',{scope:'/admin-panel/'}).catch(err=>console.warn('Admin PWA worker registration failed',err));}
+ const button=document.getElementById('admin-install-app'),help=document.getElementById('admin-install-help');let promptEvent=null;
+ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;});
+ if(button)button.addEventListener('click',async()=>{
+  if(promptEvent){promptEvent.prompt();const choice=await promptEvent.userChoice;help.textContent=choice.outcome==='accepted'?'Admin app installed.':'Install was dismissed.';promptEvent=null;return;}
+  if(window.matchMedia('(display-mode: standalone)').matches){help.textContent='Admin app is already installed.';return;}
+  help.textContent='On Android/Chrome: open the browser menu and choose Install app or Add to Home screen. On iPhone: Share → Add to Home Screen.';
+ });
+})();
+</script>
+{% endblock %}
 {% block page_title %}Admin Panel{% endblock %}
+
+{% block extra_head %}
+<link rel="manifest" href="/static/admin-app.webmanifest">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Offshore Admin">
+<link rel="apple-touch-icon" href="/static/admin-app-icon.svg">
+{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
@@ -21,6 +41,10 @@
         </div>
       </div>
       
+      <div class="flex flex-wrap gap-2 mb-5">
+        <button id="admin-install-app" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm">Install Admin App</button>
+        <p id="admin-install-help" class="text-xs text-slate-300 self-center">Install this admin panel as a standalone app on your device.</p>
+      </div>
       <!-- Quick Stats Grid -->
       <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-4">
         <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/10">
