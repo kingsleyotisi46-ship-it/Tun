@@ -1431,50 +1431,63 @@ def settings_view(request):
         action = request.POST.get("action")
         if action == "update_profile":
             user = request.user
-            user.first_name = request.POST.get("first_name", user.first_name)
-            user.last_name = request.POST.get("last_name", user.last_name)
-            user.phone = request.POST.get("phone", user.phone)
-            user.address = request.POST.get("address", user.address)
-            # Handle profile picture upload
+            user.first_name = request.POST.get("first_name", "").strip()[:150]
+            user.last_name = request.POST.get("last_name", "").strip()[:150]
+            user.phone = request.POST.get("phone", "").strip()[:20]
+            user.address = request.POST.get("address", "").strip()
+            dob_text = request.POST.get("date_of_birth", "").strip()
+            if dob_text:
+                try:
+                    parsed_dob = date.fromisoformat(dob_text)
+                    if parsed_dob > date.today() or parsed_dob < date(1900, 1, 1):
+                        raise ValueError("Date out of range")
+                    user.date_of_birth = parsed_dob
+                except ValueError:
+                    messages.error(request, "Please enter a valid date of birth.")
+                    return redirect("settings")
+            else:
+                user.date_of_birth = None
             if "profile_picture" in request.FILES:
                 profile_pic = request.FILES["profile_picture"]
-                # Validate file size (max 5MB) and type
                 if profile_pic.size > 5 * 1024 * 1024:
-                    messages.error(request, "Profile picture must be less than 5MB.")
+                    messages.error(request, "Profile photo must be 5 MB or smaller.")
                     return redirect("settings")
-                allowed_types = ["image/jpeg", "image/png", "image/gif", "image/webp"]
-                if profile_pic.content_type not in allowed_types:
-                    messages.error(request, "Only JPEG, PNG, GIF, and WebP images are allowed.")
+                if profile_pic.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+                    messages.error(request, "Upload a JPEG, PNG, or WebP photo.")
                     return redirect("settings")
-                # Delete old profile picture if it exists
+                try:
+                    from PIL import Image
+                    img = Image.open(profile_pic)
+                    img.verify()
+                    profile_pic.seek(0)
+                except Exception:
+                    messages.error(request, "That file is not a valid image.")
+                    return redirect("settings")
                 if user.profile_picture:
                     user.profile_picture.delete(save=False)
                 user.profile_picture = profile_pic
             user.save()
-            messages.success(request, "Profile updated successfully!")
+            messages.success(request, "Your profile changes have been saved.")
         elif action == "delete_profile_picture":
-            # Delete the profile picture
             if request.user.profile_picture:
                 request.user.profile_picture.delete(save=True)
-                messages.success(request, "Profile picture removed successfully!")
+                messages.success(request, "Profile photo removed.")
             else:
-                messages.error(request, "No profile picture to remove.")
+                messages.info(request, "You do not have a profile photo.")
         elif action == "change_password":
-            old_password = request.POST.get("old_password")
-            new_password = request.POST.get("new_password")
-            if request.user.check_password(old_password):
+            old_password = request.POST.get("old_password", "")
+            new_password = request.POST.get("new_password", "")
+            if not request.user.check_password(old_password):
+                messages.error(request, "Current password is incorrect.")
+            elif len(new_password) < 12:
+                messages.error(request, "Use a new password of at least 12 characters.")
+            else:
                 request.user.set_password(new_password)
                 request.user.save()
-                Notification.objects.create(
-                    user=request.user,
-                    title="Password Changed",
-                    message="Your account password was changed successfully.",
-                    notification_type="security",
-                )
-                messages.success(request, "Password changed successfully! Please log in again.")
+                Notification.objects.create(user=request.user, title="Password Changed",
+                    message="Your account password was changed successfully.", notification_type="security")
+                messages.success(request, "Password changed. Please sign in again.")
                 return redirect("login")
-            else:
-                messages.error(request, "Current password is incorrect.")
         return redirect("settings")
     return render(request, "banking/settings.html", {"user": request.user})
 
