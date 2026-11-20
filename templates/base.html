@@ -6,19 +6,24 @@
   <title>{% block title %}Offshore FinTech{% endblock %}</title>
   
   <!-- PWA Meta Tags -->
-  <meta name="theme-color" content="#00A94F" />
+  <meta name="theme-color" content="{% if request.path|slice:":7" == "/admin/" or request.path|slice:":12" == "/admin-panel" or request.path|slice:":12" == "/admin-login" %}#0b1220{% else %}#00A94F{% endif %}" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Offshore FinTech" />
-  <meta name="application-name" content="Offshore FinTech" />
+  <meta name="apple-mobile-web-app-title" content="{% if request.path|slice:":7" == "/admin/" or request.path|slice:":12" == "/admin-panel" or request.path|slice:":12" == "/admin-login" %}Offshore Admin{% else %}Offshore FinTech{% endif %}" />
+  <meta name="application-name" content="{% if request.path|slice:":7" == "/admin/" or request.path|slice:":12" == "/admin-panel" or request.path|slice:":12" == "/admin-login" %}Offshore Admin{% else %}Offshore FinTech{% endif %}" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="description" content="Offshore FinTech - Your trusted financial management platform" />
   <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}" />
   {% load static %}
   
   <!-- PWA Manifest -->
+  {% if request.path|slice:":7" == "/admin/" or request.path|slice:":12" == "/admin-panel" or request.path|slice:":12" == "/admin-login" %}
+  <link rel="manifest" href="{% static 'admin-panel.webmanifest' %}" />
+  <link rel="apple-touch-icon" href="{% static 'admin-app-icon.svg' %}" />
+  {% else %}
   <link rel="manifest" href="{% static 'manifest.json' %}" />
   <link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}" />
+  {% endif %}
   
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -92,6 +97,7 @@
 <body class="{% block body_class %}{% endblock %}">
   {% block body %}{% endblock %}
   
+  {% if not request.path|slice:":7" == "/admin/" and not request.path|slice:":12" == "/admin-panel" and not request.path|slice:":12" == "/admin-login" %}
   <!-- PWA Install Banner -->
   <div id="pwa-install-banner" class="pwa-install-banner hidden">
     <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 p-4 flex items-center gap-4 max-w-sm mx-4">
@@ -105,6 +111,8 @@
     </div>
   </div>
   
+  {% endif %}
+
   <!-- PWA Service Worker Registration -->
   {% if not request.path|slice:":7" == "/admin/" and not request.path|slice:":12" == "/admin-panel" and not request.path|slice:":12" == "/admin-login" %}
   <script>
