@@ -1498,6 +1498,21 @@ def settings_view(request):
 
 
 @login_required
+def admin_root_service_worker_view(request):
+    """Serve a network-only worker scoped to the Django admin app."""
+    script = """// Django Admin PWA worker: never cache private admin pages.
+self.addEventListener('install', event => self.skipWaiting());
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+});
+"""
+    response = HttpResponse(script, content_type="application/javascript")
+    response["Service-Worker-Allowed"] = "/admin/"
+    response["Cache-Control"] = "no-cache"
+    return response
+
+
 def admin_panel_service_worker_view(request):
     """Serve the admin-only PWA worker with its required root-level scope header."""
     script = """// Admin PWA worker: network-only, never cache private admin pages.
