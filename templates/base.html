@@ -321,6 +321,22 @@ html[data-theme="dark"] .bg-gradient-to-br,
 html[data-theme="dark"] .bg-gradient-to-r { filter:brightness(.78) saturate(.95); }
 html[data-theme="dark"] #theme-toggle { background:#17263a !important; color:#e2e8f0 !important; border-color:#34465e !important; }
 #theme-toggle { position:fixed; top:1rem; right:1rem; z-index:2147483600; border:1px solid #d1d5db; border-radius:999px; padding:.55rem .8rem; font-size:.85rem; font-weight:700; background:white; color:#111827; box-shadow:0 3px 12px #0002; }
+html[data-theme="dark"] [class*="bg-"][class*="-50"],
+html[data-theme="dark"] [class*="bg-"][class*="-100"],
+html[data-theme="dark"] [class*="bg-"][class*="-200"] { background-color:#172338 !important; }
+html[data-theme="dark"] [style*="background-color: white"],
+html[data-theme="dark"] [style*="background: white"],
+html[data-theme="dark"] [style*="#fff"],
+html[data-theme="dark"] [style*="#ffffff"] { background-color:#111c2d !important; color:#e2e8f0 !important; }
+html[data-theme="dark"] .bg-neutral-50,
+html[data-theme="dark"] .bg-neutral-100,
+html[data-theme="dark"] .bg-zinc-50,
+html[data-theme="dark"] .bg-zinc-100,
+html[data-theme="dark"] .bg-stone-50,
+html[data-theme="dark"] .bg-stone-100 { background-color:#111c2d !important; }
+html[data-theme="dark"] .text-black,
+html[data-theme="dark"] .text-neutral-900,
+html[data-theme="dark"] .text-zinc-900 { color:#e2e8f0 !important; }
 </style>
 <button id="theme-toggle" type="button" aria-label="Toggle dark mode"><span id="theme-toggle-label">🌙 Dark mode</span></button>
 <script>
