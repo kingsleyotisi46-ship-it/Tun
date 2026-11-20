@@ -2,7 +2,7 @@
 {% block title %}Admin Login - Offshore FinTech<script>
 (function(){
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/admin-panel-sw.js', {scope:'/admin-panel/'}).catch(function(e){console.warn('Admin app worker registration failed',e);});
+    navigator.serviceWorker.register('/admin-panel-sw.js', {scope:'/admin/'}).catch(function(e){console.warn('Admin app worker registration failed',e);});
   }
   var deferred=null, btn=document.getElementById('admin-install-app'), help=document.getElementById('admin-install-help');
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;});
