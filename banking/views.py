@@ -1532,7 +1532,7 @@ self.addEventListener('fetch', event => {
 def admin_panel_view(request):
     if not (request.user.is_staff or request.user.is_superuser or request.user.role == "admin"):
         messages.error(request, "Access denied. Please use the admin login.")
-        return redirect("admin_login")
+        return redirect("admin_app_login")
 
     # Handle FakeAccount CRUD actions inline in the admin panel
     if request.method == "POST":
