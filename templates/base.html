@@ -106,6 +106,7 @@
   </div>
   
   <!-- PWA Service Worker Registration -->
+  {% if not request.path|slice:":7" == "/admin/" and not request.path|slice:":12" == "/admin-panel" and not request.path|slice:":12" == "/admin-login" %}
   <script>
     // Register Service Worker
     if ('serviceWorker' in navigator) {
@@ -152,6 +153,7 @@
       document.body.classList.add('pwa-standalone');
     }
   </script>
+  {% endif %}
   
   <!-- Tawk.to Live Chat Widget -->
   <script type="text/javascript">
