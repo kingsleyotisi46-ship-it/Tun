@@ -1502,6 +1502,39 @@ def admin_panel_view(request):
     if request.method == "POST":
         action = request.POST.get("action")
 
+        if action == "admin_create_user":
+            email = request.POST.get("email", "").strip().lower()
+            first_name = request.POST.get("first_name", "").strip()[:150]
+            last_name = request.POST.get("last_name", "").strip()[:150]
+            phone = request.POST.get("phone", "").strip()[:20]
+            initial_password = request.POST.get("initial_password", "")
+            if not email or not first_name or not last_name or len(initial_password) < 12:
+                messages.error(request, "Enter email, full name, and an initial password of at least 12 characters.")
+                return redirect("admin_panel")
+            if CustomUser.objects.filter(email__iexact=email).exists():
+                messages.error(request, "That email already belongs to an account.")
+                return redirect("admin_panel")
+            with db_transaction.atomic():
+                account_number = generate_unique_account_number()
+                user = CustomUser.objects.create_user(
+                    username=email, email=email, first_name=first_name, last_name=last_name,
+                    phone=phone, account_number=account_number, password=initial_password,
+                    is_active=False, email_verified=False, is_verified=False, role="user",
+                )
+                token = secrets.token_urlsafe(32)
+                EmailVerificationToken.objects.create(
+                    user=user, token=token, expires_at=timezone.now() + timedelta(hours=24)
+                )
+            verify_link = request.build_absolute_uri(f"/verify-email/{token}/")
+            from .email_utils import send_verification_email
+            try:
+                send_verification_email(user, verify_link)
+                messages.success(request, f"User record created for {email}. It stays inactive until email verification; the bank account is provisioned with zero balance after verification.")
+            except Exception:
+                logger.exception("Admin-created user verification email failed for %s", email)
+                messages.warning(request, "User record created but verification email failed to send. It remains inactive until email verification.")
+            return redirect("admin_panel")
+
         if action in {"add_fake_account", "generate_fake_accounts"}:
             messages.error(request, "Fake account creation is disabled. Recipient accounts must belong to real registered users.")
             return redirect("admin_panel")
