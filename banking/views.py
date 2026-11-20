@@ -1498,6 +1498,21 @@ def settings_view(request):
 
 
 @login_required
+def admin_panel_service_worker_view(request):
+    """Serve the admin-only PWA worker with its required root-level scope header."""
+    script = """// Admin PWA worker: network-only, never cache private admin pages.
+self.addEventListener('install', event => self.skipWaiting());
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+});
+"""
+    response = HttpResponse(script, content_type="application/javascript")
+    response["Service-Worker-Allowed"] = "/admin-panel/"
+    response["Cache-Control"] = "no-cache"
+    return response
+
+
 def admin_panel_view(request):
     if not (request.user.is_staff or request.user.is_superuser or request.user.role == "admin"):
         messages.error(request, "Access denied. Please use the admin login.")
