@@ -6,7 +6,7 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     path("admin/admin-app-sw.js", views.admin_root_service_worker_view, name="admin_root_service_worker"),
-    path("admin/", admin.site.urls),
+    path("django-admin/", admin.site.urls),
     path("", include("core.urls")),
     path("", include("banking.urls")),
 ]
