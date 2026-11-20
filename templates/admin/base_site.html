@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block extrahead %}{{ block.super }}
+<link rel="manifest" href="{% static 'admin-app.webmanifest' %}">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Offshore Admin">
+<link rel="apple-touch-icon" href="{% static 'admin-app-icon.svg' %}">
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/admin/admin-app-sw.js', {scope: '/admin/'})
+    .catch(error => console.warn('Admin PWA worker registration failed', error));
+}
+</script>
+{% endblock %}
+{% block branding %}<h1 id="site-name"><a href="{% url 'admin:index' %}">Offshore Admin</a></h1>{% endblock %}
