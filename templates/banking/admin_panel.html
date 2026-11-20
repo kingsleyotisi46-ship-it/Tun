@@ -99,6 +99,12 @@
          ════════════════════════════════════════════════════════════════════════ -->
     <div id="panel-users" class="tab-panel p-6">
       
+      <!-- Admin quick actions -->
+      <div class="flex flex-wrap gap-3 mb-5">
+        <button type="button" onclick="showTab('tools')" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-white font-semibold hover:bg-indigo-700">＋ Create User Account</button>
+        <button type="button" onclick="showTab('tools')" class="rounded-xl bg-emerald-600 px-4 py-2.5 text-white font-semibold hover:bg-emerald-700">💵 Add Funds to Account</button>
+      </div>
+
       <!-- User Status Cards -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-5 border border-blue-200">
@@ -190,7 +196,7 @@
                 </div>
               </td>
               <td class="px-4 py-4">
-                <p class="text-sm text-slate-700">{{ u.email }}</p>
+                <a href="{% url 'admin_verify_kyc' u.id %}" class="text-sm text-indigo-700 hover:text-indigo-900 hover:underline font-medium" title="Open user verification and KYC settings">{{ u.email }}</a>
                 <p class="text-xs text-slate-400">{{ u.phone|default:"No phone" }}</p>
               </td>
               <td class="px-4 py-4">
