@@ -1,5 +1,18 @@
 {% extends "base_dashboard.html" %}
-{% block title %}Notifications - Offshore FinTech{% endblock %}
+{% block title %}Notifications - Offshore FinTech<script>
+function filterNotifications(type) {
+  document.querySelectorAll('.notification-row').forEach(row => {
+    row.hidden = type !== 'all' && row.dataset.notificationType !== type;
+  });
+  document.querySelectorAll('[data-notification-filter]').forEach(button => {
+    const active = button.dataset.notificationFilter === type;
+    button.classList.toggle('bg-gray-900', active);
+    button.classList.toggle('text-white', active);
+    button.classList.toggle('text-gray-600', !active);
+  });
+}
+</script>
+{% endblock %}
 {% block page_title %}Notifications{% endblock %}
 
 {% block content %}
@@ -20,18 +33,14 @@
   </div>
 
   <!-- Filter Tabs -->
-  <div class="bg-white rounded-2xl p-2 shadow-sm border border-gray-100 flex gap-2 flex-wrap">
-    <button class="px-4 py-2 rounded-xl text-sm font-medium bg-gray-900 text-white">All</button>
-    <button class="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-100">Transactions</button>
-    <button class="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-100">Security</button>
-    <button class="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-100">Loans</button>
-    <button class="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-100">Promotions</button>
+  <div class="bg-white rounded-2xl p-2 shadow-sm border border-gray-100 flex gap-2 flex-wrap" role="group" aria-label="Filter notifications">
+    {% for value,label in notification_filters %}<button type="button" data-notification-filter="{{ value }}" onclick="filterNotifications('{{ value }}')" class="px-4 py-2 rounded-xl text-sm font-medium {% if value == 'all' %}bg-gray-900 text-white{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{{ label }}</button>{% endfor %}
   </div>
 
   <!-- Notifications List -->
   <div class="bg-white rounded-2xl shadow-sm border border-gray-100 divide-y divide-gray-100 overflow-hidden">
     {% for notif in notifications %}
-    <div class="flex items-start gap-4 p-5 hover:bg-gray-50 transition {% if not notif.is_read %}bg-blue-50/30{% endif %}">
+    <div data-notification-type="{{ notif.notification_type }}" class="notification-row flex items-start gap-4 p-5 hover:bg-gray-50 transition {% if not notif.is_read %}bg-blue-50/30{% endif %}">
       <!-- Icon -->
       <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 {{ notif.color_class }}">
         {{ notif.icon }}
