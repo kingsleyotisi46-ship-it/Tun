@@ -1,0 +1,23 @@
+{
+  "name": "Offshore Admin Panel",
+  "short_name": "Admin Panel",
+  "description": "Admin console for Offshore FinTech",
+  "start_url": "/admin-panel/",
+  "scope": "/admin-panel/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/static/admin-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
