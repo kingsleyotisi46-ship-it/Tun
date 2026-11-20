@@ -2561,11 +2561,21 @@ def verify_transfer_otp_view(request):
 
 
 @login_required
+def passkey_delete_view(request, passkey_id):
+    if request.method != "POST":
+        return redirect("security")
+    passkey = get_object_or_404(Passkey, id=passkey_id, user=request.user)
+    passkey.delete()
+    messages.success(request, "Passkey removed from this account.")
+    return redirect("security")
+
+
+@login_required
 def security_view(request):
     login_history = request.user.login_activities.all()[:20]
     context = {
         "login_history": login_history,
-        "passkeys": request.user.passkeys.all(),
+        "passkeys": request.user.passkeys.all().order_by("-created_at"),
     }
     return render(request, "banking/security.html", context)
 
