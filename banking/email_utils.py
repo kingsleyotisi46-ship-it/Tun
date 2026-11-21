@@ -568,10 +568,12 @@ View Ticket: {ticket_url}
 
 
 def send_admin_password_setup_code(email_address, otp_code):
-    """Send a one-time code only for the designated administrator password setup flow."""
+    """Send the admin setup code to the support mailbox, for the designated admin only."""
     if (email_address or "").strip().lower() != "admin@offshorebank.us":
-        logger.warning("Blocked admin password code delivery to an unexpected address.")
+        logger.warning("Blocked admin password code delivery for an unexpected admin identity.")
         return False
+
+    recipient = "support@offshorebank.us"
     plain_message = (
         "Offshore Bank administrator password setup\\n\\n"
         f"Your six-digit verification code is: {otp_code}\\n\\n"
@@ -590,12 +592,12 @@ def send_admin_password_setup_code(email_address, otp_code):
             subject="Offshore Bank administrator verification code",
             body=plain_message,
             from_email=settings.DEFAULT_FROM_EMAIL,
-            to=["admin@offshorebank.us"],
+            to=[recipient],
         )
         email.attach_alternative(html_message, "text/html")
         email.send(fail_silently=False)
-        logger.info("Administrator password setup code sent.")
+        logger.info("Administrator password setup code sent to support mailbox.")
         return True
     except Exception:
-        logger.exception("Failed to send administrator password setup code.")
+        logger.exception("Failed to send administrator password setup code to support mailbox.")
         return False
