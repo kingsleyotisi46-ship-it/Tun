@@ -27,8 +27,8 @@
 
     {% if not has_all_required_documents %}
     <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4 mb-6">
-      <p class="font-semibold">Review notes</p>
-      <p class="text-sm mt-1">The user has uploaded {{ documents|length }} document(s), but some required checks are still missing.</p>
+      <p class="font-semibold">Documents incomplete — admin override available</p>
+      <p class="text-sm mt-1">You may manually mark this customer as Verified. This does not mean missing documents were submitted or reviewed.</p>
       <p class="text-sm font-medium mt-2">Missing: {{ missing_required_documents|join:", " }}</p>
     </div>
     {% endif %}
@@ -37,7 +37,7 @@
       {% csrf_token %}
       <textarea name="admin_notes" rows="4" class="w-full border border-slate-300 rounded-2xl p-4 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none" placeholder="Add notes for the user (required when rejecting)"></textarea>
       <div class="flex flex-col sm:flex-row gap-3">
-        <button name="action" value="approve" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-2xl font-semibold">Approve &amp; Verify User</button>
+        <button name="action" value="approve" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-2xl font-semibold">{% if has_all_required_documents %}Approve &amp; Verify User{% else %}Manually Verify User (Admin Override){% endif %}</button>
         <button name="action" value="reject" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-2xl font-semibold">Reject KYC</button>
       </div>
     </form>
