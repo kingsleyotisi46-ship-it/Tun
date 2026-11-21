@@ -1,0 +1,41 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{{ record_type|title }} · Admin{% endblock %}
+{% block page_title %}{{ record_type|title }}{% endblock %}
+{% block content %}
+<div class="mx-auto w-full max-w-7xl min-w-0 space-y-5 px-3 sm:px-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div><p class="text-sm text-slate-500">Administration</p><h1 class="text-2xl font-bold text-slate-900">{{ record_type|title }}</h1></div>
+    <a href="{% url 'admin_panel' %}" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold">← Admin dashboard</a>
+  </div>
+  <form method="get" class="flex flex-col gap-2 sm:flex-row">
+    <input name="q" value="{{ query }}" placeholder="Search email, name, account number..." class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm">
+    <button class="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white">Search</button>
+    {% if query %}<a href="{% url 'admin_records' record_type %}" class="rounded-xl border px-5 py-3 text-center text-sm">Clear</a>{% endif %}
+  </form>
+  {% if record_type == "users" or record_type == "unverified" or record_type == "verified" or record_type == "recent" %}
+    <div class="space-y-3">
+    {% for customer in page_obj %}
+      <a href="{% url 'admin_user_detail' customer.id %}" class="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-emerald-300">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div class="min-w-0"><p class="break-all font-semibold text-slate-900">{{ customer.email }}</p><p class="text-sm text-slate-600">{{ customer.display_name }} · {{ customer.phone|default:"No phone" }}</p><p class="text-xs text-slate-500">Account: {{ customer.account_number|default:"Not assigned" }} · Joined {{ customer.date_joined|date:"M j, Y H:i" }}</p></div>
+          <div class="flex flex-wrap items-center gap-2"><span class="rounded-full px-3 py-1 text-xs font-semibold {% if customer.is_verified %}bg-emerald-100 text-emerald-800{% else %}bg-amber-100 text-amber-800{% endif %}">{{ customer.is_verified|yesno:"Verified,Unverified" }}</span><span class="text-sm font-semibold text-indigo-600">Open profile →</span></div>
+        </div>
+      </a>
+    {% empty %}<div class="rounded-2xl border bg-white p-8 text-center text-slate-500">No matching users found.</div>{% endfor %}
+    </div>
+  {% elif record_type == "accounts" %}
+    <div class="space-y-3">{% for account in page_obj %}
+      <div class="rounded-2xl border bg-white p-4"><p class="font-semibold text-slate-900">{{ account.account_number }}</p><p class="text-sm text-slate-600">{{ account.user.email }} · {{ account.user.display_name }}</p><p class="mt-1 text-sm">Balance: {{ account.currency }} {{ account.balance|floatformat:2 }} · {{ account.get_status_display|default:account.status }}</p><a class="mt-2 inline-block text-sm font-semibold text-indigo-600" href="{% url 'admin_user_detail' account.user_id %}">Open customer →</a></div>
+    {% empty %}<div class="rounded-2xl bg-white p-8 text-center text-slate-500">No accounts found.</div>{% endfor %}</div>
+  {% else %}
+    <div class="space-y-3">{% for tx in page_obj %}
+      <div class="rounded-2xl border bg-white p-4"><div class="flex flex-wrap justify-between gap-2"><p class="font-semibold text-slate-900">{{ tx.name }}</p><p class="font-bold {% if tx.amount >= 0 %}text-emerald-700{% else %}text-red-700{% endif %}">{{ tx.amount|floatformat:2 }}</p></div><p class="break-all text-sm text-slate-600">{{ tx.account.user.email }} · {{ tx.account.account_number }}</p><p class="text-xs text-slate-500">{{ tx.date|date:"M j, Y H:i" }} · {{ tx.category }}</p><a class="mt-2 inline-block text-sm font-semibold text-indigo-600" href="{% url 'admin_user_detail' tx.account.user_id %}">Open customer →</a></div>
+    {% empty %}<div class="rounded-2xl bg-white p-8 text-center text-slate-500">No transactions found.</div>{% endfor %}</div>
+  {% endif %}
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-3 text-sm">
+    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} records</span>
+    <div class="flex gap-2">{% if page_obj.has_previous %}<a class="rounded-lg border px-3 py-2" href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}{% if page_obj.has_next %}<a class="rounded-lg border px-3 py-2" href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">Next</a>{% endif %}</div>
+  </div>{% endif %}
+</div>
+{% endblock %}
