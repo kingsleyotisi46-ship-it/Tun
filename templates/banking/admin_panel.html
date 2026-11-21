@@ -6,7 +6,21 @@
 }
 
 {% block content %}
-<div class="space-y-6 min-w-0">
+<style>
+  .admin-panel-root { min-width:0; max-width:100%; overflow-x:hidden; }
+  .admin-panel-root input, .admin-panel-root select, .admin-panel-root textarea { max-width:100%; min-width:0; }
+  .admin-panel-root table { width:100%; }
+  @media (max-width: 767px) {
+    .admin-panel-root { padding-left:.75rem; padding-right:.75rem; }
+    .admin-panel-root .tab-panel { padding:1rem !important; }
+    .admin-panel-root .rounded-3xl { border-radius:1.15rem; }
+    .admin-panel-root button, .admin-panel-root a { touch-action: manipulation; }
+    .admin-panel-root input, .admin-panel-root select, .admin-panel-root textarea { font-size:16px; }
+    .admin-panel-root .overflow-x-auto { -webkit-overflow-scrolling:touch; }
+    .admin-panel-root form { min-width:0; }
+  }
+</style>
+<div class="admin-panel-root space-y-6 min-w-0">
 
   <!-- ══════════════════════════════════════════════════════════════════════════
        HEADER - Admin Welcome & Quick Stats
