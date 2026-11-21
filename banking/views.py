@@ -1453,17 +1453,8 @@ def bills_view(request):
 
 @login_required
 def transaction_receipt_view(request, transaction_id):
-    """View a single transaction as a receipt."""
+    """Render a transaction receipt; the browser creates the downloadable PNG."""
     transaction = get_object_or_404(Transaction, id=transaction_id, account__user=request.user)
-    if request.GET.get("download") == "1":
-        from django.template.loader import render_to_string
-
-        response = HttpResponse(
-            render_to_string("banking/transaction_receipt.html", {"transaction": transaction}, request=request),
-            content_type="text/html; charset=utf-8",
-        )
-        response["Content-Disposition"] = f'attachment; filename="transaction-receipt-{transaction.id}.html"'
-        return response
     return render(request, "banking/transaction_receipt.html", {"transaction": transaction})
 
 
