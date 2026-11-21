@@ -18,7 +18,7 @@
   
   <!-- PWA Manifest -->
   {% if request.path|slice:":7" == "/admin/" or request.path|slice:":12" == "/admin-panel" or request.path|slice:":12" == "/admin-login" %}
-  <link rel="manifest" href="{% static 'admin-panel.webmanifest' %}" />
+  <link rel="manifest" href="{% static 'admin-app.webmanifest' %}" />
   <link rel="apple-touch-icon" href="{% static 'admin-app-icon.svg' %}" />
   {% else %}
   <link rel="manifest" href="{% static 'manifest.json' %}" />
