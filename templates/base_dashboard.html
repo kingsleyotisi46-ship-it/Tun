@@ -332,7 +332,7 @@
 
     <!-- Page Content -->
     <main class="dashboard-main flex-1 min-w-0 p-2 sm:p-4 lg:p-6 overflow-y-auto overflow-x-hidden">
-      {% if request.resolver_match.url_name != "admin_panel" %}<div class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs sm:text-sm text-amber-900"><strong>Virtual-money platform:</strong> balances, cards, and payment activity are simulated in-app and are not real bank deposits or regulated banking services.</div>{% endif %}
+      {% if not request.path|slice:":7" == "/admin/" and not request.path|slice:":12" == "/admin-panel" %}<div class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs sm:text-sm text-amber-900"><strong>Virtual-money platform:</strong> balances, cards, and payment activity are simulated in-app and are not real bank deposits or regulated banking services.</div>{% endif %}
       {% if recent_transfers %}
       <section class="mb-4 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm" aria-label="Recent transfers">
         <h2 class="mb-3 font-semibold text-gray-800">Recent transfers</h2>
