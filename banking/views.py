@@ -2043,6 +2043,64 @@ def admin_panel_view(request):
     return render(request, "banking/admin_panel.html", context)
 
 
+@login_required
+def admin_records_view(request, record_type):
+    """Paginated admin directories for real users, accounts and transactions."""
+    if not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") == "admin"):
+        messages.error(request, "Administrator access required.")
+        return redirect("admin_app_login")
+    if record_type not in {"users", "accounts", "transactions", "unverified", "verified", "recent"}:
+        return redirect("admin_panel")
+    query = request.GET.get("q", "").strip()
+    if record_type in {"users", "unverified", "verified", "recent"}:
+        records = CustomUser.objects.filter(role="user", is_staff=False, is_superuser=False)
+        if record_type == "unverified":
+            records = records.filter(is_verified=False)
+        elif record_type == "verified":
+            records = records.filter(is_verified=True)
+        if query:
+            records = records.filter(Q(email__icontains=query) | Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(account_number__icontains=query))
+        records = records.order_by("-date_joined", "-id")
+    elif record_type == "accounts":
+        records = BankAccount.objects.select_related("user")
+        if query:
+            records = records.filter(Q(user__email__icontains=query) | Q(account_number__icontains=query) | Q(user__first_name__icontains=query))
+        records = records.order_by("-id")
+    else:
+        records = Transaction.objects.select_related("account__user")
+        if query:
+            records = records.filter(Q(account__user__email__icontains=query) | Q(name__icontains=query) | Q(account__account_number__icontains=query))
+        records = records.order_by("-date")
+    page_obj = Paginator(records, 30).get_page(request.GET.get("page"))
+    return render(request, "banking/admin_records.html", {
+        "record_type": record_type, "page_obj": page_obj, "query": query,
+    })
+
+
+@login_required
+def admin_user_detail_view(request, user_id):
+    """View and safely edit a customer's profile; KYC approval remains a separate review."""
+    if not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") == "admin"):
+        messages.error(request, "Administrator access required.")
+        return redirect("admin_app_login")
+    user = get_object_or_404(CustomUser, id=user_id, role="user", is_staff=False, is_superuser=False)
+    if request.method == "POST":
+        user.first_name = request.POST.get("first_name", "").strip()[:150]
+        user.last_name = request.POST.get("last_name", "").strip()[:150]
+        user.phone = request.POST.get("phone", "").strip()[:20]
+        user.address = request.POST.get("address", "").strip()
+        user.save(update_fields=["first_name", "last_name", "phone", "address"])
+        messages.success(request, "Customer profile updated.")
+        return redirect("admin_user_detail", user_id=user.id)
+    return render(request, "banking/admin_user_detail.html", {
+        "customer": user,
+        "accounts": user.bank_accounts.all(),
+        "recent_transactions": Transaction.objects.filter(account__user=user).select_related("account").order_by("-date")[:20],
+        "documents": user.kyc_documents.all(),
+    })
+
+
+
 # ─── NEW VIEWS ─────────────────────────────────────────────────────────────────
 
 
