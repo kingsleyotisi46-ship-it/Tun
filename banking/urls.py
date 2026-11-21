@@ -39,6 +39,8 @@ urlpatterns = [
     path("dashboard/settings/", views.settings_view, name="settings"),
     path("admin-panel-sw.js", views.admin_panel_service_worker_view, name="admin_panel_service_worker"),
     path("admin/", views.admin_panel_view, name="admin_panel"),
+    path("admin/records/<str:record_type>/", views.admin_records_view, name="admin_records"),
+    path("admin/users/<int:user_id>/", views.admin_user_detail_view, name="admin_user_detail"),
     path("admin-panel/", views.admin_panel_view, name="admin_panel_legacy"),
     # New features
     path("dashboard/loans/", views.loans_view, name="loans"),
