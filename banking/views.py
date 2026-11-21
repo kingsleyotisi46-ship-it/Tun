@@ -3520,9 +3520,13 @@ def kyc_submit_view(request):
 
 
 @admin_required
+@login_required
 def admin_verify_kyc_view(request, user_id):
-    """Review and approve or reject a user's KYC submission."""
-    user = get_object_or_404(CustomUser, id=user_id)
+    """Review and approve or reject a customer's KYC submission."""
+    if not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") == "admin"):
+        messages.error(request, "Administrator access required.")
+        return redirect("admin_app_login")
+    user = get_object_or_404(CustomUser, id=user_id, role="user", is_staff=False, is_superuser=False)
     documents = user.kyc_documents.all()
     required_types = set(REQUIRED_KYC_DOCUMENT_TYPES)
     submitted_types = set(documents.values_list("document_type", flat=True))
