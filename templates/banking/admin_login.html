@@ -1,15 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Admin Login - Offshore FinTech<script>
+{% block title %}Admin Login - Offshore Admin{% endblock %}
+{% block extra_head %}
+<script>
 (function(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/admin-panel-sw.js', {scope:'/admin/'}).catch(function(e){console.warn('Admin app worker registration failed',e);});
   }
-  var deferred=null, btn=document.getElementById('admin-install-app'), help=document.getElementById('admin-install-help');
-  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;});
-  if(btn) btn.addEventListener('click',async function(){
-    if(deferred){deferred.prompt();var result=await deferred.userChoice;help.textContent=result.outcome==='accepted'?'Admin app installed.':'Install was dismissed.';deferred=null;}
-    else help.textContent='On Android/Chrome use the browser menu → Install app. On iPhone use Share → Add to Home Screen.';
-  });
 })();
 </script>
 {% endblock %}
