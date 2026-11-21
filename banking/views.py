@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.conf import settings
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db import transaction as db_transaction
-from django.db.models import Sum
+from django.db.models import Sum, Q
 from django.utils import timezone
 from decimal import Decimal, InvalidOperation
 from datetime import date, timedelta
