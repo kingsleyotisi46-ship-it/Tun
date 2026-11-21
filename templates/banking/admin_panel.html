@@ -6,7 +6,7 @@
 }
 
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-6 min-w-0">
 
   <!-- ══════════════════════════════════════════════════════════════════════════
        HEADER - Admin Welcome & Quick Stats
@@ -30,18 +30,9 @@
       </div>
       <!-- Quick Stats Grid -->
       <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-4">
-        <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/10">
-          <p class="text-slate-400 text-xs font-medium mb-1">Total Users</p>
-          <p class="text-2xl font-bold">{{ total_users }}</p>
-        </div>
-        <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/10">
-          <p class="text-slate-400 text-xs font-medium mb-1">Accounts</p>
-          <p class="text-2xl font-bold">{{ total_accounts }}</p>
-        </div>
-        <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/10">
-          <p class="text-slate-400 text-xs font-medium mb-1">Transactions</p>
-          <p class="text-2xl font-bold">{{ total_transactions }}</p>
-        </div>
+        <a href="{% url 'admin_records' 'users' %}" class="block bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:bg-white/20"><p class="text-slate-400 text-xs font-medium mb-1">Total Users ↗</p><p class="text-2xl font-bold">{{ total_users }}</p><p class="text-xs text-slate-300 mt-1">View and edit users</p></a>
+        <a href="{% url 'admin_records' 'accounts' %}" class="block bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:bg-white/20"><p class="text-slate-400 text-xs font-medium mb-1">Accounts ↗</p><p class="text-2xl font-bold">{{ total_accounts }}</p><p class="text-xs text-slate-300 mt-1">View account owners</p></a>
+        <a href="{% url 'admin_records' 'transactions' %}" class="block bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/10 hover:bg-white/20"><p class="text-slate-400 text-xs font-medium mb-1">Transactions ↗</p><p class="text-2xl font-bold">{{ total_transactions }}</p><p class="text-xs text-slate-300 mt-1">View transaction records</p></a>
         <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/10">
           <p class="text-slate-400 text-xs font-medium mb-1">Total Deposits</p>
           <p class="text-xl font-bold">${{ total_deposits|floatformat:0 }}</p>
@@ -75,7 +66,7 @@
        ══════════════════════════════════════════════════════════════════════════ -->
   <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="border-b border-gray-100">
-      <nav class="flex gap-1 p-2" id="admin-tabs">
+      <nav class="flex gap-1 p-2 overflow-x-auto whitespace-nowrap" id="admin-tabs">
         <button onclick="showTab('users')" id="tab-users" class="tab-btn active px-5 py-2.5 rounded-xl text-sm font-medium transition-all">
           👥 Users
         </button>
@@ -105,9 +96,18 @@
         <button type="button" onclick="showTab('tools')" class="rounded-xl bg-emerald-600 px-4 py-2.5 text-white font-semibold hover:bg-emerald-700">💵 Add Funds to Account</button>
       </div>
 
+      <section class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3"><h3 class="font-semibold text-slate-800">Recently Created Users</h3><a class="text-sm font-semibold text-indigo-600 hover:underline" href="{% url 'admin_records' 'recent' %}">View all users ↗</a></div>
+        <div class="divide-y divide-slate-100">
+          {% for customer in users|slice:":6" %}
+          <a href="{% url 'admin_user_detail' customer.id %}" class="flex flex-wrap items-center justify-between gap-2 py-3 hover:bg-slate-50 rounded-lg px-2"><span class="min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">{{ customer.display_name }}</span><span class="block text-xs text-slate-500 break-all">{{ customer.email }}</span></span><span class="text-xs text-slate-500">{{ customer.date_joined|date:"M j, Y" }} · {{ customer.is_verified|yesno:"Verified,Unverified" }}</span></a>
+          {% empty %}<p class="text-sm text-slate-500 py-3">No customers registered yet.</p>{% endfor %}
+        </div>
+      </section>
+
       <!-- User Status Cards -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-5 border border-blue-200">
+        <a href="{% url 'admin_records' 'unverified' %}" class="block text-left bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-5 border border-blue-200 hover:shadow-md">
           <div class="flex items-center justify-between">
             <div>
               <p class="text-blue-600 text-xs font-semibold uppercase tracking-wide">Unverified</p>
@@ -115,9 +115,9 @@
             </div>
             <div class="w-12 h-12 bg-blue-200 rounded-xl flex items-center justify-center text-2xl">🔵</div>
           </div>
-          <p class="text-blue-600/70 text-xs mt-2">Awaiting verification</p>
-        </div>
-        <div class="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-2xl p-5 border border-emerald-200">
+          <p class="text-blue-600/70 text-xs mt-2">Awaiting verification · Open list ↗</p>
+        </a>
+        <a href="{% url 'admin_records' 'verified' %}" class="block text-left bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-2xl p-5 border border-emerald-200 hover:shadow-md">
           <div class="flex items-center justify-between">
             <div>
               <p class="text-emerald-600 text-xs font-semibold uppercase tracking-wide">Verified</p>
@@ -125,8 +125,8 @@
             </div>
             <div class="w-12 h-12 bg-emerald-200 rounded-xl flex items-center justify-center text-2xl">✅</div>
           </div>
-          <p class="text-emerald-600/70 text-xs mt-2">Can send funds</p>
-        </div>
+          <p class="text-emerald-600/70 text-xs mt-2">Verified customers · Open list ↗</p>
+        </a>
         <div class="bg-gradient-to-br from-red-50 to-red-100 rounded-2xl p-5 border border-red-200">
           <div class="flex items-center justify-between">
             <div>
