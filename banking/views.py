@@ -65,6 +65,7 @@ from .models import (
     KYCDocument,
     LoginOTP,
     WithdrawalRequest,
+    DepositRequest,
     Passkey,
 )
 from .forms import LoginForm, RegisterForm
