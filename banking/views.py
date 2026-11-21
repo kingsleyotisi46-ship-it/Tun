@@ -3543,29 +3543,46 @@ def admin_verify_kyc_view(request, user_id):
         admin_notes = request.POST.get("admin_notes", "").strip()
 
         if action == "approve":
-            if not has_all_required_documents:
-                messages.error(
-                    request,
-                    "KYC cannot be approved until all required documents have been submitted.",
-                )
-                return redirect("admin_verify_kyc", user_id=user.id)
+            reviewed_at = timezone.now()
+            # Admins may explicitly override missing KYC documents. Only documents
+            # that actually exist are updated; no placeholder documents are created.
             documents.update(
                 status="approved",
-                reviewed_at=timezone.now(),
+                reviewed_at=reviewed_at,
                 reviewed_by=request.user,
                 rejection_reason="",
             )
             user.kyc_status = "verified"
-            user.kyc_verified_at = timezone.now()
+            user.kyc_verified_at = reviewed_at
             user.is_verified = True
             user.save(update_fields=["kyc_status", "kyc_verified_at", "is_verified"])
+            if has_all_required_documents:
+                notification_message = "Your identity verification has been approved."
+                messages.success(request, f"KYC verification approved for {user.email}.")
+                logger.warning(
+                    "Admin %s approved KYC for %s with all required documents.",
+                    request.user.email, user.email,
+                )
+            else:
+                missing_summary = ", ".join(missing_required_documents) or "required documents"
+                notification_message = (
+                    "An administrator manually marked your account as verified. "
+                    "This was an administrative override; required KYC documents were not all submitted."
+                )
+                messages.warning(
+                    request,
+                    f"{user.email} was manually marked Verified. Missing documents: {missing_summary}.",
+                )
+                logger.warning(
+                    "ADMIN KYC OVERRIDE: admin=%s user=%s missing_documents=%s notes=%s",
+                    request.user.email, user.email, missing_summary, admin_notes,
+                )
             Notification.objects.create(
                 user=user,
                 title="KYC Verification Approved",
-                message="Your identity verification has been approved.",
+                message=notification_message,
                 notification_type="system",
             )
-            messages.success(request, f"KYC verification approved for {user.email}.")
         elif action == "reject":
             documents.update(
                 status="rejected",
