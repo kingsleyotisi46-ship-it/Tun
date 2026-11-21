@@ -1611,7 +1611,7 @@ self.addEventListener('fetch', event => {
 });
 """
     response = HttpResponse(script, content_type="application/javascript")
-    response["Service-Worker-Allowed"] = "/admin-panel/"
+    response["Service-Worker-Allowed"] = "/admin/"
     response["Cache-Control"] = "no-cache"
     return response
 
