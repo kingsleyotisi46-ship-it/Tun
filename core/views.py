@@ -127,7 +127,7 @@ def contact_view(request):
                         subject=f"Website contact: {form_data['subject']}",
                         body=body,
                         from_email=settings.DEFAULT_FROM_EMAIL,
-                        to=["support@offshorebank.us"],
+                        to=[settings.ADMIN_EMAIL],
                         reply_to=[form_data["email"]],
                     ).send(fail_silently=False)
                     contact_sent = True
@@ -135,7 +135,7 @@ def contact_view(request):
                     messages.success(request, "Your message was sent to support.")
                 except Exception:
                     logging.getLogger(__name__).exception("Website contact email failed")
-                    messages.error(request, "We couldn't send your message right now. Please email support@offshorebank.us.")
+                    messages.error(request, "We couldn't send your message right now. Please email admin@offshorebank.us.")
     return render(request, "core/contact.html", {"contact_sent": contact_sent, "form_data": form_data})
 
 
