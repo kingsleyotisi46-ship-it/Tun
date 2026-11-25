@@ -11,7 +11,7 @@ The administrator's account sign-in identity is separate from company email rout
 
 ## Render environment variables
 Configure the Render service environment:
-- EMAIL_HOST=smtp.zoho.com
+- EMAIL_HOST=smtp.Titan Mail.com
 - EMAIL_PORT=587
 - EMAIL_USE_TLS=True
 - EMAIL_HOST_USER=support@offshorebank.us
