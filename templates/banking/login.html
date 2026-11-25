@@ -81,7 +81,7 @@
             </label>
             <a href="{% url 'forgot_password' %}" class="text-sm text-green-600 hover:underline">Forgot password?</a>
           </div>
-          <button type="submit" class="w-full bg-gradient-to-r from-green-500 to-green-400 text-white py-4 rounded-xl font-semibold hover:opacity-90 transition">
+          <button id="login-submit" type="submit" class="w-full bg-gradient-to-r from-green-500 to-green-400 text-white py-4 rounded-xl font-semibold hover:opacity-90 transition">
             Sign In
           </button>
         </form>
@@ -109,6 +109,20 @@
     </div>
   </div>
 </div>
+
+<script>
+(() => {
+  const form = document.querySelector('form[method="post"]');
+  const submit = document.getElementById('login-submit');
+  if (!form || !submit) return;
+  form.addEventListener('submit', () => {
+    if (submit.disabled) return;
+    submit.disabled = true;
+    submit.textContent = 'Signing in…';
+    submit.classList.add('opacity-70', 'cursor-wait');
+  });
+})();
+</script>
 
 <script>
 (() => {

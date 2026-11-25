@@ -9,130 +9,35 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-def get_email_base_html(content, title="Offshore FinTech"):
-    """Get base HTML template for emails with branding."""
+def get_email_base_html(content, title="Offshore Bank"):
+    """Wrap notifications in a simple, email-client-compatible branded layout."""
     site_url = getattr(settings, "SITE_URL", "https://offshorebank.us").rstrip("/")
-    logo_url = f"{site_url}/static/icons/icon-192.png"
     return f"""
-    <!DOCTYPE html>
-    <html>
+    <!doctype html>
+    <html lang="en">
     <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <style>
-            body {{
-                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-                line-height: 1.6;
-                color: #333;
-                margin: 0;
-                padding: 0;
-                background-color: #f4f4f4;
-            }}
-            .container {{
-                max-width: 600px;
-                margin: 20px auto;
-                background: white;
-                border-radius: 10px;
-                overflow: hidden;
-                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            }}
-            .header {{
-                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-                padding: 30px;
-                text-align: center;
-                color: white;
-            }}
-            .header h1 {{
-                margin: 0;
-                font-size: 28px;
-                font-weight: 600;
-            }}
-            .brand-logo {{
-                display: block;
-                width: 72px;
-                height: 72px;
-                margin: 0 auto 16px;
-                border-radius: 16px;
-            }}
-            .content {{
-                padding: 40px 30px;
-            }}
-            .button {{
-                display: inline-block;
-                padding: 15px 35px;
-                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-                color: white !important;
-                text-decoration: none;
-                border-radius: 8px;
-                font-weight: 600;
-                margin: 20px 0;
-                text-align: center;
-            }}
-            .otp-code {{
-                font-size: 36px;
-                font-weight: bold;
-                color: #10b981;
-                letter-spacing: 8px;
-                text-align: center;
-                padding: 20px;
-                background: #f0fdf4;
-                border-radius: 8px;
-                margin: 20px 0;
-                border: 2px dashed #10b981;
-            }}
-            .footer {{
-                background: #f9fafb;
-                padding: 30px;
-                text-align: center;
-                color: #6b7280;
-                font-size: 14px;
-                border-top: 1px solid #e5e7eb;
-            }}
-            .footer a {{
-                color: #10b981;
-                text-decoration: none;
-            }}
-            .info-box {{
-                background: #f0fdf4;
-                border-left: 4px solid #10b981;
-                padding: 15px;
-                margin: 20px 0;
-                border-radius: 4px;
-            }}
-            .warning-box {{
-                background: #fef3c7;
-                border-left: 4px solid #f59e0b;
-                padding: 15px;
-                margin: 20px 0;
-                border-radius: 4px;
-            }}
-        </style>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>{title}</title>
     </head>
-    <body>
-        <div class="container">
-            <div class="header">
-                <img class="brand-logo" src="{logo_url}" alt="Offshore FinTech logo">
-                <h1>💎 Offshore FinTech</h1>
-                <p style="margin: 5px 0 0 0; opacity: 0.9;">Secure Financial Services</p>
-            </div>
-            <div class="content">
-                {content}
-            </div>
-            <div class="footer">
-                <p><strong>Offshore FinTech</strong></p>
-                <p>Your trusted partner in secure financial services</p>
-                <p>
-                    <a href="https://offshorebank.us">Visit Website</a> |
-                    <a href="https://offshorebank.us/dashboard/support/">Contact Support</a>
-                </p>
-                <p style="margin-top: 20px; color: #9ca3af; font-size: 12px;">
-                    This email was sent by Offshore FinTech. If you did not request this, please ignore this message.
-                </p>
-                <p style="color: #9ca3af; font-size: 12px;">
-                    © 2026 Offshore FinTech. All rights reserved.
-                </p>
-            </div>
-        </div>
+    <body style="margin:0;padding:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#202124;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:24px 8px;">
+        <tr><td align="center">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;">
+            <tr><td style="padding:24px;text-align:center;border-bottom:1px solid #e5e7eb;">
+              <div style="font-size:22px;font-weight:bold;color:#123b2b;">Offshore Bank</div>
+              <div style="font-size:13px;color:#6b7280;margin-top:6px;">Account security and notifications</div>
+            </td></tr>
+            <tr><td style="padding:28px 24px;">{content}</td></tr>
+            <tr><td style="padding:18px 24px;background:#f9fafb;border-top:1px solid #e5e7eb;text-align:center;font-size:12px;line-height:1.6;color:#6b7280;">
+              <strong>Offshore Bank</strong><br>
+              <a href="{site_url}" style="color:#166534;">Visit our website</a> ·
+              <a href="mailto:support@offshorebank.us" style="color:#166534;">Contact support</a><br>
+              If you did not request this email, you can ignore it.
+            </td></tr>
+          </table>
+        </td></tr>
+      </table>
     </body>
     </html>
     """
@@ -178,45 +83,37 @@ Offshore FinTech Team
 
 
 def send_login_otp_email(user, otp_code, ip_address):
-    """Send HTML login OTP to user."""
-    context = {"user": user, "otp_code": otp_code, "ip_address": ip_address}
+    """Send one multipart email with one code in each alternative representation."""
+    context = {"user": user, "otp_code": otp_code}
     content = render_to_string("emails/login_otp_email.html", context)
-    html_message = get_email_base_html(content)
+    html_message = get_email_base_html(content, "Your login verification code")
 
-    plain_message = f"""Offshore FinTech - Login Verification Code
-
-Hello {user.get_full_name() or user.email},
-
-Your login verification code is: {otp_code}
-
-This code will expire in 10 minutes.
-
-Login Details:
-- Email: {user.email}
-- IP Address: {ip_address}
-- Time: Just now
-
-If you did not attempt to log in, please change your password immediately and contact support.
-
-Never share this code with anyone.
-
-Best regards,
-Offshore FinTech Security Team
-"""
+    plain_message = (
+        "Offshore Bank login verification\n\n"
+        f"Hello {user.get_full_name() or user.email},\n\n"
+        f"Your one-time login code is: {otp_code}\n\n"
+        "It expires in 10 minutes. Enter it on the login page. "
+        "Support staff will never ask you to share this code.\n\n"
+        "If you did not attempt to sign in, ignore this email and contact "
+        "support@offshorebank.us if you are concerned.\n\n"
+        "Offshore Bank\n"
+        "https://offshorebank.us"
+    )
 
     try:
         email = EmailMultiAlternatives(
-            subject="🔐 Your Offshore FinTech Login Code",
+            subject="Offshore Bank login verification code",
             body=plain_message,
             from_email=settings.DEFAULT_FROM_EMAIL,
             to=[user.email],
+            reply_to=["support@offshorebank.us"],
         )
         email.attach_alternative(html_message, "text/html")
         email.send(fail_silently=False)
-        logger.info(f"Login OTP sent to {user.email}")
+        logger.info("Login verification email sent to %s", user.email)
         return True
-    except Exception as e:
-        logger.error(f"Failed to send login OTP to {user.email}: {e}")
+    except Exception:
+        logger.exception("Failed to send login verification email to %s", user.email)
         return False
 
 

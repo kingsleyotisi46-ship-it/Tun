@@ -131,6 +131,37 @@ class TestAuthenticationViews:
         assert response.status_code in [200, 302]
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_repeated_login_post_within_cooldown_sends_only_one_otp_email(self, client, user, mailoutbox):
+        user.email_verified = True
+        user.save(update_fields=["email_verified"])
+
+        first = client.post(
+            reverse("login"),
+            {"email": user.email, "password": "TestPass123!"},
+        )
+        first_otp_id = client.session["login_otp_id"]
+        assert first.status_code == 302
+        assert first.url == reverse("login_verify_otp")
+        assert len(mailoutbox) == 1
+
+        second = client.post(
+            reverse("login"),
+            {"email": user.email, "password": "TestPass123!"},
+        )
+        assert second.status_code == 302
+        assert second.url == reverse("login_verify_otp")
+        assert client.session["login_otp_id"] == first_otp_id
+        assert LoginOTP.objects.filter(user=user, is_used=False).count() == 1
+        assert len(mailoutbox) == 1
+
+        html = mailoutbox[0].alternatives[0][0]
+        code = re.search(r"Your one-time login code is: (\d{6})", mailoutbox[0].body).group(1)
+        assert mailoutbox[0].subject == "Offshore Bank login verification code"
+        assert html.count(code) == 1
+        assert mailoutbox[0].body.count(code) == 1
+        assert mailoutbox[0].reply_to == ["support@offshorebank.us"]
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_login_uses_first_forwarded_ip_when_proxy_header_has_no_space(self, client, user, mailoutbox):
         user.email_verified = True
         user.save(update_fields=["email_verified"])

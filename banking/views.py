@@ -262,47 +262,64 @@ def login_view(request):
                     messages.warning(request, "⚠️ Please verify your email before logging in.")
                     return render(request, "banking/login.html", {"form": form})
 
-                # Generate and send OTP
-                otp_code = "".join(random.choices(string.digits, k=6))
-                expires_at = timezone.now() + timedelta(minutes=10)
-                ip = _get_client_ip(request)
-
-                # Invalidate old OTPs
-                LoginOTP.objects.filter(user=user, is_used=False).update(is_used=True)
-
-                # Create new OTP
-                otp = LoginOTP.objects.create(
-                    user=user,
-                    otp=otp_code,
-                    expires_at=expires_at,
-                    ip_address=ip,
-                )
-
-                # Send OTP via email
-                from .email_utils import send_login_otp_email
-
-                try:
-                    email_sent = send_login_otp_email(user, otp_code, ip)
-                except Exception:
-                    logger.exception("Login OTP email send failed for %s", user.email)
-                    email_sent = False
-
-                if not email_sent:
-                    # Do not leave the user on an OTP page when there is no
-                    # deliverable code to verify.
-                    otp.is_used = True
-                    otp.save(update_fields=["is_used"])
-                    form.add_error(
-                        None,
-                        "We couldn't send your verification code. Please try again later.",
+                # Serialize OTP issuance by locking the user row. Repeated form
+                # submissions during the cooldown reuse the active OTP instead
+                # of sending a second message or invalidating the first code.
+                now = timezone.now()
+                otp_cooldown = timedelta(seconds=90)
+                with db_transaction.atomic():
+                    locked_user = CustomUser.objects.select_for_update().get(pk=user.pk)
+                    recent_otp = (
+                        LoginOTP.objects.filter(
+                            user=locked_user,
+                            is_used=False,
+                            expires_at__gt=now,
+                            created_at__gte=now - otp_cooldown,
+                        )
+                        .order_by("-created_at")
+                        .first()
                     )
-                    return render(request, "banking/login.html", {"form": form})
+                    if recent_otp:
+                        otp = recent_otp
+                        email_sent = True
+                        otp_was_sent = False
+                    else:
+                        LoginOTP.objects.filter(user=locked_user, is_used=False).update(is_used=True)
+                        otp_code = "".join(random.choices(string.digits, k=6))
+                        otp = LoginOTP.objects.create(
+                            user=locked_user,
+                            otp=otp_code,
+                            expires_at=now + timedelta(minutes=10),
+                            ip_address=_get_client_ip(request),
+                        )
+                        otp_was_sent = True
+
+                # Only send after the database transaction has committed.
+                if otp_was_sent:
+                    from .email_utils import send_login_otp_email
+
+                    try:
+                        email_sent = send_login_otp_email(
+                            locked_user, otp_code, _get_client_ip(request)
+                        )
+                    except Exception:
+                        logger.exception("Login OTP email send failed for %s", locked_user.email)
+                        email_sent = False
+
+                    if not email_sent:
+                        otp.is_used = True
+                        otp.save(update_fields=["is_used"])
+                        form.add_error(
+                            None,
+                            "We couldn't send your verification code. Please try again later.",
+                        )
+                        return render(request, "banking/login.html", {"form": form})
 
                 # Store user ID in session for OTP verification
-                request.session["login_otp_user_id"] = user.id
+                request.session["login_otp_user_id"] = locked_user.id
                 request.session["login_otp_id"] = otp.id
 
-                messages.info(request, f"📧 A verification code has been sent to {user.email}")
+                messages.info(request, f"A verification code is ready for {locked_user.email}. If you just requested one, use the most recent email.")
                 return redirect("login_verify_otp")
             else:
                 form.add_error(None, "Invalid email or password.")
