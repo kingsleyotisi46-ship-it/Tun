@@ -46,6 +46,19 @@ class TestCustomUser:
         assert user.get_full_name() == 'Test User'
         assert user.credit_score == 720
     
+    def test_nonempty_customer_account_number_is_unique(self, user):
+        user.account_number = "11122233344"
+        user.save(update_fields=["account_number"])
+        duplicate = User.objects.create_user(
+            username="duplicate-account-number@example.com",
+            email="duplicate-account-number@example.com",
+            password="TestPass123!",
+        )
+        with pytest.raises(IntegrityError):
+            with transaction.atomic():
+                duplicate.account_number = user.account_number
+                duplicate.save(update_fields=["account_number"])
+
     def test_user_initials(self, user):
         assert user.initials == 'TU'
     

@@ -27,6 +27,7 @@ from banking.models import (
     EmailVerificationToken,
     LoginOTP,
     Passkey,
+    DepositRequest,
 )
 from webauthn.helpers import bytes_to_base64url
 
@@ -794,3 +795,36 @@ class TestPasswordResetViews:
         assert response.status_code == 200
         assert any("couldn't send the reset email" in str(message) for message in response.context["messages"])
         assert PasswordResetToken.objects.filter(user=user).count() == 1
+
+
+@pytest.mark.django_db
+class TestDepositApproval:
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_admin_cannot_approve_and_credit_same_deposit_twice(self, client, user, bank_account, mailoutbox):
+        admin = User.objects.create_user(
+            username="deposit-review-admin@example.com",
+            email="deposit-review-admin@example.com",
+            password="AdminPass123!",
+            is_staff=True,
+            role="admin",
+        )
+        deposit = DepositRequest.objects.create(
+            user=user,
+            account=bank_account,
+            amount=Decimal("75.00"),
+            currency="USD",
+            payment_method="bank_transfer",
+            status="pending",
+        )
+        client.force_login(admin)
+        for _ in range(2):
+            client.post(
+                reverse("admin_verify_deposit", args=[deposit.id]),
+                {"action": "approve", "admin_notes": "Reviewed"},
+            )
+        bank_account.refresh_from_db()
+        deposit.refresh_from_db()
+        assert bank_account.balance == Decimal("1075.00")
+        assert bank_account.available == Decimal("75.00")
+        assert deposit.status == "approved"
+        assert Transaction.objects.filter(account=bank_account, description__contains=deposit.reference_number).count() == 1

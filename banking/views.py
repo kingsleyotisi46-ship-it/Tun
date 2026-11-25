@@ -1015,14 +1015,22 @@ def transfer_success_view(request):
     return render(request, "banking/transfer_success.html", context)
 
 
+@db_transaction.atomic
 def _execute_verified_transfer(request, otp_record, verification_method):
     """Complete a pending transfer after a valid passkey or OTP verification."""
-    otp_record.is_used = True
-    otp_record.save()
+    otp_record = TransferOTP.objects.select_for_update().get(pk=otp_record.pk, user=request.user)
+    if not otp_record.is_valid:
+        messages.error(request, "This transfer verification has expired or was already used.")
+        return False
     transfer_data = otp_record.transfer_data
 
-    from_account = get_object_or_404(BankAccount, id=transfer_data["from_account_id"], user=request.user)
+    from_account = get_object_or_404(
+        BankAccount, id=transfer_data["from_account_id"], user=request.user, status="active"
+    )
     amount = Decimal(transfer_data["amount"])
+    if amount <= 0:
+        messages.error(request, "Transfer amount must be greater than zero.")
+        return False
     to_name = transfer_data["to_name"]
     to_bank = transfer_data.get("to_bank", "")
     to_acc_num = transfer_data.get("to_account_number", "")
@@ -1057,10 +1065,33 @@ def _execute_verified_transfer(request, otp_record, verification_method):
             return False
 
         to_account = get_object_or_404(BankAccount, id=to_account_id, status="active")
+        if to_account.id == from_account.id:
+            messages.error(request, "You cannot transfer to the same account.")
+            return False
         if transfer_type == "own" and to_account.user_id != request.user.id:
             messages.error(request, "Invalid destination account.")
             return False
+        if transfer_type == "internal" and to_account.user_id == request.user.id:
+            messages.error(request, "Choose another user's account or use an own-account transfer.")
+            return False
 
+        locked_accounts = list(
+            BankAccount.objects.select_for_update()
+            .filter(pk__in=[from_account.pk, to_account.pk])
+            .order_by("pk")
+        )
+        locked_by_id = {account.pk: account for account in locked_accounts}
+        from_account = locked_by_id.get(from_account.pk)
+        to_account = locked_by_id.get(to_account.pk)
+        if not from_account or not to_account or from_account.status != "active" or to_account.status != "active":
+            messages.error(request, "One of the accounts is unavailable.")
+            return False
+        if from_account.balance < amount or from_account.available < amount:
+            messages.error(request, "Insufficient available balance for this transfer.")
+            return False
+
+        otp_record.is_used = True
+        otp_record.save(update_fields=["is_used"])
         recipient_name = to_account.user.get_full_name() or to_account.user.email
         to_name = recipient_name
         from_account.balance -= amount
@@ -1117,9 +1148,17 @@ def _execute_verified_transfer(request, otp_record, verification_method):
                     to_account.user.email,
                 )
     else:
+        from_account = BankAccount.objects.select_for_update().get(
+            pk=from_account.pk, user=request.user, status="active"
+        )
+        if from_account.balance < amount or from_account.available < amount:
+            messages.error(request, "Insufficient available balance for this transfer.")
+            return False
+        otp_record.is_used = True
+        otp_record.save(update_fields=["is_used"])
         from_account.balance -= amount
         from_account.available -= amount
-        from_account.save()
+        from_account.save(update_fields=["balance", "available"])
         Transaction.objects.create(
             account=from_account,
             name=f"Transfer to {to_name}",
@@ -2896,6 +2935,7 @@ def reapply_deposit_view(request, deposit_id):
     return redirect("deposit_history")
 
 
+@db_transaction.atomic
 def email_verify_deposit_view(request, token):
     """Show a signed deposit decision page reached from an admin email."""
     signer = TimestampSigner(salt="deposit-email-verification")
@@ -2904,7 +2944,7 @@ def email_verify_deposit_view(request, token):
         deposit_id, action = value.split(":", 1)
         if action not in {"approve", "reject"}:
             raise BadSignature("Invalid deposit action")
-        deposit = get_object_or_404(DepositRequest, id=int(deposit_id))
+        deposit = get_object_or_404(DepositRequest.objects.select_for_update(), id=int(deposit_id))
     except (BadSignature, SignatureExpired, ValueError):
         return render(
             request,
@@ -2928,16 +2968,18 @@ def email_verify_deposit_view(request, token):
         deposit.save(update_fields=["status", "verified_at", "admin_notes", "updated_at"])
 
         if action == "approve" and deposit.account:
-            deposit.account.balance += deposit.amount
-            deposit.account.available += deposit.amount
-            deposit.account.save(update_fields=["balance", "available"])
+            account = BankAccount.objects.select_for_update().get(pk=deposit.account_id)
+            account.balance += deposit.amount
+            account.available += deposit.amount
+            account.save(update_fields=["balance", "available"])
+            deposit.account = account
             Transaction.objects.create(
                 user=deposit.user,
                 account=deposit.account,
                 transaction_type="deposit",
                 amount=deposit.amount,
                 description=f"Deposit verified from email - Ref: {deposit.reference_number}",
-                balance_after=deposit.account.balance,
+                balance_after=account.balance,
             )
 
         Notification.objects.create(
@@ -3102,16 +3144,21 @@ def admin_required(view_func):
     return wrapper
 
 
+@db_transaction.atomic
 @admin_required
 def admin_verify_deposit_view(request, deposit_id):
     """Admin can verify and approve/reject deposits."""
     from .models import DepositRequest
 
-    deposit = get_object_or_404(DepositRequest, id=deposit_id)
+    deposit = get_object_or_404(DepositRequest.objects.select_for_update(), id=deposit_id)
 
     if request.method == "POST":
         action = request.POST.get("action")
         admin_notes = request.POST.get("admin_notes", "")
+
+        if deposit.status != "pending":
+            messages.warning(request, "This deposit has already been reviewed.")
+            return redirect("admin_deposits")
 
         if action == "approve":
             # Approve deposit and credit account
@@ -3123,14 +3170,16 @@ def admin_verify_deposit_view(request, deposit_id):
 
             # Credit the account
             if deposit.account:
-                deposit.account.balance += deposit.amount
-                deposit.account.available += deposit.amount
-                deposit.account.save()
+                account = BankAccount.objects.select_for_update().get(pk=deposit.account_id)
+                account.balance += deposit.amount
+                account.available += deposit.amount
+                account.save(update_fields=["balance", "available"])
+                deposit.account = account
 
                 # Create transaction record
                 Transaction.objects.create(
                     user=deposit.user,
-                    account=deposit.account,
+                    account=account,
                     transaction_type="deposit",
                     amount=deposit.amount,
                     description=f"Deposit verified by admin - Ref: {deposit.reference_number}",
@@ -3236,8 +3285,11 @@ def admin_verify_withdrawal_view(request, withdrawal_id):
                 return redirect("admin_withdrawals")
 
             if action == "approve":
-                account = withdrawal.account
-                if not account or account.available < withdrawal.amount:
+                account = (
+                    BankAccount.objects.select_for_update().get(pk=withdrawal.account_id)
+                    if withdrawal.account_id else None
+                )
+                if not account or account.status != "active" or account.available < withdrawal.amount:
                     withdrawal.status = "rejected"
                     admin_notes = "Rejected because available funds were insufficient."
                     approved = False

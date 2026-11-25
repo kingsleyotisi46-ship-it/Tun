@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q, UniqueConstraint
 from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
 from decimal import Decimal
@@ -29,6 +30,15 @@ class CustomUser(AbstractUser):
     kyc_verified_at = models.DateTimeField(null=True, blank=True)
     profile_picture = models.ImageField(upload_to="profile_pictures/", null=True, blank=True)
     preferred_currency = models.CharField(max_length=3, default="USD")
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            UniqueConstraint(
+                fields=["account_number"],
+                condition=~Q(account_number=""),
+                name="banking_unique_nonempty_customer_account_number",
+            ),
+        ]
 
     def __str__(self):
         return self.get_full_name() or self.username
@@ -113,7 +123,7 @@ class BankAccount(models.Model):
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="bank_accounts")
     tier = models.ForeignKey(AccountTier, on_delete=models.SET_NULL, null=True, blank=True)
     name = models.CharField(max_length=100)
-    account_number = models.CharField(max_length=25)
+    account_number = models.CharField(max_length=25, unique=True)
     account_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default="checking")
     currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default="USD")
     balance = models.DecimalField(max_digits=15, decimal_places=2, default=0)
