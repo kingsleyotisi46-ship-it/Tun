@@ -68,23 +68,6 @@ ADMIN_EMAIL=support@offshorebank.us
 4. Put the Titan mailbox password in `EMAIL_HOST_PASSWORD` (secret field only).
 5. Publish Titan's exact MX, SPF and DKIM DNS records in Cloudflare.
 
-### Alternative: Gmail Setup (
-
-If using Gmail:
-```bash
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USE_TLS=True
-EMAIL_HOST_USER=youremail@gmail.com
-EMAIL_HOST_PASSWORD=your-app-password  # Not your regular password!
-```
-
-To get Gmail App Password:
-1. Enable 2FA on your Google account
-2. Go to https://myaccount.google.com/apppasswords
-3. Generate password for "Mail"
-4. Use this 16-character password
-
 ## URLs Added
 
 ### User URLs:
