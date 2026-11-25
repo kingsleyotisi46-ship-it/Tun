@@ -56,7 +56,7 @@ services:
       - key: EMAIL_BACKEND
         value: "django.core.mail.backends.smtp.EmailBackend"
       - key: EMAIL_HOST
-        value: "smtp.zoho.com"
+        value: "smtp.titan.email"
       - key: EMAIL_PORT
         value: "587"
       - key: EMAIL_USE_TLS
