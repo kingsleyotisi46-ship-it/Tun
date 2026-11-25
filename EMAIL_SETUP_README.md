@@ -49,44 +49,26 @@ Set these in your production environment (Render, AWS, etc.):
 ```bash
 # Email SMTP Settings
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
-EMAIL_HOST=smtp.zoho.com
+EMAIL_HOST=smtp.titan.email
 EMAIL_PORT=587
 EMAIL_USE_TLS=True
 EMAIL_HOST_USER=support@offshorebank.us
-EMAIL_HOST_PASSWORD=your-app-specific-password
+EMAIL_HOST_PASSWORD=your-Titan-mailbox-password
 DEFAULT_FROM_EMAIL=Offshore Bank <support@offshorebank.us>
 
 # Admin Email (where notifications are sent)
 ADMIN_EMAIL=support@offshorebank.us
 ```
 
-### Setting up Zoho Mail (Recommended)
+### Setting up Titan Mail
 
-1. **Create Zoho Account**
-   - Go to https://www.zoho.com/mail/
-   - Sign up and verify your domain
+1. Confirm `support@offshorebank.us` exists and can send/receive in Titan.
+2. Generate or identify the mailbox password in Titan.
+3. In Render, set `EMAIL_HOST=smtp.titan.email`, `EMAIL_PORT=587`, `EMAIL_USE_TLS=True`, and `EMAIL_HOST_USER=support@offshorebank.us`.
+4. Put the Titan mailbox password in `EMAIL_HOST_PASSWORD` (secret field only).
+5. Publish Titan's exact MX, SPF and DKIM DNS records in Cloudflare.
 
-2. **Add Your Domain**
-   - Add your domain (e.g., offshorebank.us)
-   - Configure DNS records (MX, SPF, DKIM)
-
-3. **Create Email Address**
-   - Create `support@yourdomain.com`
-
-4. **Generate App Password**
-   - Go to Zoho Account → Security → App Passwords
-   - Generate password for "Django Banking App"
-   - Use this as `EMAIL_HOST_PASSWORD`
-
-5. **Update Settings**
-   ```python
-   EMAIL_HOST_USER = 'support@yourdomain.com'
-   EMAIL_HOST_PASSWORD = 'app-specific-password'
-   DEFAULT_FROM_EMAIL = 'Your Bank <support@yourdomain.com>'
-   ADMIN_EMAIL = 'support@yourdomain.com'
-   ```
-
-### Alternative: Gmail Setup
+### Alternative: Gmail Setup (
 
 If using Gmail:
 ```bash
@@ -209,7 +191,7 @@ templates/banking/
 ## Next Steps
 
 1. **Update Environment Variables** on your hosting platform
-2. **Configure Domain Email** (Zoho/Gmail)
+2. **Configure Domain Email** (Titan Mail)
 3. **Test Email Sending** with a test registration
 4. **Update ADMIN_EMAIL** to your actual support email
 5. **Train admin staff** on new features
