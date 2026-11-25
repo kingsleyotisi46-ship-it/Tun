@@ -191,7 +191,7 @@ class TestAuthenticationViews:
         assert response.status_code == 302
         assert response.url == reverse("login_verify_otp")
         assert len(mailoutbox) == 1
-        otp_match = re.search(r"verification code is: (\d{6})", mailoutbox[0].body)
+        otp_match = re.search(r"one-time login code is: (\d{6})", mailoutbox[0].body)
         assert otp_match
 
         response = client.post(reverse("login_verify_otp"), {"otp": otp_match.group(1)})
