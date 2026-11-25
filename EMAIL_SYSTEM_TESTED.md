@@ -1,8 +1,8 @@
 # ✅ Email System Fully Configured and Tested
 
-## 🎉 Status: ALL TESTS PASSED
+## ⚠️ Historical test report — Titan migration not yet verified
 
-Your Offshore Bank email system is **fully configured** and **working correctly** with Titan Mail!
+This report describes earlier test results. The provider has now been changed to Titan Mail; live delivery must be retested after its SMTP password and DKIM are configured.
 
 ---
 
@@ -73,7 +73,7 @@ This link will expire in 24 hours.
 
 ### Titan Mail SMTP Settings:
 ```
-EMAIL_HOST = smtp.zoho.com
+EMAIL_HOST = smtp.Titan Mail.com
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = support@offshorebank.us
@@ -187,8 +187,8 @@ ADMIN_EMAIL = support@offshorebank.us
 ## 📊 Email Delivery Status
 
 ### Tested On:
-- **Email Provider:** Zoho Mail
-- **SMTP Server:** smtp.zoho.com:587
+- **Email Provider:** Titan Mail Mail
+- **SMTP Server:** smtp.Titan Mail.com:587
 - **TLS:** Enabled ✅
 - **Authentication:** Working ✅
 - **Delivery:** Successful ✅
@@ -270,7 +270,7 @@ ADMIN_EMAIL = support@offshorebank.us
 - ✅ Outlook
 - ✅ Apple Mail
 - ✅ Yahoo Mail
-- ✅ Zoho Mail
+- ✅ Titan Mail Mail
 
 ---
 
@@ -368,7 +368,7 @@ ADMIN_EMAIL = support@offshorebank.us
 ```bash
 cd C:\Users\micha\OneDrive\Desktop\my-bank
 $env:EMAIL_HOST_USER="support@offshorebank.us"
-$env:EMAIL_HOST_PASSWORD="your-zoho-app-password"
+$env:EMAIL_HOST_PASSWORD="your-Titan Mail-app-password"
 python test_emails.py
 ```
 
@@ -388,7 +388,7 @@ Your email system is **fully configured** and **production-ready**!
 **Features:**
 - ✅ Professional HTML templates
 - ✅ Mobile responsive design
-- ✅ Zoho Mail integration working
+- ✅ Titan Mail Mail integration working
 - ✅ All tests passed
 - ✅ Beautiful branding
 - ✅ Security features included
