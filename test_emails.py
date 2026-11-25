@@ -1,6 +1,6 @@
 """
 Email Test Script for Offshore FinTech
-Tests both plain text and HTML email delivery via Zoho
+Tests both plain text and HTML email delivery via Titan Mail
 """
 
 import os
