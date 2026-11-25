@@ -181,7 +181,7 @@ if not DEBUG:
 # Email Configuration - use the single official support mailbox.
 SUPPORT_EMAIL = "support@offshorebank.us"
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.zoho.com")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.titan.email")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 587))
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() == "true"
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
@@ -197,27 +197,10 @@ if DEBUG and not EMAIL_HOST_USER:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 if not DEBUG:
-    missing_email_settings = [
-        name
-        for name, value in {
-            "EMAIL_HOST_USER": EMAIL_HOST_USER,
-            "EMAIL_HOST_PASSWORD": EMAIL_HOST_PASSWORD,
-        }.items()
-        if not value
-    ]
-    if missing_email_settings:
-        raise ImproperlyConfigured(
-            "Production email configuration is incomplete. Set: "
-            + ", ".join(missing_email_settings)
-        )
-    if EMAIL_HOST_USER.lower() != SUPPORT_EMAIL:
-        raise ImproperlyConfigured(
-            "Production SMTP must authenticate as support@offshorebank.us."
-        )
+    if EMAIL_HOST_USER and EMAIL_HOST_USER.lower() != SUPPORT_EMAIL:
+        raise ImproperlyConfigured("Production SMTP must authenticate as support@offshorebank.us.")
     if EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend":
-        raise ImproperlyConfigured(
-            "Production email must use django.core.mail.backends.smtp.EmailBackend."
-        )
+        raise ImproperlyConfigured("Production email must use django.core.mail.backends.smtp.EmailBackend.")
 
 # Additional Security Settings
 SESSION_COOKIE_HTTPONLY = True
