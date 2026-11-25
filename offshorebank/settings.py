@@ -178,18 +178,18 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 
-# Email Configuration - Zoho Mail SMTP
-# Set these environment variables in production:
-# EMAIL_HOST_USER = your zoho email (e.g., noreply@amiragold.trade)
-# EMAIL_HOST_PASSWORD = your zoho app password
+# Email Configuration - use the single official support mailbox.
+SUPPORT_EMAIL = "support@offshorebank.us"
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.zoho.com")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 587))
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() == "true"
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Offshore FinTech <support@offshorebank.us>")
-ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
+# Do not allow environment overrides to change the public/company sender identity.
+DEFAULT_FROM_EMAIL = f"Offshore Bank <{SUPPORT_EMAIL}>"
+# Internal website alerts and contact messages always go to the support mailbox.
+ADMIN_EMAIL = SUPPORT_EMAIL
 SITE_URL = os.environ.get("SITE_URL", "https://offshorebank.us").rstrip("/")
 
 # Local development may use the console backend when SMTP credentials are absent.
@@ -202,7 +202,6 @@ if not DEBUG:
         for name, value in {
             "EMAIL_HOST_USER": EMAIL_HOST_USER,
             "EMAIL_HOST_PASSWORD": EMAIL_HOST_PASSWORD,
-            "ADMIN_EMAIL": ADMIN_EMAIL,
         }.items()
         if not value
     ]
@@ -210,6 +209,10 @@ if not DEBUG:
         raise ImproperlyConfigured(
             "Production email configuration is incomplete. Set: "
             + ", ".join(missing_email_settings)
+        )
+    if EMAIL_HOST_USER.lower() != SUPPORT_EMAIL:
+        raise ImproperlyConfigured(
+            "Production SMTP must authenticate as support@offshorebank.us."
         )
     if EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend":
         raise ImproperlyConfigured(

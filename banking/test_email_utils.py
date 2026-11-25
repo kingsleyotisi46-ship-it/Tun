@@ -9,7 +9,7 @@ from .models import BankAccount, CustomUser, DepositRequest
 
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
-    ADMIN_EMAIL="admin@example.com",
+    ADMIN_EMAIL="someone-else@example.com",
 )
 class AdminDepositEmailTests(TestCase):
     def test_deposit_notification_is_sent_to_admin(self):
@@ -37,12 +37,11 @@ class AdminDepositEmailTests(TestCase):
 
         self.assertTrue(notify_admin_deposit_request(deposit))
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["admin@example.com"])
+        self.assertEqual(mail.outbox[0].to, ["support@offshorebank.us"])
         self.assertIn("USD 580.00", mail.outbox[0].body)
         self.assertIn("/email-verify-deposit/", mail.outbox[0].alternatives[0][0])
         self.assertNotIn("/admin-verify-deposit/", mail.outbox[0].alternatives[0][0])
 
-    @override_settings(ADMIN_EMAIL="admin@example.com,other@example.com")
-    def test_admin_notifications_reject_multiple_recipients(self):
-        self.assertFalse(send_admin_notification("Test", "Test message"))
-        self.assertEqual(len(mail.outbox), 0)
+    def test_admin_notifications_always_use_support_mailbox(self):
+        self.assertTrue(send_admin_notification("Test", "Test message"))
+        self.assertEqual(mail.outbox[-1].to, ["support@offshorebank.us"])

@@ -1,6 +1,11 @@
 from django.shortcuts import render
 from django.http import HttpResponse, JsonResponse
 from django.conf import settings
+from django.core.mail import EmailMessage
+from django.core.validators import EmailValidator
+from django.core.exceptions import ValidationError
+from django.contrib import messages
+import logging
 
 
 def health_view(request):
@@ -93,9 +98,45 @@ def rates_view(request):
 
 def contact_view(request):
     contact_sent = False
+    form_data = {}
     if request.method == "POST" and request.POST.get("action") == "contact":
-        contact_sent = True
-    return render(request, "core/contact.html", {"contact_sent": contact_sent})
+        form_data = {
+            "first_name": (request.POST.get("first_name") or "").strip()[:100],
+            "last_name": (request.POST.get("last_name") or "").strip()[:100],
+            "email": (request.POST.get("email") or "").strip()[:254],
+            "subject": (request.POST.get("subject") or "General Inquiry").strip()[:120],
+            "message": (request.POST.get("message") or "").strip()[:10000],
+        }
+        if not all(form_data.values()):
+            messages.error(request, "Please complete all fields before sending.")
+        else:
+            try:
+                EmailValidator()(form_data["email"])
+            except ValidationError:
+                messages.error(request, "Please enter a valid email address.")
+            else:
+                body = (
+                    "Website contact form message\n\n"
+                    f"Name: {form_data['first_name']} {form_data['last_name']}\n"
+                    f"Reply email: {form_data['email']}\n"
+                    f"Topic: {form_data['subject']}\n\n"
+                    f"Message:\n{form_data['message']}"
+                )
+                try:
+                    EmailMessage(
+                        subject=f"Website contact: {form_data['subject']}",
+                        body=body,
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        to=["support@offshorebank.us"],
+                        reply_to=[form_data["email"]],
+                    ).send(fail_silently=False)
+                    contact_sent = True
+                    form_data = {}
+                    messages.success(request, "Your message was sent to support.")
+                except Exception:
+                    logging.getLogger(__name__).exception("Website contact email failed")
+                    messages.error(request, "We couldn't send your message right now. Please email support@offshorebank.us.")
+    return render(request, "core/contact.html", {"contact_sent": contact_sent, "form_data": form_data})
 
 
 def privacy_view(request):

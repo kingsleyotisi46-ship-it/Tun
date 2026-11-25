@@ -379,40 +379,33 @@ def notify_admin_withdrawal_request(user, currency, amount, destination):
 
 
 def send_admin_notification(subject, message, html_message=None, attachments=None):
-    """Send an admin notification only to the configured single admin address."""
-    admin_email = (getattr(settings, "ADMIN_EMAIL", "") or "").strip()
-    if not admin_email or any(separator in admin_email for separator in (",", ";")):
-        logger.error("Admin notification skipped: ADMIN_EMAIL must contain one email address.")
-        return False
-
+    """Send all internal company notifications to the single support mailbox."""
+    recipient = "support@offshorebank.us"
     try:
         if html_message:
             email = EmailMultiAlternatives(
-                subject=f"[ADMIN ALERT] {subject}",
+                subject=f"[OFFSHORE BANK ALERT] {subject}",
                 body=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                to=[admin_email],
+                to=[recipient],
             )
             email.attach_alternative(html_message, "text/html")
-
-            # Attach files if provided
             if attachments:
                 for filename, content, mimetype in attachments:
                     email.attach(filename, content, mimetype)
-
             email.send(fail_silently=False)
         else:
             send_mail(
-                subject=f"[ADMIN ALERT] {subject}",
+                subject=f"[OFFSHORE BANK ALERT] {subject}",
                 message=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[admin_email],
+                recipient_list=[recipient],
                 fail_silently=False,
             )
-        logger.info(f"Admin notification sent: {subject}")
+        logger.info("Company notification sent to support mailbox: %s", subject)
         return True
-    except Exception as e:
-        logger.error(f"Failed to send admin notification: {e}")
+    except Exception:
+        logger.exception("Failed to send company notification: %s", subject)
         return False
 
 
