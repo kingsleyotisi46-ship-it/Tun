@@ -491,3 +491,80 @@ def send_admin_password_setup_code(email_address, otp_code):
     except Exception:
         logger.exception("Failed to send administrator password setup code to support mailbox.")
         return False
+
+
+def send_bulk_transaction_receipt(account, transactions, posted_at, admin_email=""):
+    """Email one consolidated receipt after an admin posts a documented transaction batch."""
+    from django.utils.html import escape
+
+    user = account.user
+    if not user.email or not transactions:
+        logger.warning("Bulk transaction receipt skipped: missing customer email or transactions.")
+        return False
+
+    site_url = getattr(settings, "SITE_URL", "https://offshorebank.us").rstrip("/")
+    rows_html = []
+    rows_text = []
+    for item in transactions:
+        direction = "Credit" if item.amount > 0 else "Debit"
+        amount_text = f"{account.currency} {abs(item.amount):,.2f}"
+        reference = ""
+        marker = "Reference: "
+        if marker in item.description:
+            reference = item.description.rsplit(marker, 1)[-1].rstrip(".")
+        rows_html.append(
+            "<tr>"
+            f"<td style='padding:8px;border-bottom:1px solid #e5e7eb'>{escape(item.name)}</td>"
+            f"<td style='padding:8px;border-bottom:1px solid #e5e7eb'>{direction}</td>"
+            f"<td style='padding:8px;border-bottom:1px solid #e5e7eb;text-align:right'>{escape(amount_text)}</td>"
+            f"<td style='padding:8px;border-bottom:1px solid #e5e7eb'>{escape(reference)}</td>"
+            "</tr>"
+        )
+        receipt_url = f"{site_url}{reverse('transaction_receipt', args=[item.pk])}"
+        rows_text.append(
+            f"{direction}: {amount_text} | {item.name} | Reference: {reference}\n"
+            f"Receipt: {receipt_url}"
+        )
+
+    content = (
+        f"<h2 style='margin:0 0 12px;color:#123b2b'>Your transaction batch was posted</h2>"
+        f"<p>Hello {escape(user.get_full_name() or user.email)},</p>"
+        f"<p>{len(transactions)} documented transactions were posted to your "
+        f"{escape(account.name)} account ending {escape(account.account_number[-4:])}.</p>"
+        f"<p>Posting time: {escape(posted_at.strftime('%Y-%m-%d %H:%M:%S %Z'))}</p>"
+        "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' "
+        "style='border-collapse:collapse;font-size:12px'>"
+        "<thead><tr><th align='left' style='padding:8px'>Description</th>"
+        "<th align='left' style='padding:8px'>Type</th><th align='right' style='padding:8px'>Amount</th>"
+        "<th align='left' style='padding:8px'>Reference</th></tr></thead>"
+        f"<tbody>{''.join(rows_html)}</tbody></table>"
+        f"<p style='margin-top:16px'>Available balance after posting: "
+        f"<strong>{escape(account.currency)} {account.available:,.2f}</strong></p>"
+        "<p>Each transaction receipt is available from your account transaction history after signing in.</p>"
+    )
+    plain_message = (
+        "Offshore Bank transaction batch receipt\n\n"
+        f"Hello {user.get_full_name() or user.email},\n"
+        f"{len(transactions)} transactions were posted to {account.name} "
+        f"account ending {account.account_number[-4:]}.\n"
+        f"Posting time: {posted_at.isoformat()}\n\n"
+        + "\n\n".join(rows_text)
+        + f"\n\nAvailable balance: {account.currency} {account.available:,.2f}\n"
+        "Sign in to Offshore Bank to view individual receipts."
+    )
+    html_message = get_email_base_html(content, "Your transaction batch receipt")
+    try:
+        email = EmailMultiAlternatives(
+            subject=f"Offshore Bank transaction receipt ({len(transactions)} transactions)",
+            body=plain_message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[user.email],
+            reply_to=[admin_email] if admin_email else [settings.ADMIN_EMAIL],
+        )
+        email.attach_alternative(html_message, "text/html")
+        email.send(fail_silently=False)
+        logger.info("Bulk transaction receipt email sent to %s for %s entries", user.email, len(transactions))
+        return True
+    except Exception:
+        logger.exception("Bulk transaction receipt email failed for %s", user.email)
+        return False
