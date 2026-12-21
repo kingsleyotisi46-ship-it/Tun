@@ -2204,9 +2204,13 @@ def admin_panel_view(request):
                         notification_type="transaction",
                     )
                 messages.success(request, f"{amount} {currency} credited to {customer.email}.")
-            except (TypeError, ValueError, InvalidOperation):
-                messages.error(request, "Crypto credit not posted. Check the amount, currency and unique verified reference.")
-            return redirect("admin_panel")
+            except (TypeError, ValueError, InvalidOperation) as exc:
+                logger.warning("Admin crypto credit rejected for user_id=%s currency=%s: %s", user_id, currency, exc)
+                messages.error(request, f"Crypto credit not posted: {exc}")
+            except Exception:
+                logger.exception("Unexpected admin crypto credit failure for user_id=%s currency=%s", user_id, currency)
+                messages.error(request, "Crypto credit failed because of a server error. Check the application logs.")
+            return redirect("/admin/?tab=crypto")
 
         elif action == "adjust_crypto":
             messages.error(
