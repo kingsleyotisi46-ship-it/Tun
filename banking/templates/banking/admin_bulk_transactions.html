@@ -27,12 +27,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <form method="post">{% csrf_token %}
 {% for row in "12345" %}
 <div class="grid">
-<div><label>Customer account</label><select name="account_id[]" required><option value="">Select account</option>{% for account in accounts %}<option value="{{ account.id }}">{{ account.user.email }} · {{ account.name }} ({{ account.masked_number }})</option>{% endfor %}</select></div>
-<div><label>Direction</label><select name="direction[]" required><option value="debit">Debit</option><option value="credit">Credit</option></select></div>
-<div><label>Amount</label><input name="amount[]" type="number" min="0.01" step="0.01" placeholder="0.00" required></div>
-<div><label>Category</label><select name="category[]" required>{% for value,label in categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
-<div><label>Description</label><input name="description[]" maxlength="200" placeholder="Store purchase, subscription…" required></div>
-<div><label>Payment reference</label><input name="reference[]" maxlength="100" placeholder="Settlement reference" required></div>
+<div><label>Customer account</label><select name="account_id[]" ><option value="">Select account</option>{% for account in accounts %}<option value="{{ account.id }}">{{ account.user.email }} · {{ account.name }} ({{ account.masked_number }})</option>{% endfor %}</select></div>
+<div><label>Direction</label><select name="direction[]" ><option value="debit">Debit</option><option value="credit">Credit</option></select></div>
+<div><label>Amount</label><input name="amount[]" type="number" min="0.01" step="0.01" placeholder="0.00" ></div>
+<div><label>Category</label><select name="category[]" >{% for value,label in categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+<div><label>Description</label><input name="description[]" maxlength="200" placeholder="Store purchase, subscription…" ></div>
+<div><label>Payment reference</label><input name="reference[]" maxlength="100" placeholder="Settlement reference" ></div>
 </div>
 {% endfor %}
 <button type="submit">Review and post batch</button>
