@@ -2093,85 +2093,121 @@ def admin_panel_view(request):
 @login_required
 
 @login_required
+@login_required
 def admin_bulk_transactions_view(request):
-    """Post documented manual ledger entries in an atomic admin batch.
-
-    Entry dates are system-generated at posting time; date filters only search
-    existing entries and cannot backdate new customer activity.
-    """
+    """Post up to 200 documented transactions for one selected customer."""
     if not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") == "admin"):
         messages.error(request, "Administrator access required.")
         return redirect("admin_app_login")
-    from datetime import datetime
-    accounts = BankAccount.objects.select_related("user").filter(status="active").order_by("user__email", "name")
+
+    accounts = BankAccount.objects.select_related("user").filter(
+        status="active", user__role="user", user__is_staff=False, user__is_superuser=False
+    ).order_by("user__email", "name")
+
     if request.method == "POST":
-        account_ids = request.POST.getlist("account_id[]")
-        directions = request.POST.getlist("direction[]")
+        account_id = request.POST.get("account_id", "").strip()
+        try:
+            batch_size = int(request.POST.get("batch_size", "100"))
+        except (TypeError, ValueError):
+            batch_size = 0
+        if batch_size not in {100, 200}:
+            messages.error(request, "Choose a batch size of 100 or 200.")
+            return redirect("admin_bulk_transactions")
+
         amounts = request.POST.getlist("amount[]")
+        directions = request.POST.getlist("direction[]")
         categories = request.POST.getlist("category[]")
         descriptions = request.POST.getlist("description[]")
         references = request.POST.getlist("reference[]")
-        rows = []
-        errors = []
-        for i in range(max(map(len, [account_ids, directions, amounts, categories, descriptions, references]), default=0)):
-            values = [items[i] if i < len(items) else "" for items in
-                      [account_ids, directions, amounts, categories, descriptions, references]]
-            account_id, direction, amount_raw, category, description, reference = [x.strip() for x in values]
-            if not any(values):
-                continue
-            if not all([account_id, direction, amount_raw, category, description, reference]):
-                errors.append(f"Row {i + 1}: complete every field.")
-                continue
+        if not account_id or not all(len(values) == batch_size for values in
+                                     [amounts, directions, categories, descriptions, references]):
+            messages.error(request, "Select one customer account and provide all rows in the chosen batch.")
+            return redirect("admin_bulk_transactions")
+
+        rows, errors = [], []
+        for index in range(batch_size):
+            amount_raw, direction, category, description, reference = [
+                values[index].strip() for values in
+                [amounts, directions, categories, descriptions, references]
+            ]
             try:
                 amount = Decimal(amount_raw)
             except (InvalidOperation, ValueError):
-                errors.append(f"Row {i + 1}: enter a valid amount.")
+                errors.append(f"Row {index + 1}: enter a valid amount.")
                 continue
             if amount <= 0 or direction not in {"debit", "credit"}:
-                errors.append(f"Row {i + 1}: amount must be positive and direction valid.")
+                errors.append(f"Row {index + 1}: amount must be positive and direction valid.")
                 continue
             if category not in dict(Transaction.CATEGORY_CHOICES):
-                errors.append(f"Row {i + 1}: choose a valid category.")
+                errors.append(f"Row {index + 1}: choose a valid category.")
                 continue
-            if len(reference) < 4:
-                errors.append(f"Row {i + 1}: enter a genuine payment/settlement reference (at least 4 characters).")
+            if not description or len(description) > 200 or len(reference) < 4:
+                errors.append(f"Row {index + 1}: description and genuine payment reference are required.")
                 continue
-            rows.append((i + 1, account_id, direction, amount, category, description[:200], reference[:100]))
-        if errors or not rows:
-            for error in errors or ["Add at least one complete transaction row."]:
+            rows.append((amount, direction, category, description, reference))
+
+        if errors:
+            for error in errors[:10]:
                 messages.error(request, error)
+            if len(errors) > 10:
+                messages.error(request, f"Plus {len(errors) - 10} other row error(s).")
             return redirect("admin_bulk_transactions")
+
         try:
             with db_transaction.atomic():
-                locked_accounts = {
-                    str(a.pk): a for a in BankAccount.objects.select_for_update().select_related("user")
-                    .filter(pk__in={row[1] for row in rows}, status="active")
-                }
-                if len(locked_accounts) != len({row[1] for row in rows}):
-                    raise ValueError("One or more selected accounts are unavailable or inactive.")
-                for row_no, account_id, direction, amount, category, description, reference in rows:
-                    account = locked_accounts[account_id]
-                    if direction == "debit" and account.available < amount:
-                        raise ValueError(f"Row {row_no}: insufficient available funds for {account.user.email}.")
+                account = BankAccount.objects.select_for_update().select_related("user").get(
+                    pk=account_id, status="active",
+                    user__role="user", user__is_staff=False, user__is_superuser=False,
+                )
+                # Locking the account serializes batch posting for this account.
+                seen_references = set()
+                seen_fingerprints = set()
+                normalized_rows = []
+                for index, (amount, direction, category, description, reference) in enumerate(rows, 1):
+                    normalized_reference = reference.casefold()
+                    fingerprint = (amount, direction, category, description.casefold())
+                    if normalized_reference in seen_references:
+                        raise ValueError(f"Duplicate payment reference within this batch (row {index}).")
+                    if fingerprint in seen_fingerprints:
+                        raise ValueError(f"Duplicate transaction details within this batch (row {index}).")
+                    seen_references.add(normalized_reference)
+                    seen_fingerprints.add(fingerprint)
+
+                    if Transaction.objects.filter(
+                        account=account,
+                        description__icontains=f"Reference: {reference}.",
+                    ).exists():
+                        raise ValueError(f"Payment reference on row {index} already exists for this account.")
+                    normalized_rows.append((amount, direction, category, description, reference))
+
+                total_debits = sum((row[0] for row in normalized_rows if row[1] == "debit"), Decimal("0.00"))
+                total_credits = sum((row[0] for row in normalized_rows if row[1] == "credit"), Decimal("0.00"))
+                if total_debits > account.available + total_credits:
+                    raise ValueError("This batch would exceed the account's available funds.")
+
+                posted_at = timezone.now()
+                for amount, direction, category, description, reference in normalized_rows:
                     signed_amount = amount if direction == "credit" else -amount
-                    account.balance += signed_amount
-                    account.available += signed_amount
-                    if account.balance < 0 or account.available < 0:
-                        raise ValueError(f"Row {row_no}: this entry would create a negative balance.")
                     Transaction.objects.create(
                         account=account,
                         name=description,
                         amount=signed_amount,
                         category=category,
-                        date=timezone.now(),
-                        description=f"{description}. Manual admin posting by {request.user.email}. Reference: {reference}.",
+                        date=posted_at,
+                        description=(
+                            f"{description}. Manual admin posting by {request.user.email}. "
+                            f"Posted at: {posted_at.isoformat()}. Reference: {reference}."
+                        ),
                         counterparty_name="Manual transaction",
                     )
-                for account in locked_accounts.values():
-                    account.save(update_fields=["balance", "available"])
-            messages.success(request, f"{len(rows)} documented transaction(s) posted successfully.")
-        except (ValueError, InvalidOperation) as exc:
-            messages.error(request, str(exc))
+                    account.balance += signed_amount
+                    account.available += signed_amount
+                if account.balance < 0 or account.available < 0:
+                    raise ValueError("This batch would create a negative account balance.")
+                account.save(update_fields=["balance", "available"])
+            messages.success(request, f"{len(rows)} documented transactions posted to {account.user.email}.")
+        except (BankAccount.DoesNotExist, ValueError, InvalidOperation) as exc:
+            messages.error(request, str(exc) or "The selected account is unavailable.")
         return redirect("admin_bulk_transactions")
 
     start_date = request.GET.get("start_date", "")
