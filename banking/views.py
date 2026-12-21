@@ -2002,35 +2002,53 @@ def admin_panel_view(request):
             messages.error(request, "Fake account generation is disabled.")
             return redirect("admin_panel")
 
-        elif action == "adjust_crypto":
-            wallet_id = request.POST.get("wallet_id")
-            new_balance_str = request.POST.get("new_crypto_balance", "0")
-
+        elif action == "add_crypto":
+            user_id = request.POST.get("user_id", "").strip()
+            currency = request.POST.get("crypto_currency", "").upper()
+            amount_text = request.POST.get("crypto_amount", "").strip()
+            reference = request.POST.get("crypto_reference", "").strip()
+            note = request.POST.get("crypto_note", "").strip()
             try:
-                wallet = get_object_or_404(CryptoWallet, id=wallet_id)
-                new_balance = Decimal(new_balance_str)
+                amount = Decimal(amount_text)
+                if not amount.is_finite() or amount <= 0:
+                    raise InvalidOperation
+                if currency not in {"USDT", "BTC"}:
+                    raise ValueError("Choose USDT or BTC.")
+                if not reference or len(reference) < 8 or len(reference) > 100:
+                    raise ValueError("Enter the genuine deposit/settlement reference (8-100 characters).")
+                with db_transaction.atomic():
+                    if CryptoTransaction.objects.filter(tx_hash=reference).exists():
+                        raise ValueError("That crypto transaction reference has already been used.")
+                    customer = get_object_or_404(
+                        CustomUser, id=user_id, role="user", is_staff=False, is_superuser=False
+                    )
+                    wallet, _ = CryptoWallet.objects.get_or_create(
+                        user=customer, currency=currency, defaults={"balance": Decimal("0")}
+                    )
+                    wallet = CryptoWallet.objects.select_for_update().get(pk=wallet.pk)
+                    wallet.balance += amount
+                    wallet.save(update_fields=["balance", "updated_at"])
+                    CryptoTransaction.objects.create(
+                        wallet=wallet, transaction_type="deposit", amount=amount,
+                        tx_hash=reference,
+                        note=(f"Admin-recorded confirmed deposit by {request.user.email}. "
+                              f"{note}".strip()),
+                    )
+                    Notification.objects.create(
+                        user=customer, title=f"{currency} deposit credited",
+                        message=f"{amount} {currency} was credited after deposit confirmation. Reference: {reference}.",
+                        notification_type="transaction",
+                    )
+                messages.success(request, f"{amount} {currency} credited to {customer.email}.")
+            except (TypeError, ValueError, InvalidOperation):
+                messages.error(request, "Crypto credit not posted. Check the amount, currency and unique verified reference.")
+            return redirect("admin_panel")
 
-                if new_balance < 0:
-                    messages.error(request, "Balance cannot be negative.")
-                    return redirect("admin_panel")
-
-                old_balance = wallet.balance
-                delta = new_balance - old_balance
-                wallet.balance = new_balance
-                wallet.save()
-
-                # Create transaction record
-                CryptoTransaction.objects.create(
-                    wallet=wallet,
-                    transaction_type="deposit" if delta > 0 else "withdrawal",
-                    amount=delta,
-                    tx_hash="admin_adjust_" + "".join(random.choices(string.ascii_lowercase + string.digits, k=12)),
-                    note=f"Admin adjustment from {old_balance} to {new_balance}",
-                )
-
-                messages.success(request, f"{wallet.currency} balance updated for {wallet.user.display_name}.")
-            except (ValueError, InvalidOperation):
-                messages.error(request, "Invalid balance amount provided.")
+        elif action == "adjust_crypto":
+            messages.error(
+                request,
+                "Direct balance replacement is disabled. Use Add Crypto with a verified, unique deposit reference so the ledger stays auditable.",
+            )
             return redirect("admin_panel")
 
     users = (
@@ -2790,118 +2808,128 @@ def resend_verification_view(request):
 
 # ─── CRYPTO DASHBOARD ─────────────────────────────────────────────────────────
 
-
 @login_required
 def crypto_asset_view(request, currency):
-    """Show one crypto wallet and allow a withdrawal to an external wallet."""
+    """Show a user's BTC/USDT ledger and support internal transfers only."""
     currency = currency.upper()
     if currency not in {"USDT", "BTC"}:
         messages.error(request, "That digital asset is not supported.")
         return redirect("crypto")
 
-    wallet = get_object_or_404(CryptoWallet, user=request.user, currency=currency)
+    wallet, _ = CryptoWallet.objects.get_or_create(
+        user=request.user, currency=currency, defaults={"balance": Decimal("0")}
+    )
+
     if request.method == "POST":
-        destination = request.POST.get("destination_wallet", "").strip()
+        recipient_email = request.POST.get("recipient_email", "").strip().lower()
         amount_text = request.POST.get("amount", "").strip()
         try:
             amount = Decimal(amount_text)
-        except (InvalidOperation, TypeError):
-            amount = Decimal("0")
+            if not amount.is_finite() or amount <= 0:
+                raise InvalidOperation
+            if amount != amount.quantize(Decimal("0.00000001")):
+                raise InvalidOperation
+        except (InvalidOperation, TypeError, ValueError):
+            messages.error(request, "Enter a valid positive amount with no more than 8 decimal places.")
+            return redirect("crypto_asset", currency=currency)
 
-        if not destination:
-            messages.error(request, "Enter the destination wallet address.")
-        elif amount <= 0:
-            messages.error(request, "Enter a withdrawal amount greater than zero.")
-        elif amount > wallet.balance:
-            messages.error(request, f"Insufficient {currency} balance.")
-        else:
+        if not recipient_email:
+            messages.error(request, "Enter the recipient's registered email address.")
+            return redirect("crypto_asset", currency=currency)
+        if recipient_email == (request.user.email or "").lower():
+            messages.error(request, "You cannot transfer crypto to your own account.")
+            return redirect("crypto_asset", currency=currency)
+
+        try:
             with db_transaction.atomic():
-                wallet = CryptoWallet.objects.select_for_update().get(pk=wallet.pk)
-                if amount > wallet.balance:
-                    messages.error(request, f"Insufficient {currency} balance.")
-                else:
-                    wallet.balance -= amount
-                    wallet.save(update_fields=["balance", "updated_at"])
-                    CryptoTransaction.objects.create(
-                        wallet=wallet,
-                        transaction_type="withdrawal",
-                        amount=-amount,
-                        note=f"Withdrawal to {destination}",
-                    )
-                    Notification.objects.create(
-                        user=request.user,
-                        title=f"{currency} Withdrawal Submitted",
-                        message=f"{amount} {currency} was sent to the external wallet ending {destination[-6:]}.",
-                        notification_type="transaction",
-                    )
-                    messages.success(request, f"{amount} {currency} withdrawal submitted successfully.")
-                    return redirect("crypto_asset", currency=currency)
+                recipient = CustomUser.objects.get(
+                    email__iexact=recipient_email, role="user",
+                    is_staff=False, is_superuser=False, is_active=True,
+                )
+                sender_wallet = CryptoWallet.objects.select_for_update().get(pk=wallet.pk)
+                if amount > sender_wallet.balance:
+                    raise ValueError(f"Insufficient {currency} balance.")
+                recipient_wallet, _ = CryptoWallet.objects.get_or_create(
+                    user=recipient, currency=currency,
+                    defaults={"balance": Decimal("0")},
+                )
+                recipient_wallet = CryptoWallet.objects.select_for_update().get(pk=recipient_wallet.pk)
+                reference = "INT-" + secrets.token_hex(12).upper()
 
-    transactions = wallet.transactions.all()[:20]
+                sender_wallet.balance -= amount
+                recipient_wallet.balance += amount
+                sender_wallet.save(update_fields=["balance", "updated_at"])
+                recipient_wallet.save(update_fields=["balance", "updated_at"])
+
+                CryptoTransaction.objects.create(
+                    wallet=sender_wallet, transaction_type="transfer_out",
+                    amount=-amount, tx_hash=reference,
+                    note=f"Internal transfer to {recipient.email}",
+                )
+                CryptoTransaction.objects.create(
+                    wallet=recipient_wallet, transaction_type="transfer_in",
+                    amount=amount, tx_hash=reference,
+                    note=f"Internal transfer from {request.user.email}",
+                )
+                Notification.objects.create(
+                    user=recipient, title=f"{currency} received",
+                    message=f"You received {amount} {currency} from another Offshore account. Reference: {reference}.",
+                    notification_type="transaction",
+                )
+                Notification.objects.create(
+                    user=request.user, title=f"{currency} transfer sent",
+                    message=f"You sent {amount} {currency} to {recipient.email}. Reference: {reference}.",
+                    notification_type="transaction",
+                )
+            messages.success(request, f"{amount} {currency} transferred to {recipient.email}. Reference: {reference}.")
+        except CustomUser.DoesNotExist:
+            messages.error(request, "No active customer account was found for that email.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect("crypto_asset", currency=currency)
+
+    transactions = wallet.transactions.all()[:50]
     return render(
-        request,
-        "banking/crypto_asset.html",
+        request, "banking/crypto_asset.html",
         {"wallet": wallet, "currency": currency, "transactions": transactions},
     )
 
 
 @login_required
 def crypto_view(request):
-    """User crypto wallet dashboard."""
+    """Dashboard for the customer's BTC and USDT ledger wallets."""
     if request.method == "POST":
         currency = request.POST.get("currency", "").upper()
         if currency not in {"USDT", "BTC"}:
             messages.error(request, "Select a supported cryptocurrency.")
             return redirect("crypto")
-        wallet, created = CryptoWallet.objects.get_or_create(
-            user=request.user,
-            currency=currency,
-            defaults={
-                "wallet_address": f"{currency.lower()}_"
-                + "".join(random.choices(string.ascii_lowercase + string.digits, k=32))
-            },
+        CryptoWallet.objects.get_or_create(
+            user=request.user, currency=currency, defaults={"balance": Decimal("0")}
         )
-        if created:
-            Notification.objects.create(
-                user=request.user,
-                title=f"{currency} Wallet Created",
-                message=f"Your {currency} wallet is ready to receive assets.",
-                notification_type="transaction",
-            )
-            messages.success(request, f"{currency} wallet created successfully.")
-        else:
-            messages.info(request, f"Your {currency} wallet already exists.")
-        return redirect("crypto")
+        messages.success(request, f"Your {currency} ledger wallet is ready.")
+        return redirect("crypto_asset", currency=currency)
 
-    wallets = request.user.crypto_wallets.all()
-    usdt_wallet = wallets.filter(currency="USDT").first()
-    btc_wallet = wallets.filter(currency="BTC").first()
-
-    # Get transactions for user's wallets
+    # Provision empty ledger wallets so both asset pages always open.
+    usdt_wallet, _ = CryptoWallet.objects.get_or_create(
+        user=request.user, currency="USDT", defaults={"balance": Decimal("0")}
+    )
+    btc_wallet, _ = CryptoWallet.objects.get_or_create(
+        user=request.user, currency="BTC", defaults={"balance": Decimal("0")}
+    )
     transactions = (
         CryptoTransaction.objects.filter(wallet__user=request.user)
-        .select_related("wallet")
-        .order_by("-created_at")[:20]
+        .select_related("wallet").order_by("-created_at")[:20]
     )
-
-    # Calculate totals
-    total_usdt = usdt_wallet.balance if usdt_wallet else Decimal("0")
-    total_btc = btc_wallet.balance if btc_wallet else Decimal("0")
-    # Rough USD value (demo prices)
-    btc_price = Decimal("67000")  # Demo BTC price
-    total_value = total_usdt + (total_btc * btc_price)
-
-    context = {
-        "wallets": wallets,
+    total_usdt = usdt_wallet.balance
+    total_btc = btc_wallet.balance
+    return render(request, "banking/crypto.html", {
+        "wallets": request.user.crypto_wallets.all(),
         "usdt_wallet": usdt_wallet,
         "btc_wallet": btc_wallet,
         "transactions": transactions,
         "total_usdt": total_usdt,
         "total_btc": total_btc,
-        "btc_price": btc_price,
-        "total_value": total_value,
-    }
-    return render(request, "banking/crypto.html", context)
+    })
 
 
 # ─── TRANSFER OTP ─────────────────────────────────────────────────────────────
