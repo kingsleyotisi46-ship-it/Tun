@@ -2091,6 +2091,107 @@ def admin_panel_view(request):
 
 
 @login_required
+
+@login_required
+@admin_required
+def admin_bulk_transactions_view(request):
+    """Post documented manual ledger entries in an atomic admin batch.
+
+    Entry dates are system-generated at posting time; date filters only search
+    existing entries and cannot backdate new customer activity.
+    """
+    from datetime import datetime
+    accounts = BankAccount.objects.select_related("user").filter(status="active").order_by("user__email", "name")
+    if request.method == "POST":
+        account_ids = request.POST.getlist("account_id[]")
+        directions = request.POST.getlist("direction[]")
+        amounts = request.POST.getlist("amount[]")
+        categories = request.POST.getlist("category[]")
+        descriptions = request.POST.getlist("description[]")
+        references = request.POST.getlist("reference[]")
+        rows = []
+        errors = []
+        for i in range(max(map(len, [account_ids, directions, amounts, categories, descriptions, references]), default=0)):
+            values = [items[i] if i < len(items) else "" for items in
+                      [account_ids, directions, amounts, categories, descriptions, references]]
+            account_id, direction, amount_raw, category, description, reference = [x.strip() for x in values]
+            if not any(values):
+                continue
+            if not all([account_id, direction, amount_raw, category, description, reference]):
+                errors.append(f"Row {i + 1}: complete every field.")
+                continue
+            try:
+                amount = Decimal(amount_raw)
+            except (InvalidOperation, ValueError):
+                errors.append(f"Row {i + 1}: enter a valid amount.")
+                continue
+            if amount <= 0 or direction not in {"debit", "credit"}:
+                errors.append(f"Row {i + 1}: amount must be positive and direction valid.")
+                continue
+            if category not in dict(Transaction.CATEGORY_CHOICES):
+                errors.append(f"Row {i + 1}: choose a valid category.")
+                continue
+            if len(reference) < 4:
+                errors.append(f"Row {i + 1}: enter a genuine payment/settlement reference (at least 4 characters).")
+                continue
+            rows.append((i + 1, account_id, direction, amount, category, description[:200], reference[:100]))
+        if errors or not rows:
+            for error in errors or ["Add at least one complete transaction row."]:
+                messages.error(request, error)
+            return redirect("admin_bulk_transactions")
+        try:
+            with db_transaction.atomic():
+                locked_accounts = {
+                    str(a.pk): a for a in BankAccount.objects.select_for_update().select_related("user")
+                    .filter(pk__in={row[1] for row in rows}, status="active")
+                }
+                if len(locked_accounts) != len({row[1] for row in rows}):
+                    raise ValueError("One or more selected accounts are unavailable or inactive.")
+                for row_no, account_id, direction, amount, category, description, reference in rows:
+                    account = locked_accounts[account_id]
+                    if direction == "debit" and account.available < amount:
+                        raise ValueError(f"Row {row_no}: insufficient available funds for {account.user.email}.")
+                    signed_amount = amount if direction == "credit" else -amount
+                    account.balance += signed_amount
+                    account.available += signed_amount
+                    if account.balance < 0 or account.available < 0:
+                        raise ValueError(f"Row {row_no}: this entry would create a negative balance.")
+                    Transaction.objects.create(
+                        account=account,
+                        name=description,
+                        amount=signed_amount,
+                        category=category,
+                        date=timezone.now(),
+                        description=f"{description}. Manual admin posting by {request.user.email}. Reference: {reference}.",
+                        counterparty_name="Manual transaction",
+                    )
+                for account in locked_accounts.values():
+                    account.save(update_fields=["balance", "available"])
+            messages.success(request, f"{len(rows)} documented transaction(s) posted successfully.")
+        except (ValueError, InvalidOperation) as exc:
+            messages.error(request, str(exc))
+        return redirect("admin_bulk_transactions")
+
+    start_date = request.GET.get("start_date", "")
+    end_date = request.GET.get("end_date", "")
+    transactions = Transaction.objects.select_related("account", "account__user").order_by("-date")
+    try:
+        if start_date:
+            transactions = transactions.filter(date__date__gte=date.fromisoformat(start_date))
+        if end_date:
+            transactions = transactions.filter(date__date__lte=date.fromisoformat(end_date))
+    except ValueError:
+        messages.error(request, "Use valid dates for the transaction filter.")
+        transactions = Transaction.objects.none()
+    return render(request, "banking/admin_bulk_transactions.html", {
+        "accounts": accounts,
+        "transactions": transactions[:100],
+        "start_date": start_date,
+        "end_date": end_date,
+        "categories": Transaction.CATEGORY_CHOICES,
+    })
+
+
 def admin_records_view(request, record_type):
     """Paginated admin directories for real users, accounts and transactions."""
     if not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") == "admin"):
