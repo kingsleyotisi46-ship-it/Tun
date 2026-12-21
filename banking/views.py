@@ -2574,8 +2574,6 @@ def admin_panel_view(request):
         "start_date": start_date, "end_date": end_date,
         "categories": Transaction.CATEGORY_CHOICES,
     })
-,
-    })
 
 
 def admin_records_view(request, record_type):
