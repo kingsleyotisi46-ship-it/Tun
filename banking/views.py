@@ -2188,6 +2188,17 @@ def admin_bulk_transactions_view(request):
                 posted_at = timezone.now()
                 for amount, direction, category, description, reference in normalized_rows:
                     signed_amount = amount if direction == "credit" else -amount
+                    if Transaction.objects.filter(
+                        account=account,
+                        amount=signed_amount,
+                        category=category,
+                        name=description,
+                        date__date=posted_at.date(),
+                    ).exists():
+                        raise ValueError(
+                            f"Possible duplicate on today's posting date: {description} / {amount}. "
+                            "Review the existing ledger entry before retrying."
+                        )
                     Transaction.objects.create(
                         account=account,
                         name=description,
