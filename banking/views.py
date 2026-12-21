@@ -1430,7 +1430,7 @@ def cards_view(request):
                 amount = Decimal("0.00")
             reference = request.POST.get("funding_reference", "").strip()
             account_id = request.POST.get("account_id", "").strip()
-            if amount <= 0 or amount > Decimal("1000000.00") or not reference or len(reference) > 100:
+            if not amount.is_finite() or amount <= 0 or amount > Decimal("1000000.00") or not reference or len(reference) > 100:
                 messages.error(request, "Enter a valid funding amount and try again.")
                 return redirect("cards")
             try:
