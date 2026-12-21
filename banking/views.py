@@ -2010,7 +2010,7 @@ def admin_panel_view(request):
             note = request.POST.get("crypto_note", "").strip()
             try:
                 amount = Decimal(amount_text)
-                if not amount.is_finite() or amount <= 0:
+                if not amount.is_finite() or amount <= 0 or amount != amount.quantize(Decimal("0.00000001")):
                     raise InvalidOperation
                 if currency not in {"USDT", "BTC"}:
                     raise ValueError("Choose USDT or BTC.")
@@ -2019,9 +2019,11 @@ def admin_panel_view(request):
                 with db_transaction.atomic():
                     if CryptoTransaction.objects.filter(tx_hash=reference).exists():
                         raise ValueError("That crypto transaction reference has already been used.")
-                    customer = get_object_or_404(
-                        CustomUser, id=user_id, role="user", is_staff=False, is_superuser=False
-                    )
+                    customer = CustomUser.objects.filter(
+                        id=user_id, role="user", is_staff=False, is_superuser=False, is_active=True
+                    ).first()
+                    if customer is None:
+                        raise ValueError("Select an active customer account.")
                     wallet, _ = CryptoWallet.objects.get_or_create(
                         user=customer, currency=currency, defaults={"balance": Decimal("0")}
                     )
