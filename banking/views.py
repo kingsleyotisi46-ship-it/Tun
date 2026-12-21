@@ -2273,9 +2273,7 @@ def admin_panel_view(request):
 
 
 @login_required
-
-@login_required
-@logindef admin_bulk_transactions_view(request):
+def admin_bulk_transactions_view(request):
     """Post new transactions or import dated historical statement records."""
     if not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") == "admin"):
         messages.error(request, "Administrator access required.")
