@@ -609,7 +609,7 @@
           </div>
         </div>
         
-        <form method="post" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+        <form method="post" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
           {% csrf_token %}
           <input type="hidden" name="action" value="add_crypto">
           
@@ -643,6 +643,12 @@
             <input type="text" name="crypto_note"
               class="w-full px-3 py-2.5 bg-white border border-indigo-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-400"
               placeholder="Transaction note">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Confirmed deposit reference *</label>
+            <input type="text" name="crypto_reference" minlength="8" maxlength="100" required
+              class="w-full px-3 py-2.5 bg-white border border-indigo-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-400"
+              placeholder="Unique bank / custody settlement ID">
           </div>
           
           <div>
@@ -698,10 +704,7 @@
                   <span class="text-xs font-mono text-slate-500 truncate max-w-[200px] block">{{ wallet.wallet_address|default:"-" }}</span>
                 </td>
                 <td class="px-6 py-4">
-                  <button onclick="openCryptoModal({{ wallet.id }}, '{{ wallet.user.display_name|escapejs }}', '{{ wallet.currency }}', '{{ wallet.balance }}')"
-                    class="px-3 py-1.5 bg-indigo-100 text-indigo-700 rounded-lg text-xs font-medium hover:bg-indigo-200 transition">
-                    Adjust
-                  </button>
+                  <span class="text-xs text-slate-400">Use verified credit form above</span>
                 </td>
               </tr>
               {% empty %}
@@ -903,39 +906,6 @@
       <div class="flex gap-3 mt-6">
         <button type="button" onclick="closeEditFaModal()" class="flex-1 px-4 py-2.5 border border-slate-200 rounded-xl hover:bg-slate-50 transition font-medium">Cancel</button>
         <button type="submit" class="flex-1 px-4 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition font-medium">Save</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Crypto Adjust Balance Modal -->
-<div id="cryptoModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50">
-  <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 shadow-2xl">
-    <div class="flex items-center gap-3 mb-5">
-      <div class="w-10 h-10 bg-gradient-to-br from-orange-400 to-amber-500 rounded-xl flex items-center justify-center text-xl text-white">₿</div>
-      <div>
-        <h3 class="text-lg font-semibold text-slate-800">Adjust Crypto Balance</h3>
-        <p class="text-sm text-slate-500" id="cryptoModalDesc">User wallet</p>
-      </div>
-    </div>
-    <form method="POST" id="cryptoForm">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="adjust_crypto">
-      <input type="hidden" name="wallet_id" id="cryptoWalletId">
-      <div class="space-y-4">
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1.5">Currency</label>
-          <input type="text" id="cryptoCurrency" readonly class="w-full px-4 py-2.5 border border-slate-200 rounded-xl bg-slate-50 text-sm font-semibold">
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1.5">New Balance</label>
-          <input type="number" name="new_crypto_balance" id="cryptoNewBalance" step="0.00000001" min="0" required
-            class="w-full px-4 py-2.5 border border-slate-200 rounded-xl font-mono text-lg focus:ring-2 focus:ring-indigo-500">
-        </div>
-      </div>
-      <div class="flex gap-3 mt-6">
-        <button type="button" onclick="closeCryptoModal()" class="flex-1 px-4 py-2.5 border border-slate-200 rounded-xl hover:bg-slate-50 transition font-medium">Cancel</button>
-        <button type="submit" class="flex-1 px-4 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-xl hover:from-indigo-600 hover:to-purple-600 transition font-medium">Update Balance</button>
       </div>
     </form>
   </div>
