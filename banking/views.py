@@ -448,6 +448,8 @@ def passkey_login_begin_view(request):
 
     challenge = secrets.token_bytes(32)
     request.session["webauthn_login_challenge"] = bytes_to_base64url(challenge)
+    request.session["webauthn_login_challenge_expires_at"] = (timezone.now() + timedelta(minutes=2)).timestamp()
+    request.session.pop("webauthn_login_user_id", None)
     if user:
         request.session["webauthn_login_user_id"] = user.id
     allow_credentials = [
@@ -475,9 +477,16 @@ def passkey_login_complete_view(request):
 
     challenge = request.session.get("webauthn_login_challenge")
     user_id = request.session.get("webauthn_login_user_id")
+    expires_at = request.session.get("webauthn_login_challenge_expires_at", 0)
+    request.session.pop("webauthn_login_challenge", None)
+    request.session.pop("webauthn_login_challenge_expires_at", None)
+    if not challenge or timezone.now().timestamp() > expires_at:
+        request.session.pop("webauthn_login_user_id", None)
+        return JsonResponse({"success": False, "error": "Passkey login challenge expired. Please try again."}, status=400)
     payload = _load_json_body(request)
-    if not challenge or not payload:
-        return JsonResponse({"success": False, "error": "Passkey login session expired. Please try again."}, status=400)
+    if not isinstance(payload, dict):
+        request.session.pop("webauthn_login_user_id", None)
+        return JsonResponse({"success": False, "error": "Invalid passkey response. Please try again."}, status=400)
 
     credential_id = payload.get("id")
     if not isinstance(credential_id, str) or not credential_id:
@@ -517,8 +526,8 @@ def passkey_login_complete_view(request):
     passkey.sign_count = verified.new_sign_count
     passkey.last_used_at = timezone.now()
     passkey.save(update_fields=["sign_count", "last_used_at"])
-    request.session.pop("webauthn_login_challenge", None)
     request.session.pop("webauthn_login_user_id", None)
+    request.session.pop("webauthn_login_challenge_expires_at", None)
 
     login(request, user, backend="banking.authentication.EmailBackend")
     device, browser = _get_user_agent_info(request)
@@ -1241,7 +1250,9 @@ def _execute_verified_transfer(request, otp_record, verification_method):
 
 @json_auth_required
 def passkey_registration_begin_view(request):
-    """Create a WebAuthn registration challenge for this user."""
+    """Create a short-lived WebAuthn registration challenge for this user."""
+    if request.method != "GET":
+        return JsonResponse({"success": False, "error": "Method not allowed."}, status=405)
     challenge = secrets.token_bytes(32)
     options = generate_registration_options(
         rp_id=_webauthn_rp_id(request),
@@ -1257,6 +1268,7 @@ def passkey_registration_begin_view(request):
         ),
     )
     request.session["webauthn_registration_challenge"] = bytes_to_base64url(challenge)
+    request.session["webauthn_registration_challenge_expires_at"] = (timezone.now() + timedelta(minutes=2)).timestamp()
     return JsonResponse({"success": True, "options": json.loads(options_to_json(options))})
 
 
@@ -1267,11 +1279,14 @@ def passkey_registration_complete_view(request):
         return JsonResponse({"success": False, "error": "Method not allowed."}, status=405)
 
     challenge = request.session.get("webauthn_registration_challenge")
-    if not challenge:
-        return JsonResponse({"success": False, "error": "Registration session expired. Please try again."}, status=400)
+    expires_at = request.session.get("webauthn_registration_challenge_expires_at", 0)
+    request.session.pop("webauthn_registration_challenge", None)
+    request.session.pop("webauthn_registration_challenge_expires_at", None)
+    if not challenge or timezone.now().timestamp() > expires_at:
+        return JsonResponse({"success": False, "error": "Registration challenge expired. Please start again."}, status=400)
 
     payload = _load_json_body(request)
-    if not payload:
+    if not isinstance(payload, dict):
         return JsonResponse({"success": False, "error": "Invalid request payload."}, status=400)
 
     try:
@@ -1283,7 +1298,7 @@ def passkey_registration_complete_view(request):
             require_user_presence=True,
             require_user_verification=True,
         )
-    except ValueError as exc:
+    except (ValueError, TypeError, KeyError) as exc:
         logger.warning("Passkey registration failed for %s: %s", request.user.email, exc)
         return JsonResponse({"success": False, "error": "Passkey registration failed. Please try again."}, status=400)
 
@@ -1304,7 +1319,6 @@ def passkey_registration_complete_view(request):
         passkey.last_used_at = timezone.now()
         passkey.save(update_fields=["last_used_at"])
 
-    request.session.pop("webauthn_registration_challenge", None)
     return JsonResponse({"success": True, "passkey_id": passkey.id, "created": created})
 
 
@@ -1326,6 +1340,8 @@ def transfer_passkey_assertion_begin_view(request):
 
     challenge = secrets.token_bytes(32)
     request.session["webauthn_assertion_challenge"] = bytes_to_base64url(challenge)
+    request.session["webauthn_assertion_challenge_expires_at"] = (timezone.now() + timedelta(minutes=2)).timestamp()
+    request.session["webauthn_assertion_otp_id"] = otp_record.id
     allow_credentials = [
         PublicKeyCredentialDescriptor(
             id=_decode_passkey_value(passkey.credential_id),
@@ -1352,11 +1368,16 @@ def transfer_passkey_assertion_complete_view(request):
 
     otp_id = request.session.get("pending_otp_id")
     challenge = request.session.get("webauthn_assertion_challenge")
-    if not otp_id or not challenge:
-        return JsonResponse({"success": False, "error": "Transfer verification session expired."}, status=400)
+    expires_at = request.session.get("webauthn_assertion_challenge_expires_at", 0)
+    challenge_otp_id = request.session.get("webauthn_assertion_otp_id")
+    request.session.pop("webauthn_assertion_challenge", None)
+    request.session.pop("webauthn_assertion_challenge_expires_at", None)
+    request.session.pop("webauthn_assertion_otp_id", None)
+    if not otp_id or not challenge or str(challenge_otp_id) != str(otp_id) or timezone.now().timestamp() > expires_at:
+        return JsonResponse({"success": False, "error": "Transfer verification challenge expired. Start verification again."}, status=400)
 
     payload = _load_json_body(request)
-    if not payload:
+    if not isinstance(payload, dict):
         return JsonResponse({"success": False, "error": "Invalid request payload."}, status=400)
 
     try:
@@ -1368,9 +1389,15 @@ def transfer_passkey_assertion_complete_view(request):
     if not credential_id:
         return JsonResponse({"success": False, "error": "No credential identifier supplied."}, status=400)
 
+    if not isinstance(credential_id, str) or not credential_id:
+        return JsonResponse({"success": False, "error": "No credential identifier supplied."}, status=400)
+    try:
+        credential_id_bytes = credential_id.encode("ascii")
+    except UnicodeEncodeError:
+        return JsonResponse({"success": False, "error": "Invalid credential identifier."}, status=400)
     passkey = Passkey.objects.filter(
         user=request.user,
-        credential_id=credential_id.encode("ascii"),
+        credential_id=credential_id_bytes,
     ).first()
     if not passkey:
         return JsonResponse({"success": False, "error": "That passkey is not registered to this account."}, status=400)
@@ -1385,7 +1412,7 @@ def transfer_passkey_assertion_complete_view(request):
             credential_current_sign_count=passkey.sign_count,
             require_user_verification=True,
         )
-    except ValueError as exc:
+    except (ValueError, TypeError, KeyError) as exc:
         logger.warning("Passkey assertion failed for user %s: %s", request.user.email, exc)
         return JsonResponse({"success": False, "error": "Passkey verification failed. Please try again."}, status=400)
 
@@ -1453,7 +1480,7 @@ def cards_view(request):
                     account.save(update_fields=["balance", "available"])
                     card.credit_limit += amount
                     card.save(update_fields=["credit_limit"])
-                    Transaction.objects.create(
+                    posted_transaction = Transaction.objects.create(
                         account=account,
                         name=f"Funding {card.name} ending {card.number[-4:]}",
                         amount=-amount,
@@ -2027,6 +2054,7 @@ def admin_panel_view(request):
                     if signed_amount < 0 and amount > account.available:
                         messages.error(request, "Debit exceeds the account's available balance.")
                         return redirect("admin_panel")
+                    posted_transactions.append(posted_transaction)
                     account.balance += signed_amount
                     account.available += signed_amount
                     account.save(update_fields=["balance", "available"])
@@ -2284,6 +2312,7 @@ def admin_bulk_transactions_view(request):
             return redirect("admin_bulk_transactions")
 
         try:
+            posted_transactions = []
             with db_transaction.atomic():
                 account = BankAccount.objects.select_for_update().select_related("user").get(
                     pk=account_id, status="active",
@@ -2346,7 +2375,28 @@ def admin_bulk_transactions_view(request):
                 if account.balance < 0 or account.available < 0:
                     raise ValueError("This batch would create a negative account balance.")
                 account.save(update_fields=["balance", "available"])
-            messages.success(request, f"{len(rows)} documented transactions posted to {account.user.email}.")
+            receipt_message = (
+                f"{len(posted_transactions)} documented transactions were posted to your "
+                f"{account.name} account ending {account.account_number[-4:]}. "
+                f"New available balance: {account.currency} {account.available:,.2f}."
+            )
+            Notification.objects.create(
+                user=account.user,
+                title="Bulk transaction receipt",
+                message=receipt_message,
+                notification_type="transaction",
+            )
+            from .email_utils import send_bulk_transaction_receipt
+            email_sent = send_bulk_transaction_receipt(
+                account=account,
+                transactions=posted_transactions,
+                posted_at=posted_at,
+                admin_email=request.user.email,
+            )
+            if email_sent:
+                messages.success(request, f"{len(rows)} transactions posted and a receipt email sent to {account.user.email}.")
+            else:
+                messages.warning(request, f"{len(rows)} transactions posted. The in-app receipt is available, but the email could not be sent to {account.user.email}.")
         except (BankAccount.DoesNotExist, ValueError, InvalidOperation) as exc:
             messages.error(request, str(exc) or "The selected account is unavailable.")
         return redirect("admin_bulk_transactions")
