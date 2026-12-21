@@ -476,7 +476,7 @@ def passkey_login_complete_view(request):
         return JsonResponse({"success": False, "error": "Method not allowed."}, status=405)
 
     challenge = request.session.get("webauthn_login_challenge")
-    user_id = request.session.get("webauthn_login_user_id")
+    user_id = request.session.pop("webauthn_login_user_id", None)
     expires_at = request.session.get("webauthn_login_challenge_expires_at", 0)
     request.session.pop("webauthn_login_challenge", None)
     request.session.pop("webauthn_login_challenge_expires_at", None)
@@ -493,8 +493,12 @@ def passkey_login_complete_view(request):
         return JsonResponse({"success": False, "error": "No credential identifier supplied."}, status=400)
 
     # Try to find the passkey by credential_id
+    try:
+        credential_id_bytes = credential_id.encode("ascii")
+    except UnicodeEncodeError:
+        return JsonResponse({"success": False, "error": "Invalid credential identifier."}, status=400)
     passkey = Passkey.objects.select_related("user").filter(
-        credential_id=credential_id.encode("ascii")
+        credential_id=credential_id_bytes
     ).first()
     if not passkey:
         return JsonResponse({"success": False, "error": "That passkey is not registered. Please register a passkey first."}, status=400)
@@ -519,7 +523,7 @@ def passkey_login_complete_view(request):
             credential_current_sign_count=passkey.sign_count,
             require_user_verification=True,
         )
-    except ValueError as exc:
+    except (ValueError, TypeError, KeyError) as exc:
         logger.warning("Passkey login failed for %s: %s", user.email, exc)
         return JsonResponse({"success": False, "error": "Passkey verification failed. Please try again."}, status=400)
 
@@ -1301,14 +1305,24 @@ def passkey_registration_complete_view(request):
     except (ValueError, TypeError, KeyError) as exc:
         logger.warning("Passkey registration failed for %s: %s", request.user.email, exc)
         return JsonResponse({"success": False, "error": "Passkey registration failed. Please try again."}, status=400)
+    except Exception:
+        logger.exception("Unexpected passkey registration verification error for %s", request.user.email)
+        return JsonResponse({"success": False, "error": "Passkey registration could not be verified. Please try again."}, status=400)
 
     credential_id = bytes_to_base64url(verified.credential_id).encode("ascii")
     public_key = bytes_to_base64url(verified.credential_public_key).encode("ascii")
-    passkey, created = Passkey.objects.get_or_create(
-        user=request.user,
-        credential_id=credential_id,
-        defaults={"public_key": public_key, "sign_count": int(verified.sign_count), "name": "Passkey"},
-    )
+    existing_passkey = Passkey.objects.filter(credential_id=credential_id).first()
+    if existing_passkey and existing_passkey.user_id != request.user.id:
+        return JsonResponse({"success": False, "error": "This passkey is already registered to another account."}, status=409)
+    try:
+        passkey, created = Passkey.objects.get_or_create(
+            user=request.user,
+            credential_id=credential_id,
+            defaults={"public_key": public_key, "sign_count": int(verified.sign_count), "name": "Passkey"},
+        )
+    except Exception:
+        logger.exception("Could not save passkey for %s", request.user.email)
+        return JsonResponse({"success": False, "error": "This passkey could not be saved. Please try again."}, status=409)
     if not created:
         passkey.public_key = public_key
         passkey.sign_count = int(verified.sign_count)
@@ -1415,6 +1429,9 @@ def transfer_passkey_assertion_complete_view(request):
     except (ValueError, TypeError, KeyError) as exc:
         logger.warning("Passkey assertion failed for user %s: %s", request.user.email, exc)
         return JsonResponse({"success": False, "error": "Passkey verification failed. Please try again."}, status=400)
+    except Exception:
+        logger.exception("Unexpected passkey assertion error for user %s", request.user.email)
+        return JsonResponse({"success": False, "error": "Passkey verification could not be completed. Please try again."}, status=400)
 
     passkey.sign_count = verified.new_sign_count
     passkey.last_used_at = timezone.now()
@@ -2358,7 +2375,7 @@ def admin_bulk_transactions_view(request):
                             f"Possible duplicate on today's posting date: {description} / {amount}. "
                             "Review the existing ledger entry before retrying."
                         )
-                    Transaction.objects.create(
+                    posted_transaction = Transaction.objects.create(
                         account=account,
                         name=description,
                         amount=signed_amount,
@@ -2370,6 +2387,7 @@ def admin_bulk_transactions_view(request):
                         ),
                         counterparty_name="Manual transaction",
                     )
+                    posted_transactions.append(posted_transaction)
                     account.balance += signed_amount
                     account.available += signed_amount
                 if account.balance < 0 or account.available < 0:
