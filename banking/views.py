@@ -11,7 +11,7 @@ from django.db import transaction as db_transaction
 from django.db.models import Sum, Q
 from django.utils import timezone
 from decimal import Decimal, InvalidOperation
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 import os
 import csv
 import json
@@ -2275,9 +2275,8 @@ def admin_panel_view(request):
 @login_required
 
 @login_required
-@login_required
-def admin_bulk_transactions_view(request):
-    """Post up to 200 documented transactions for one selected customer."""
+@logindef admin_bulk_transactions_view(request):
+    """Post new transactions or import dated historical statement records."""
     if not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") == "admin"):
         messages.error(request, "Administrator access required.")
         return redirect("admin_app_login")
@@ -2287,6 +2286,171 @@ def admin_bulk_transactions_view(request):
     ).order_by("user__email", "name")
 
     if request.method == "POST":
+        action = request.POST.get("action", "post_new")
+        if action == "historical_preview":
+            account_id = request.POST.get("historical_account_id", "").strip()
+            upload = request.FILES.get("history_file")
+            if not account_id or not upload:
+                messages.error(request, "Select a customer account and a CSV or Excel statement file.")
+                return redirect("admin_bulk_transactions")
+            filename = upload.name.lower()
+            try:
+                if filename.endswith(".csv"):
+                    decoded = upload.read().decode("utf-8-sig")
+                    reader = csv.DictReader(decoded.splitlines())
+                    source_rows = list(reader)
+                elif filename.endswith((".xlsx", ".xlsm")):
+                    from openpyxl import load_workbook
+                    workbook = load_workbook(upload, read_only=True, data_only=True)
+                    sheet = workbook.active
+                    values = sheet.iter_rows(values_only=True)
+                    headers = [str(value or "").strip().lower() for value in next(values)]
+                    source_rows = [dict(zip(headers, row)) for row in values]
+                    workbook.close()
+                else:
+                    raise ValueError("Use a .csv or .xlsx file. Legacy .xls files are not supported.")
+
+                aliases = {
+                    "date": ("date", "transaction_date", "posted_date"),
+                    "amount": ("amount", "value"),
+                    "direction": ("direction", "type", "debit_credit"),
+                    "category": ("category",),
+                    "description": ("description", "name", "narration"),
+                    "reference": ("reference", "transaction_reference", "payment_reference", "ref"),
+                    "counterparty": ("counterparty", "counterparty_name", "merchant", "recipient", "sender"),
+                }
+                def get_value(row, field):
+                    for alias in aliases[field]:
+                        if alias in row and row[alias] not in (None, ""):
+                            return row[alias]
+                    return ""
+
+                if not source_rows or len(source_rows) not in {200, 350}:
+                    raise ValueError("Historical imports must contain exactly 200 or 350 data rows (excluding the header).")
+                parsed, seen_refs = [], set()
+                allowed_categories = dict(Transaction.CATEGORY_CHOICES)
+                today = timezone.localdate()
+                age_limit = timedelta(days=731 if len(source_rows) == 200 else 1826)
+                for number, raw in enumerate(source_rows, 1):
+                    row = {str(key or "").strip().lower(): value for key, value in raw.items()}
+                    date_value = get_value(row, "date")
+                    if isinstance(date_value, datetime):
+                        transaction_date = date_value
+                    elif isinstance(date_value, date):
+                        transaction_date = datetime.combine(date_value, datetime.min.time())
+                    else:
+                        transaction_date = datetime.fromisoformat(str(date_value).strip().replace("Z", "+00:00"))
+                    if timezone.is_naive(transaction_date):
+                        transaction_date = timezone.make_aware(transaction_date, timezone.get_current_timezone())
+                    if transaction_date.date() > today or transaction_date.date() < today - age_limit:
+                        raise ValueError(f"Row {number}: date is outside the allowed historical window for this batch.")
+                    amount = Decimal(str(get_value(row, "amount"))).copy_abs()
+                    direction = str(get_value(row, "direction")).strip().lower()
+                    if direction in {"dr", "withdrawal", "debit"}:
+                        direction = "debit"
+                    elif direction in {"cr", "deposit", "credit"}:
+                        direction = "credit"
+                    category = str(get_value(row, "category")).strip().lower()
+                    description = str(get_value(row, "description")).strip()[:200]
+                    reference = str(get_value(row, "reference")).strip()
+                    counterparty = str(get_value(row, "counterparty")).strip()[:200]
+                    if amount <= 0 or direction not in {"debit", "credit"}:
+                        raise ValueError(f"Row {number}: amount must be positive and direction must be debit or credit.")
+                    if category not in allowed_categories or not description or len(reference) < 4:
+                        raise ValueError(f"Row {number}: valid category, description and genuine reference are required.")
+                    if reference.casefold() in seen_refs:
+                        raise ValueError(f"Row {number}: duplicate reference inside the uploaded file.")
+                    seen_refs.add(reference.casefold())
+                    parsed.append({
+                        "date": transaction_date.isoformat(),
+                        "amount": str(amount),
+                        "direction": direction,
+                        "category": category,
+                        "description": description,
+                        "reference": reference,
+                        "counterparty": counterparty,
+                    })
+
+                account = get_object_or_404(accounts, pk=account_id)
+                # Keep only the validated import in the session until the admin confirms the preview.
+                request.session["historical_import_preview"] = {
+                    "account_id": account.id,
+                    "account_label": f"{account.user.email} — {account.name}",
+                    "rows": parsed,
+                }
+                return render(request, "banking/admin_bulk_transactions.html", {
+                    "accounts": accounts,
+                    "transactions": Transaction.objects.select_related("account", "account__user").order_by("-date")[:100],
+                    "categories": Transaction.CATEGORY_CHOICES,
+                    "historical_preview": parsed[:10],
+                    "historical_count": len(parsed),
+                    "historical_account_label": f"{account.user.email} — {account.name}",
+                    "start_date": "",
+                    "end_date": "",
+                })
+            except (ValueError, InvalidOperation, UnicodeDecodeError, StopIteration, KeyError) as exc:
+                messages.error(request, f"Historical import rejected: {exc}")
+                return redirect("admin_bulk_transactions")
+            except Exception as exc:
+                logger.exception("Historical transaction file import failed")
+                messages.error(request, f"Could not read the uploaded statement: {exc}")
+                return redirect("admin_bulk_transactions")
+
+        if action == "confirm_historical":
+            preview = request.session.get("historical_import_preview")
+            if not preview or not preview.get("rows"):
+                messages.error(request, "The historical import preview expired. Upload the file again.")
+                return redirect("admin_bulk_transactions")
+            try:
+                imported_count = 0
+                with db_transaction.atomic():
+                    account = BankAccount.objects.select_for_update().select_related("user").get(
+                        pk=preview["account_id"], status="active",
+                        user__role="user", user__is_staff=False, user__is_superuser=False,
+                    )
+                    rows = preview["rows"]
+                    if len(rows) not in {200, 350}:
+                        raise ValueError("The historical import batch size is invalid.")
+                    seen = set()
+                    for index, row in enumerate(rows, 1):
+                        reference = row["reference"].strip()
+                        ref_key = reference.casefold()
+                        if ref_key in seen or Transaction.objects.filter(
+                            account=account,
+                            description__icontains=f"Source reference: {reference}.",
+                        ).exists():
+                            raise ValueError(f"Duplicate or previously imported reference on row {index}.")
+                        seen.add(ref_key)
+                    for row in rows:
+                        original_date = datetime.fromisoformat(row["date"])
+                        amount = Decimal(row["amount"])
+                        signed_amount = amount if row["direction"] == "credit" else -amount
+                        Transaction.objects.create(
+                            account=account,
+                            name=row["description"],
+                            amount=signed_amount,
+                            category=row["category"],
+                            date=original_date,
+                            counterparty_name=row.get("counterparty", ""),
+                            description=(
+                                f"{row['description']}. HISTORICAL STATEMENT IMPORT — "
+                                f"original source date retained; current account balance not changed. "
+                                f"Source reference: {row['reference']}."
+                            ),
+                        )
+                        imported_count += 1
+                    Notification.objects.create(
+                        user=account.user,
+                        title="Historical statement imported",
+                        message=f"{imported_count} historical statement entries were added to your transaction history. Your current account balance was not changed.",
+                        notification_type="transaction",
+                    )
+                request.session.pop("historical_import_preview", None)
+                messages.success(request, f"Imported {imported_count} dated historical statement entries. Current account balance was not changed.")
+            except (BankAccount.DoesNotExist, ValueError, InvalidOperation) as exc:
+                messages.error(request, f"Historical import was not completed: {exc}")
+            return redirect("admin_bulk_transactions")
+
         account_id = request.POST.get("account_id", "").strip()
         try:
             batch_size = int(request.POST.get("batch_size", "100"))
@@ -2342,24 +2506,17 @@ def admin_bulk_transactions_view(request):
                     pk=account_id, status="active",
                     user__role="user", user__is_staff=False, user__is_superuser=False,
                 )
-                # Locking the account serializes batch posting for this account.
                 seen_references = set()
                 seen_fingerprints = set()
                 normalized_rows = []
                 for index, (amount, direction, category, description, reference) in enumerate(rows, 1):
                     normalized_reference = reference.casefold()
                     fingerprint = (amount, direction, category, description.casefold())
-                    if normalized_reference in seen_references:
-                        raise ValueError(f"Duplicate payment reference within this batch (row {index}).")
-                    if fingerprint in seen_fingerprints:
-                        raise ValueError(f"Duplicate transaction details within this batch (row {index}).")
+                    if normalized_reference in seen_references or fingerprint in seen_fingerprints:
+                        raise ValueError(f"Duplicate payment reference or transaction details within this batch (row {index}).")
                     seen_references.add(normalized_reference)
                     seen_fingerprints.add(fingerprint)
-
-                    if Transaction.objects.filter(
-                        account=account,
-                        description__icontains=f"Reference: {reference}.",
-                    ).exists():
+                    if Transaction.objects.filter(account=account, description__icontains=f"Reference: {reference}.").exists():
                         raise ValueError(f"Payment reference on row {index} already exists for this account.")
                     normalized_rows.append((amount, direction, category, description, reference))
 
@@ -2371,27 +2528,12 @@ def admin_bulk_transactions_view(request):
                 posted_at = timezone.now()
                 for amount, direction, category, description, reference in normalized_rows:
                     signed_amount = amount if direction == "credit" else -amount
-                    if Transaction.objects.filter(
-                        account=account,
-                        amount=signed_amount,
-                        category=category,
-                        name=description,
-                        date__date=posted_at.date(),
-                    ).exists():
-                        raise ValueError(
-                            f"Possible duplicate on today's posting date: {description} / {amount}. "
-                            "Review the existing ledger entry before retrying."
-                        )
+                    if Transaction.objects.filter(account=account, amount=signed_amount, category=category,
+                                                   name=description, date__date=posted_at.date()).exists():
+                        raise ValueError(f"Possible duplicate on today's posting date: {description} / {amount}.")
                     posted_transaction = Transaction.objects.create(
-                        account=account,
-                        name=description,
-                        amount=signed_amount,
-                        category=category,
-                        date=posted_at,
-                        description=(
-                            f"{description}. Manual admin posting by {request.user.email}. "
-                            f"Posted at: {posted_at.isoformat()}. Reference: {reference}."
-                        ),
+                        account=account, name=description, amount=signed_amount, category=category, date=posted_at,
+                        description=f"{description}. Manual admin posting by {request.user.email}. Posted at: {posted_at.isoformat()}. Reference: {reference}.",
                         counterparty_name="Manual transaction",
                     )
                     posted_transactions.append(posted_transaction)
@@ -2400,24 +2542,14 @@ def admin_bulk_transactions_view(request):
                 if account.balance < 0 or account.available < 0:
                     raise ValueError("This batch would create a negative account balance.")
                 account.save(update_fields=["balance", "available"])
-                receipt_message = (
-                    f"{len(posted_transactions)} documented transactions were posted to your "
-                    f"{account.name} account ending {account.account_number[-4:]}. "
-                    f"New available balance: {account.currency} {account.available:,.2f}."
-                )
                 Notification.objects.create(
-                    user=account.user,
-                    title="Bulk transaction receipt",
-                    message=receipt_message,
+                    user=account.user, title="Bulk transaction receipt",
+                    message=f"{len(posted_transactions)} transactions were posted to your {account.name} account. New available balance: {account.currency} {account.available:,.2f}.",
                     notification_type="transaction",
                 )
             from .email_utils import send_bulk_transaction_receipt
-            email_sent = send_bulk_transaction_receipt(
-                account=account,
-                transactions=posted_transactions,
-                posted_at=posted_at,
-                admin_email=request.user.email,
-            )
+            email_sent = send_bulk_transaction_receipt(account=account, transactions=posted_transactions,
+                                                       posted_at=posted_at, admin_email=request.user.email)
             if email_sent:
                 messages.success(request, f"{len(rows)} transactions posted and a receipt email sent to {account.user.email}.")
             else:
@@ -2438,11 +2570,11 @@ def admin_bulk_transactions_view(request):
         messages.error(request, "Use valid dates for the transaction filter.")
         transactions = Transaction.objects.none()
     return render(request, "banking/admin_bulk_transactions.html", {
-        "accounts": accounts,
-        "transactions": transactions[:100],
-        "start_date": start_date,
-        "end_date": end_date,
+        "accounts": accounts, "transactions": transactions[:100],
+        "start_date": start_date, "end_date": end_date,
         "categories": Transaction.CATEGORY_CHOICES,
+    })
+,
     })
 
 
