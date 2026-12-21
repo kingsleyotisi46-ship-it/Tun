@@ -2287,26 +2287,16 @@ def admin_bulk_transactions_view(request):
         action = request.POST.get("action", "post_new")
         if action == "historical_preview":
             account_id = request.POST.get("historical_account_id", "").strip()
-            upload = request.FILES.get("history_file")
-            if not account_id or not upload:
-                messages.error(request, "Select a customer account and a CSV or Excel statement file.")
+            pasted_csv = request.POST.get("history_csv", "").strip()
+            if not account_id or not pasted_csv:
+                messages.error(request, "Select a customer account and paste genuine statement rows into the text box.")
                 return redirect("admin_bulk_transactions")
-            filename = upload.name.lower()
+            if len(pasted_csv) > 1_000_000:
+                messages.error(request, "The pasted statement is too large. Split it into smaller batches.")
+                return redirect("admin_bulk_transactions")
             try:
-                if filename.endswith(".csv"):
-                    decoded = upload.read().decode("utf-8-sig")
-                    reader = csv.DictReader(decoded.splitlines())
-                    source_rows = list(reader)
-                elif filename.endswith((".xlsx", ".xlsm")):
-                    from openpyxl import load_workbook
-                    workbook = load_workbook(upload, read_only=True, data_only=True)
-                    sheet = workbook.active
-                    values = sheet.iter_rows(values_only=True)
-                    headers = [str(value or "").strip().lower() for value in next(values)]
-                    source_rows = [dict(zip(headers, row)) for row in values]
-                    workbook.close()
-                else:
-                    raise ValueError("Use a .csv or .xlsx file. Legacy .xls files are not supported.")
+                reader = csv.DictReader(pasted_csv.splitlines())
+                source_rows = list(reader)
 
                 aliases = {
                     "date": ("date", "transaction_date", "posted_date"),
@@ -2391,7 +2381,7 @@ def admin_bulk_transactions_view(request):
                 return redirect("admin_bulk_transactions")
             except Exception as exc:
                 logger.exception("Historical transaction file import failed")
-                messages.error(request, f"Could not read the uploaded statement: {exc}")
+                messages.error(request, f"Could not read the pasted statement data: {exc}")
                 return redirect("admin_bulk_transactions")
 
         if action == "confirm_historical":
