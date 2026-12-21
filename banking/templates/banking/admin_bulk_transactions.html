@@ -7,40 +7,38 @@
 <style>
 :root{color-scheme:light}body{font-family:Arial,sans-serif;background:#f3f6fb;color:#172033;margin:0;padding:24px}
 main{max-width:1180px;margin:auto}.panel{background:#fff;border:1px solid #dce3ed;border-radius:14px;padding:22px;margin:18px 0;box-shadow:0 4px 18px #162b4d0a}
-h1{margin:0 0 8px}p{color:#536176;line-height:1.5}.notice{background:#fff7e6;border:1px solid #f0d49b;padding:12px;border-radius:8px}
-.grid{display:grid;grid-template-columns:repeat(6,minmax(130px,1fr));gap:10px;align-items:end;margin:12px 0}
+h1{margin:16px 0 8px}p{color:#536176;line-height:1.5}.notice{background:#fff7e6;border:1px solid #f0d49b;padding:12px;border-radius:8px}
+.controls{display:grid;grid-template-columns:2fr 1fr;gap:12px;align-items:end;margin:14px 0}
 label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}input,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:7px;background:white}
 button,.link{display:inline-block;background:#123b70;color:white;padding:11px 16px;border:0;border-radius:7px;text-decoration:none;font-weight:700;cursor:pointer}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5eaf1}th{background:#f7f9fc}
+.rows{display:grid;gap:8px}.txrow{display:grid;grid-template-columns:56px 1fr 1fr 1.2fr 1.5fr 1.5fr;gap:8px;align-items:center;padding:8px;background:#f8fafc;border-radius:8px}.txrow small{font-weight:700;color:#64748b}
 .messages{padding:0;list-style:none}.messages li{padding:10px;border-radius:7px;background:#eef5ff;margin:6px 0}
-@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tablewrap{overflow:auto}}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5eaf1}th{background:#f7f9fc}
+@media(max-width:850px){body{padding:12px}.controls{grid-template-columns:1fr}.txrow{grid-template-columns:34px 1fr 1fr}.txrow .wide{grid-column:span 2}}
 </style>
 </head>
 <body><main>
 <a class="link" href="/admin/">← Admin dashboard</a>
 <h1>Bulk Transactions</h1>
-<p>Enter documented manual ledger transactions for customer accounts.</p>
-<div class="notice"><strong>Posting rules:</strong> Each row requires a genuine payment or settlement reference. New entries receive the actual posting timestamp; the date filters below only search existing records. Debits are checked against available funds. Every entry records the admin identity.</div>
+<p>Post a batch of 100 or 200 documented transactions to one selected customer account.</p>
+<div class="notice"><strong>Posting and audit rules:</strong> Every row must represent a real, documented payment and have its own genuine payment reference. New entries use the actual posting timestamp; this tool does not permit backdating or fabricated account history. Existing payment references and repeated transaction details are blocked. Debits are checked against available funds, and each row records the administrator who posted it.</div>
 {% if messages %}<ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
 <section class="panel">
-<h2>Post transaction batch</h2>
-<form method="post">{% csrf_token %}
-{% for row in "12345" %}
-<div class="grid">
-<div><label>Customer account</label><select name="account_id[]" ><option value="">Select account</option>{% for account in accounts %}<option value="{{ account.id }}">{{ account.user.email }} · {{ account.name }} ({{ account.masked_number }})</option>{% endfor %}</select></div>
-<div><label>Direction</label><select name="direction[]" ><option value="debit">Debit</option><option value="credit">Credit</option></select></div>
-<div><label>Amount</label><input name="amount[]" type="number" min="0.01" step="0.01" placeholder="0.00" ></div>
-<div><label>Category</label><select name="category[]" >{% for value,label in categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
-<div><label>Description</label><input name="description[]" maxlength="200" placeholder="Store purchase, subscription…" ></div>
-<div><label>Payment reference</label><input name="reference[]" maxlength="100" placeholder="Settlement reference" ></div>
+<h2>Build transaction batch</h2>
+<form method="post" id="bulk-form">{% csrf_token %}
+<div class="controls">
+<div><label for="account">One customer account for this batch</label><select id="account" name="account_id" required><option value="">Select customer account</option>{% for account in accounts %}<option value="{{ account.id }}">{{ account.user.email }} · {{ account.name }} ({{ account.masked_number }})</option>{% endfor %}</select></div>
+<div><label for="batch-size">Number of transactions</label><select id="batch-size" name="batch_size"><option value="100">100 transactions</option><option value="200">200 transactions</option></select></div>
 </div>
-{% endfor %}
-<button type="submit">Review and post batch</button>
+<p id="row-count">100 transaction rows ready.</p>
+<div class="rows" id="transaction-rows"></div>
+<p><button type="submit">Post documented batch</button></p>
 </form>
 </section>
 <section class="panel">
 <h2>Transaction date search</h2>
-<form method="get" class="grid">
+<p>These dates filter existing records only; they do not change the date of new transactions.</p>
+<form method="get" class="controls">
 <div><label>From date</label><input type="date" name="start_date" value="{{ start_date }}"></div>
 <div><label>To date</label><input type="date" name="end_date" value="{{ end_date }}"></div>
 <div><button type="submit">Filter records</button></div>
@@ -49,4 +47,47 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 {% for tx in transactions %}<tr><td>{{ tx.date|date:"Y-m-d H:i" }}</td><td>{{ tx.account.user.email }}</td><td>{{ tx.account.masked_number }}</td><td>{{ tx.name }}</td><td>{{ tx.get_category_display }}</td><td>{{ tx.account.currency }} {{ tx.amount|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="6">No transactions found for this date range.</td></tr>{% endfor %}
 </tbody></table></div>
 </section>
-</main></body></html>
+</main>
+{{ categories|json_script:"category-data" }}
+<script>
+(function(){
+ const size=document.getElementById('batch-size');
+ const rows=document.getElementById('transaction-rows');
+ const count=document.getElementById('row-count');
+ const categories=JSON.parse(document.getElementById('category-data').textContent);
+ function makeField(label,name,type,placeholder){
+   const wrap=document.createElement('label'); wrap.className='wide'; wrap.textContent=label;
+   let el;
+   if(name==='category[]'){
+     el=document.createElement('select');
+     categories.forEach(([value,text])=>{const option=document.createElement('option');option.value=value;option.textContent=text;el.appendChild(option);});
+   } else {
+     el=document.createElement('input');el.type=type;el.placeholder=placeholder||'';
+     if(type==='number'){el.min='0.01';el.step='0.01';}
+     if(type==='text')el.maxLength=name==='reference[]'?100:200;
+   }
+   el.name=name;el.required=true;wrap.appendChild(el);return wrap;
+ }
+ function render(){
+   const n=Number(size.value);rows.replaceChildren();count.textContent=n+' transaction rows ready.';
+   const fragment=document.createDocumentFragment();
+   for(let i=0;i<n;i++){
+     const row=document.createElement('div');row.className='txrow';
+     const number=document.createElement('small');number.textContent='#'+(i+1);row.appendChild(number);
+     const direction=makeField('Direction','direction[]','text');
+     const select=direction.querySelector('input');select.type='hidden';select.value='debit';
+     const directionSelect=document.createElement('select');directionSelect.name='direction[]';directionSelect.required=true;
+     [['debit','Debit'],['credit','Credit']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;directionSelect.appendChild(o);});
+     direction.replaceChild(directionSelect,select);
+     row.appendChild(direction);row.appendChild(makeField('Amount','amount[]','number','0.00'));
+     row.appendChild(makeField('Category','category[]'));
+     row.appendChild(makeField('Description','description[]','text','Merchant or payment description'));
+     row.appendChild(makeField('Unique payment reference','reference[]','text','Settlement / receipt reference'));
+     fragment.appendChild(row);
+   }
+   rows.appendChild(fragment);
+ }
+ size.addEventListener('change',render);render();
+})();
+</script>
+</body></html>
