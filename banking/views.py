@@ -20,6 +20,8 @@ import random
 import secrets
 import string
 import logging
+import urllib.request
+import urllib.error
 from enum import Enum
 from django.http import HttpResponse, JsonResponse
 from django.core.paginator import Paginator
@@ -73,6 +75,25 @@ from .forms import LoginForm, RegisterForm
 
 # Configure logger for banking operations
 logger = logging.getLogger(__name__)
+
+def _fetch_tatum_wallet(user_id):
+    """Fetch a customer's provisioned Tatum deposit addresses from the private wallet service."""
+    base_url = os.environ.get("TATUM_WALLET_SERVICE_URL", "").rstrip("/")
+    token = os.environ.get("TATUM_WALLET_SERVICE_TOKEN", "")
+    if not base_url or not token:
+        return None
+    request = urllib.request.Request(
+        f"{base_url}/internal/wallets/{int(user_id)}",
+        headers={"x-internal-token": token, "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            data = json.loads(response.read().decode("utf-8"))
+            return data if data.get("wallet_status") == "ready" else None
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError):
+        return None
+
 
 REQUIRED_KYC_DOCUMENT_TYPES = (
     "passport",
@@ -2002,6 +2023,36 @@ def admin_panel_view(request):
             messages.error(request, "Fake account generation is disabled.")
             return redirect("admin_panel")
 
+        elif action == "provision_verified_crypto_wallets":
+            service_url = os.environ.get("TATUM_WALLET_SERVICE_URL", "").rstrip("/")
+            service_token = os.environ.get("TATUM_WALLET_SERVICE_TOKEN", "")
+            if not service_url or not service_token:
+                messages.error(request, "Tatum wallet service URL/token is not configured.")
+                return redirect("admin_panel")
+            payload = json.dumps({"limit": 3}).encode("utf-8")
+            wallet_request = urllib.request.Request(
+                f"{service_url}/internal/wallets/provision-verified",
+                data=payload,
+                headers={"Content-Type": "application/json", "x-internal-token": service_token},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(wallet_request, timeout=180) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                messages.success(
+                    request,
+                    f"Wallet batch finished: {result.get('ready', 0)} ready, "
+                    f"{result.get('failed', 0)} failed, {result.get('remaining', 0)} still awaiting provisioning. "
+                    "Use the button again until none remain.",
+                )
+                for item in result.get("results", []):
+                    if item.get("status") == "failed":
+                        logger.error("Tatum wallet provisioning failed for user_id=%s: %s", item.get("userId"), item.get("error"))
+            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError) as exc:
+                logger.exception("Tatum verified-wallet batch request failed")
+                messages.error(request, f"Wallet batch could not be completed. Check the Tatum service logs. ({type(exc).__name__})")
+            return redirect("admin_panel")
+
         elif action == "add_crypto":
             user_id = request.POST.get("user_id", "").strip()
             currency = request.POST.get("crypto_currency", "").upper()
@@ -2891,9 +2942,10 @@ def crypto_asset_view(request, currency):
         return redirect("crypto_asset", currency=currency)
 
     transactions = wallet.transactions.all()[:50]
+    tatum_wallet = _fetch_tatum_wallet(request.user.id) if request.user.kyc_status == "verified" and request.user.is_verified else None
     return render(
         request, "banking/crypto_asset.html",
-        {"wallet": wallet, "currency": currency, "transactions": transactions},
+        {"wallet": wallet, "currency": currency, "transactions": transactions, "tatum_wallet": tatum_wallet},
     )
 
 
@@ -2924,6 +2976,7 @@ def crypto_view(request):
     )
     total_usdt = usdt_wallet.balance
     total_btc = btc_wallet.balance
+    tatum_wallet = _fetch_tatum_wallet(request.user.id) if request.user.kyc_status == "verified" and request.user.is_verified else None
     return render(request, "banking/crypto.html", {
         "wallets": request.user.crypto_wallets.all(),
         "usdt_wallet": usdt_wallet,
@@ -2931,6 +2984,7 @@ def crypto_view(request):
         "transactions": transactions,
         "total_usdt": total_usdt,
         "total_btc": total_btc,
+        "tatum_wallet": tatum_wallet,
     })
 
 
