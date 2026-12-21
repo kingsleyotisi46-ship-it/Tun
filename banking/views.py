@@ -2093,13 +2093,15 @@ def admin_panel_view(request):
 @login_required
 
 @login_required
-@admin_required
 def admin_bulk_transactions_view(request):
     """Post documented manual ledger entries in an atomic admin batch.
 
     Entry dates are system-generated at posting time; date filters only search
     existing entries and cannot backdate new customer activity.
     """
+    if not (request.user.is_staff or request.user.is_superuser or getattr(request.user, "role", "") == "admin"):
+        messages.error(request, "Administrator access required.")
+        return redirect("admin_app_login")
     from datetime import datetime
     accounts = BankAccount.objects.select_related("user").filter(status="active").order_by("user__email", "name")
     if request.method == "POST":
