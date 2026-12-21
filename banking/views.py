@@ -1503,11 +1503,12 @@ def cards_view(request):
             messages.success(request, f"{action_label.title()}. Your new card ends in {card.number[-4:]}.")
             return redirect("cards")
     eligible_funding_accounts = request.user.bank_accounts.filter(status="active", currency="USD").order_by("name")
-    funding_references = {card.id: secrets.token_urlsafe(24) for card in cards if card.name.lower().startswith("virtual ")}
+    for card in cards:
+        card.is_virtual = card.name.lower().startswith("virtual ")
+        card.funding_reference = secrets.token_urlsafe(24) if card.is_virtual else ""
     context = {
         "cards": cards,
         "eligible_funding_accounts": eligible_funding_accounts,
-        "funding_references": funding_references,
     }
     return render(request, "banking/cards.html", context)
 
