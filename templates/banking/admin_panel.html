@@ -561,6 +561,20 @@
          TAB: CRYPTO
          ════════════════════════════════════════════════════════════════════════ -->
     <div id="panel-crypto" class="tab-panel hidden p-6">
+      <section class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="font-bold text-emerald-950">Provision wallets for verified customers</h3>
+            <p class="mt-1 text-sm text-emerald-800">Creates a dedicated Tatum Smart Wallet for up to 3 active customers with verified KYC per run. Repeating this action safely skips wallets already marked ready.</p>
+            <p class="mt-1 text-xs text-amber-800">Addresses are being enabled in the app; do not accept real deposits until on-chain monitoring and deposit verification are live.</p>
+          </div>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="provision_verified_crypto_wallets">
+            <button type="submit" class="rounded-xl bg-emerald-700 px-5 py-3 font-semibold text-white hover:bg-emerald-800">Provision next verified customers</button>
+          </form>
+        </div>
+      </section>
       <!-- Crypto Overview Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl p-6 text-white shadow-lg">
