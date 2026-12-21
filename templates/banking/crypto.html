@@ -47,9 +47,20 @@
     </a>
   </div>
 
-  <section class="rounded-2xl border border-sky-100 bg-sky-50 p-4 text-sm text-sky-900">
-    <p class="font-semibold">About transfers and wallet addresses</p>
-    <p class="mt-1 text-sky-800">Transfers on this page are internal ledger transfers between active customer accounts. Blockchain deposits and external withdrawals are not enabled: no on-chain wallet address or network connection is configured, so do not send coins to an address shown by this demo ledger.</p>
+  <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h3 class="font-bold text-slate-900">Your personal deposit addresses</h3>
+    {% if tatum_wallet %}
+      <p class="mt-1 text-xs text-emerald-700">Wallet provisioned · keep each asset on its matching network.</p>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs font-semibold text-slate-500">Bitcoin · BTC</p><p class="mt-2 break-all font-mono text-xs text-slate-900">{{ tatum_wallet.bitcoin_address }}</p></div>
+        <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs font-semibold text-slate-500">USDT · TRC20 (Tron)</p><p class="mt-2 break-all font-mono text-xs text-slate-900">{{ tatum_wallet.tron_address }}</p></div>
+        <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs font-semibold text-slate-500">USDT · ERC20 (Ethereum)</p><p class="mt-2 break-all font-mono text-xs text-slate-900">{{ tatum_wallet.evm_address }}</p></div>
+        <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs font-semibold text-slate-500">USDT · BEP20 (BNB Smart Chain)</p><p class="mt-2 break-all font-mono text-xs text-slate-900">{{ tatum_wallet.evm_address }}</p></div>
+      </div>
+    {% else %}
+      <p class="mt-1 text-sm text-slate-600">{% if request.user.kyc_status == "verified" and request.user.is_verified %}Your wallet address is being prepared. Please check again shortly.{% else %}A personal deposit wallet is available after identity verification is complete.{% endif %}</p>
+    {% endif %}
+    <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Important: wallet address provisioning is separate from deposit monitoring. Do not send real crypto until network monitoring, token-contract validation, confirmation checks and automatic crediting have been activated and tested.</p>
   </section>
 
   <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
