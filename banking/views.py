@@ -1256,6 +1256,7 @@ def _execute_verified_transfer(request, otp_record, verification_method):
 
 
 @json_auth_required
+@login_required
 def passkey_registration_begin_view(request):
     """Create a short-lived WebAuthn registration challenge for this user."""
     if request.method != "GET":
@@ -1270,7 +1271,9 @@ def passkey_registration_begin_view(request):
         challenge=challenge,
         timeout=60000,
         authenticator_selection=AuthenticatorSelectionCriteria(
-            resident_key=ResidentKeyRequirement.PREFERRED,
+            # Require a discoverable credential so a customer can sign in
+            # from the public login page without first entering an email address.
+            resident_key=ResidentKeyRequirement.REQUIRED,
             user_verification=UserVerificationRequirement.REQUIRED,
         ),
     )
@@ -1279,6 +1282,7 @@ def passkey_registration_begin_view(request):
     return JsonResponse({"success": True, "options": json.loads(options_to_json(options))})
 
 
+@json_auth_required
 @json_auth_required
 def passkey_registration_complete_view(request):
     """Verify a WebAuthn registration response and store the passkey."""
