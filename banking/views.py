@@ -1420,6 +1420,55 @@ def cards_view(request):
                 notification_type="card",
             )
             return redirect("cards")
+        if action == "fund_virtual_card":
+            try:
+                amount = Decimal(request.POST.get("amount", "").strip()).quantize(Decimal("0.01"))
+            except (InvalidOperation, ValueError, AttributeError):
+                amount = Decimal("0.00")
+            reference = request.POST.get("funding_reference", "").strip()
+            account_id = request.POST.get("account_id", "").strip()
+            if amount <= 0 or amount > Decimal("1000000.00") or not reference or len(reference) > 100:
+                messages.error(request, "Enter a valid funding amount and try again.")
+                return redirect("cards")
+            try:
+                with db_transaction.atomic():
+                    card = Card.objects.select_for_update().get(id=card_id, user=request.user)
+                    if not card.name.lower().startswith("virtual "):
+                        raise ValueError("Only virtual cards can be funded here.")
+                    if card.status != "active":
+                        raise ValueError("Frozen or blocked cards cannot be funded.")
+                    account = BankAccount.objects.select_for_update().get(
+                        id=account_id, user=request.user, status="active", currency="USD"
+                    )
+                    description = f"Virtual card funding reference: {reference}"
+                    if account.transactions.filter(description=description).exists():
+                        raise ValueError("This funding request has already been processed.")
+                    if account.available < amount or account.balance < amount:
+                        raise ValueError("Your selected account has insufficient available funds.")
+                    account.balance -= amount
+                    account.available -= amount
+                    account.save(update_fields=["balance", "available"])
+                    card.credit_limit += amount
+                    card.save(update_fields=["credit_limit"])
+                    Transaction.objects.create(
+                        account=account,
+                        name=f"Funding {card.name} ending {card.number[-4:]}",
+                        amount=-amount,
+                        category="other",
+                        description=description,
+                    )
+                    Notification.objects.create(
+                        user=request.user,
+                        title="Virtual card funded",
+                        message=f"{amount:,.2f} USD was added to your {card.name} ending {card.number[-4:]}.",
+                        notification_type="card",
+                    )
+                messages.success(request, f"{amount:,.2f} USD added to your virtual card successfully.")
+            except (Card.DoesNotExist, BankAccount.DoesNotExist):
+                messages.error(request, "The selected card or eligible USD account could not be found.")
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            return redirect("cards")
         if action in {"request_card", "generate_virtual_card"}:
             is_virtual = action == "generate_virtual_card"
             card_number = "".join(random.choices(string.digits, k=16))
@@ -1453,7 +1502,13 @@ def cards_view(request):
             )
             messages.success(request, f"{action_label.title()}. Your new card ends in {card.number[-4:]}.")
             return redirect("cards")
-    context = {"cards": cards}
+    eligible_funding_accounts = request.user.bank_accounts.filter(status="active", currency="USD").order_by("name")
+    funding_references = {card.id: secrets.token_urlsafe(24) for card in cards if card.name.lower().startswith("virtual ")}
+    context = {
+        "cards": cards,
+        "eligible_funding_accounts": eligible_funding_accounts,
+        "funding_references": funding_references,
+    }
     return render(request, "banking/cards.html", context)
 
 
