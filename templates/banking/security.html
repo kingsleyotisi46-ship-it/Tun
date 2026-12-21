@@ -1,29 +1,5 @@
 {% extends "base_dashboard.html" %}
-{% block title %}Security Center - Offshore FinTech<script>
-(function(){
- const button=document.getElementById('register-passkey-button');
- if(!button)return;
- const status=document.createElement('p');status.id='passkey-status';status.className='mt-3 text-sm';button.parentElement.appendChild(status);
- function enc(buf){const b=new Uint8Array(buf);let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
- function dec(v){const p=v.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-v.length%4)%4);const s=atob(p);return Uint8Array.from(s,x=>x.charCodeAt(0));}
- function csrf(){return document.cookie.split('; ').find(x=>x.startsWith('csrftoken='))?.split('=')[1]||'';}
- async function json(url,opt){const r=await fetch(url,opt);if(!r.headers.get('content-type')?.includes('application/json'))throw new Error('Unexpected server response. Refresh and try again.');const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d;}
- button.addEventListener('click',async()=>{
-  if(!window.PublicKeyCredential||!window.isSecureContext){status.textContent='Passkeys require browser support and HTTPS.';status.className='mt-3 text-sm text-red-600';return;}
-  button.disabled=true;button.textContent='Waiting for device...';status.textContent='';
-  try{
-   const start=await json('{% url "passkey_registration_begin" %}',{credentials:'same-origin'});
-   const options={...start.options,challenge:dec(start.options.challenge),user:{...start.options.user,id:dec(start.options.user.id)},excludeCredentials:(start.options.excludeCredentials||[]).map(x=>({...x,id:dec(x.id)})),rp:{...start.options.rp,id:window.location.hostname}};
-   const credential=await navigator.credentials.create({publicKey:options});
-   if(!credential)throw new Error('Registration was cancelled.');
-   const payload={id:credential.id,rawId:enc(credential.rawId),type:credential.type,response:{clientDataJSON:enc(credential.response.clientDataJSON),attestationObject:enc(credential.response.attestationObject),transports:credential.response.getTransports?credential.response.getTransports():[]},clientExtensionResults:credential.getClientExtensionResults?credential.getClientExtensionResults():{}};
-   await json('{% url "passkey_registration_complete" %}',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':decodeURIComponent(csrf())},body:JSON.stringify(payload)});
-   status.textContent='Passkey added successfully.';status.className='mt-3 text-sm text-green-600';setTimeout(()=>location.reload(),700);
-  }catch(e){status.textContent=e.message||'Could not add passkey.';status.className='mt-3 text-sm text-red-600';}
-  finally{button.disabled=false;button.textContent='Add a passkey';}
- });
-})();
-</script>
+{% block title %}Security Center - Offshore FinTech
 {% endblock %}
 {% block page_title %}Security Center{% endblock %}
 
@@ -126,6 +102,7 @@
         <h3 class="font-semibold text-gray-800 mb-1">🔑 Passkeys</h3>
         <p class="text-sm text-gray-600">Use your device biometrics or security key to sign in without a password or email OTP.</p>
       </div>
+      {% csrf_token %}
       <button type="button" id="register-passkey-button" class="px-5 py-2.5 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700 transition">
         Add a passkey
       </button>
@@ -205,4 +182,29 @@
     </div>
   </div>
 </div>
+<script>
+(function(){
+ const button=document.getElementById('register-passkey-button');
+ if(!button)return;
+ const status=document.createElement('p');status.id='passkey-status';status.className='mt-3 text-sm';button.parentElement.appendChild(status);
+ function enc(buf){const b=new Uint8Array(buf);let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+ function dec(v){const p=v.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-v.length%4)%4);const s=atob(p);return Uint8Array.from(s,x=>x.charCodeAt(0));}
+ function csrf(){return document.querySelector('input[name="csrfmiddlewaretoken"]')?.value||document.cookie.split('; ').find(x=>x.startsWith('csrftoken='))?.split('=')[1]||'';}
+ async function json(url,opt){const r=await fetch(url,opt);if(!r.headers.get('content-type')?.includes('application/json'))throw new Error('Unexpected server response. Refresh and try again.');const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d;}
+ button.addEventListener('click',async()=>{
+  if(!window.PublicKeyCredential||!window.isSecureContext){status.textContent='Passkeys require browser support and HTTPS.';status.className='mt-3 text-sm text-red-600';return;}
+  button.disabled=true;button.textContent='Waiting for device...';status.textContent='';
+  try{
+   const start=await json('{% url "passkey_registration_begin" %}',{credentials:'same-origin'});
+   const options={...start.options,challenge:dec(start.options.challenge),user:{...start.options.user,id:dec(start.options.user.id)},excludeCredentials:(start.options.excludeCredentials||[]).map(x=>({...x,id:dec(x.id)}))};
+   const credential=await navigator.credentials.create({publicKey:options});
+   if(!credential)throw new Error('Registration was cancelled.');
+   const payload={id:credential.id,rawId:enc(credential.rawId),type:credential.type,response:{clientDataJSON:enc(credential.response.clientDataJSON),attestationObject:enc(credential.response.attestationObject),transports:credential.response.getTransports?credential.response.getTransports():[]},clientExtensionResults:credential.getClientExtensionResults?credential.getClientExtensionResults():{}};
+   await json('{% url "passkey_registration_complete" %}',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':decodeURIComponent(csrf())},body:JSON.stringify(payload)});
+   status.textContent='Passkey added successfully.';status.className='mt-3 text-sm text-green-600';setTimeout(()=>location.reload(),700);
+  }catch(e){status.textContent=e.name==='NotAllowedError'?'Passkey setup was cancelled or timed out. Check that your device screen lock and passkey provider are enabled.':(e.message||'Could not add passkey.');status.className='mt-3 text-sm text-red-600';}
+  finally{button.disabled=false;button.textContent='Add a passkey';}
+ });
+})();
+</script>
 {% endblock %}
