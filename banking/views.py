@@ -1409,8 +1409,11 @@ def cards_view(request):
         card_id = request.POST.get("card_id")
         if action == "freeze" and card_id:
             card = get_object_or_404(Card, id=card_id, user=request.user)
+            if card.status == "blocked":
+                messages.error(request, "This card is blocked. Contact support for assistance.")
+                return redirect("cards")
             card.status = "frozen" if card.status == "active" else "active"
-            card.save()
+            card.save(update_fields=["status"])
             status_text = "frozen" if card.status == "frozen" else "unfrozen"
             messages.success(request, f"Card {status_text} successfully.")
             Notification.objects.create(
