@@ -544,7 +544,7 @@ def admin_password_setup_view(request):
                 request.session.pop(session_key, None)
                 messages.error(request, "We couldn't send the code. Please try again later.")
             else:
-                messages.success(request, "A six-digit security code has been sent to support@offshorebank.us. It expires in 10 minutes.")
+                messages.success(request, f"A six-digit security code has been sent to {admin_user.email}. It expires in 10 minutes.")
             return redirect("admin_password_setup")
 
         state = request.session.get(session_key)
@@ -600,7 +600,7 @@ def admin_password_setup_view(request):
     return render(request, "banking/admin_password_setup.html", {
         "code_sent": bool(state),
         "verified": bool(state.get("verified")),
-        "admin_email": "support@offshorebank.us",
+        "admin_email": getattr(_get_offshore_admin_account(), "email", settings.ADMIN_EMAIL),
     })
 
 
