@@ -5,21 +5,22 @@
 <div class="mx-auto max-w-7xl space-y-6">
   <section class="rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm">
     <h2 class="text-lg font-bold text-gray-900">Import historical bank statements</h2>
-    <p class="mt-1 text-sm text-gray-700">Upload a genuine CSV or .xlsx statement. Use exactly 200 rows for a two-year window or 350 rows for a five-year window. Original dates are preserved; this history-only import never changes the current account balance.</p>
-    <p class="mt-2 text-xs text-gray-600">Required columns: date, amount, direction (debit/credit), category, description, reference. Optional: counterparty_name. Dates and references must match the source statement.</p>
-    <form method="post" enctype="multipart/form-data" class="mt-4 grid gap-3 md:grid-cols-3">
+    <p class="mt-1 text-sm text-gray-700">Paste genuine CSV statement data directly below—no file upload needed. Use exactly 200 rows for a two-year window or 350 rows for a five-year window. Original dates are preserved; this history-only import never changes the current account balance.</p>
+    <p class="mt-2 text-xs text-gray-600">First line must be the column headings: date,amount,direction,category,description,reference,counterparty_name. Dates and references must match the source statement.</p>
+    <form method="post" class="mt-4 space-y-3">
       {% csrf_token %}
       <input type="hidden" name="action" value="historical_preview">
-      <label class="text-sm font-medium text-gray-700 md:col-span-1">Customer account
+      <label class="block text-sm font-medium text-gray-700">Customer account
         <select name="historical_account_id" required class="mt-1 w-full rounded-xl border border-gray-300 bg-white p-3">
           <option value="">Select customer account</option>
           {% for account in accounts %}<option value="{{ account.id }}">{{ account.user.email }} — {{ account.name }} ({{ account.masked_number }})</option>{% endfor %}
         </select>
       </label>
-      <label class="text-sm font-medium text-gray-700">CSV / Excel file
-        <input type="file" name="history_file" accept=".csv,.xlsx,.xlsm" required class="mt-1 block w-full rounded-xl border border-gray-300 bg-white p-3">
+      <label class="block text-sm font-medium text-gray-700">Paste CSV rows from a genuine bank statement
+        <textarea name="history_csv" required rows="10" spellcheck="false" class="mt-1 w-full rounded-xl border border-gray-300 bg-white p-3 font-mono text-xs" placeholder="date,amount,direction,category,description,reference,counterparty_name&#10;2025-01-15,125.00,credit,transfer,Example description,REAL-REFERENCE-001,Sender name"></textarea>
       </label>
-      <div class="flex items-end"><button type="submit" class="w-full rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white">Validate and preview import</button></div>
+      <p class="text-xs text-gray-500">The example is only a format illustration. Replace it with real statement data; do not submit example or invented transactions.</p>
+      <div><button type="submit" class="rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white">Validate and preview pasted data</button></div>
     </form>
   </section>
   {% if historical_count %}
