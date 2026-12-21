@@ -942,9 +942,22 @@
 function showTab(tabName) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('panel-' + tabName).classList.remove('hidden');
-  document.getElementById('tab-' + tabName).classList.add('active');
+  const panel = document.getElementById('panel-' + tabName);
+  const tab = document.getElementById('tab-' + tabName);
+  if (!panel || !tab) return;
+  panel.classList.remove('hidden');
+  tab.classList.add('active');
+  const url = new URL(window.location.href);
+  url.searchParams.set('tab', tabName);
+  window.history.replaceState({}, '', url);
 }
+// Restore the selected admin tab after form submissions and page reloads.
+document.addEventListener('DOMContentLoaded', function() {
+  const requestedTab = new URLSearchParams(window.location.search).get('tab');
+  if (requestedTab && document.getElementById('panel-' + requestedTab)) {
+    showTab(requestedTab);
+  }
+});
 
 // Edit User Modal
 function openEditModal(userId, firstName, lastName, phone, creditScore, accountNumber, address, isVerified) {
