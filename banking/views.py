@@ -526,6 +526,9 @@ def passkey_login_complete_view(request):
     except (ValueError, TypeError, KeyError) as exc:
         logger.warning("Passkey login failed for %s: %s", user.email, exc)
         return JsonResponse({"success": False, "error": "Passkey verification failed. Please try again."}, status=400)
+    except Exception:
+        logger.exception("Unexpected passkey login verification error for %s", user.email)
+        return JsonResponse({"success": False, "error": "Passkey verification could not be completed. Please try again."}, status=400)
 
     passkey.sign_count = verified.new_sign_count
     passkey.last_used_at = timezone.now()
@@ -2393,17 +2396,17 @@ def admin_bulk_transactions_view(request):
                 if account.balance < 0 or account.available < 0:
                     raise ValueError("This batch would create a negative account balance.")
                 account.save(update_fields=["balance", "available"])
-            receipt_message = (
-                f"{len(posted_transactions)} documented transactions were posted to your "
-                f"{account.name} account ending {account.account_number[-4:]}. "
-                f"New available balance: {account.currency} {account.available:,.2f}."
-            )
-            Notification.objects.create(
-                user=account.user,
-                title="Bulk transaction receipt",
-                message=receipt_message,
-                notification_type="transaction",
-            )
+                receipt_message = (
+                    f"{len(posted_transactions)} documented transactions were posted to your "
+                    f"{account.name} account ending {account.account_number[-4:]}. "
+                    f"New available balance: {account.currency} {account.available:,.2f}."
+                )
+                Notification.objects.create(
+                    user=account.user,
+                    title="Bulk transaction receipt",
+                    message=receipt_message,
+                    notification_type="transaction",
+                )
             from .email_utils import send_bulk_transaction_receipt
             email_sent = send_bulk_transaction_receipt(
                 account=account,
