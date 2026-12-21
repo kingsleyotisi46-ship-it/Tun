@@ -121,7 +121,7 @@ app.post("/internal/wallets/:userId/provision", requireInternal, async (req, res
     if (!createdClient?.id || !createdClient?.clientApiKey) throw new Error("Tatum did not return client credentials.");
     const client = wallets.initClient({ token: createdClient.clientApiKey });
     const shares = await client.generateWallet();
-    if (!shares?.SECP256K1?.share || !shares?.SECP256K1?.id) throw new Error("Tatum did not return the required signing share.");
+    if (!shares?.SECP256K1?.share || !shares?.SECP256K1?.id || !shares?.ED25519?.share || !shares?.ED25519?.id) throw new Error("Tatum did not return both signing shares.");
 
     // Persist signing material encrypted before confirming it with Tatum.
     await pool.query(
@@ -179,7 +179,7 @@ app.get("/internal/wallets/:userId", requireInternal, async (req, res) => {
 
 app.post("/webhooks/tatum", async (req, res) => {
   if (!pool) return res.status(503).json({ error: "Webhook storage unavailable." });
-  if (!verifyTatumHmac(req.body, req.get("x-payload-hash"))) return res.status(401).json({ error: "Invalid webhook signature." });
+  if (!verifyTatumHmac(req.body?.event?.body || req.body?.data || req.body, req.get("x-payload-hash"))) return res.status(401).json({ error: "Invalid webhook signature." });
   const payload = req.body?.data || req.body;
   const chain = String(payload?.chain || "");
   const txId = String(payload?.txId || payload?.transactionHash || "");
