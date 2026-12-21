@@ -1,156 +1,75 @@
-{% extends 'base_dashboard.html' %}
-
-{% block title %}Crypto Wallets - Offshore FinTech{% endblock %}
-
+{% extends "base_dashboard.html" %}
+{% block title %}Crypto Wallets | Offshore FinTech{% endblock %}
+{% block page_title %}Crypto Wallets{% endblock %}
 {% block content %}
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-900">Cryptocurrency Wallets</h1>
-            <p class="text-gray-500">Manage your digital assets</p>
-        </div>
-        <div class="text-right">
-            <p class="text-sm text-gray-500">Total Portfolio Value</p>
-            <p class="text-3xl font-bold text-green-600">${{ total_value|floatformat:2|default:"0.00" }}</p>
-        </div>
+<div class="mx-auto max-w-6xl space-y-7">
+  <section class="overflow-hidden rounded-3xl bg-slate-950 p-6 text-white shadow-xl sm:p-8">
+    <div class="flex flex-wrap items-start justify-between gap-5">
+      <div>
+        <p class="text-sm font-semibold uppercase tracking-[.18em] text-emerald-300">Digital assets</p>
+        <h2 class="mt-2 text-3xl font-bold sm:text-4xl">Your crypto, clearly organised.</h2>
+        <p class="mt-2 max-w-xl text-sm text-slate-300">View balances, send assets to another verified Offshore customer, and follow every ledger movement.</p>
+      </div>
+      <div class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-right">
+        <p class="text-xs text-slate-400">Tracked assets</p>
+        <p class="mt-1 text-2xl font-bold">BTC <span class="text-slate-500">·</span> USDT</p>
+      </div>
     </div>
+  </section>
 
-    <!-- Wallet Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- USDT Wallet -->
-        <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl p-6 text-white shadow-lg">
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center space-x-3">
-                    <div class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
-                        <span class="text-2xl font-bold">₮</span>
-                    </div>
-                    <div>
-                        <h3 class="font-semibold">Tether USDT</h3>
-                        <p class="text-green-100 text-sm">Stablecoin</p>
-                    </div>
-                </div>
-                <span class="px-3 py-1 bg-white/20 rounded-full text-xs">1:1 USD</span>
-            </div>
-            <div class="space-y-2">
-                <p class="text-4xl font-bold">{{ total_usdt|floatformat:2|default:"0.00" }}</p>
-                <p class="text-green-100">≈ ${{ total_usdt|floatformat:2|default:"0.00" }} USD</p>
-            </div>
-            {% if usdt_wallet %}
-            <div class="mt-4 pt-4 border-t border-white/20">
-                <p class="text-xs text-green-100">Wallet Address</p>
-                <p class="text-sm font-mono truncate">{{ usdt_wallet.wallet_address }}</p>
-            </div>
-            {% else %}
-            <div class="mt-4 pt-4 border-t border-white/20">
-                <form method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="currency" value="USDT">
-                    <button type="submit" class="text-sm text-green-100 underline hover:text-white">Create USDT wallet</button>
-                </form>
-            </div>
-            {% endif %}
-        </div>
+  <div class="grid gap-5 md:grid-cols-2">
+    <a href="{% url 'crypto_asset' 'USDT' %}" class="group rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-600 to-teal-700 p-6 text-white shadow-lg transition hover:-translate-y-1 hover:shadow-xl">
+      <div class="flex items-center justify-between">
+        <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-2xl font-bold">₮</div>
+        <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Open wallet ↗</span>
+      </div>
+      <p class="mt-6 text-sm font-medium text-emerald-100">Tether</p>
+      <h3 class="text-2xl font-bold">USDT</h3>
+      <p class="mt-3 text-3xl font-bold tabular-nums">{{ total_usdt|floatformat:8 }}</p>
+      <p class="mt-1 text-sm text-emerald-100">Available ledger balance</p>
+      <div class="mt-6 flex items-center justify-between border-t border-white/20 pt-4 text-sm">
+        <span>View activity and transfer</span><span class="text-xl transition group-hover:translate-x-1">→</span>
+      </div>
+    </a>
 
-        <!-- BTC Wallet -->
-        <div class="bg-gradient-to-br from-orange-500 to-yellow-500 rounded-2xl p-6 text-white shadow-lg">
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center space-x-3">
-                    <div class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
-                        <span class="text-2xl font-bold">₿</span>
-                    </div>
-                    <div>
-                        <h3 class="font-semibold">Bitcoin BTC</h3>
-                        <p class="text-orange-100 text-sm">Digital Gold</p>
-                    </div>
-                </div>
-                <span class="px-3 py-1 bg-white/20 rounded-full text-xs">${{ btc_price|floatformat:0 }}</span>
-            </div>
-            <div class="space-y-2">
-                <p class="text-4xl font-bold">{{ total_btc|floatformat:8|default:"0.00000000" }}</p>
-                {% with btc_usd=total_btc|default:0 %}
-                <p class="text-orange-100">≈ ${{ btc_usd|floatformat:2 }} USD</p>
-                {% endwith %}
-            </div>
-            {% if btc_wallet %}
-            <div class="mt-4 pt-4 border-t border-white/20">
-                <p class="text-xs text-orange-100">Wallet Address</p>
-                <p class="text-sm font-mono truncate">{{ btc_wallet.wallet_address }}</p>
-            </div>
-            {% else %}
-            <div class="mt-4 pt-4 border-t border-white/20">
-                <form method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="currency" value="BTC">
-                    <button type="submit" class="text-sm text-orange-100 underline hover:text-white">Create BTC wallet</button>
-                </form>
-            </div>
-            {% endif %}
-        </div>
+    <a href="{% url 'crypto_asset' 'BTC' %}" class="group rounded-3xl border border-orange-100 bg-gradient-to-br from-orange-500 to-amber-600 p-6 text-white shadow-lg transition hover:-translate-y-1 hover:shadow-xl">
+      <div class="flex items-center justify-between">
+        <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-2xl font-bold">₿</div>
+        <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Open wallet ↗</span>
+      </div>
+      <p class="mt-6 text-sm font-medium text-orange-100">Bitcoin</p>
+      <h3 class="text-2xl font-bold">BTC</h3>
+      <p class="mt-3 text-3xl font-bold tabular-nums">{{ total_btc|floatformat:8 }}</p>
+      <p class="mt-1 text-sm text-orange-100">Available ledger balance</p>
+      <div class="mt-6 flex items-center justify-between border-t border-white/20 pt-4 text-sm">
+        <span>View activity and transfer</span><span class="text-xl transition group-hover:translate-x-1">→</span>
+      </div>
+    </a>
+  </div>
+
+  <section class="rounded-2xl border border-sky-100 bg-sky-50 p-4 text-sm text-sky-900">
+    <p class="font-semibold">About transfers and wallet addresses</p>
+    <p class="mt-1 text-sky-800">Transfers on this page are internal ledger transfers between active customer accounts. Blockchain deposits and external withdrawals are not enabled: no on-chain wallet address or network connection is configured, so do not send coins to an address shown by this demo ledger.</p>
+  </section>
+
+  <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex items-center justify-between border-b border-slate-100 p-5">
+      <div><h3 class="font-bold text-slate-900">Recent crypto activity</h3><p class="mt-1 text-xs text-slate-500">Latest movements across both assets</p></div>
+      <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Latest 20</span>
     </div>
-
-    <!-- Quick Info -->
-    <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
-        <div class="flex items-start space-x-3">
-            <svg class="w-6 h-6 text-blue-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <div>
-                <h4 class="font-semibold text-blue-900">About Crypto Wallets</h4>
-                <p class="text-blue-700 text-sm mt-1">
-                    Cryptocurrency wallets are managed by our admin team. To deposit or withdraw crypto assets, 
-                    please contact support or use the secure messaging system in the admin panel.
-                </p>
-            </div>
+    <div class="divide-y divide-slate-100">
+      {% for tx in transactions %}
+      <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div class="flex min-w-0 items-center gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {% if tx.amount > 0 %}bg-emerald-50 text-emerald-700{% else %}bg-rose-50 text-rose-700{% endif %}">{% if tx.amount > 0 %}↓{% else %}↑{% endif %}</span>
+          <div class="min-w-0"><p class="font-semibold text-slate-800">{{ tx.get_transaction_type_display }} · {{ tx.wallet.currency }}</p><p class="truncate text-xs text-slate-500">{{ tx.created_at|date:"M j, Y · H:i" }}{% if tx.note %} · {{ tx.note }}{% endif %}</p></div>
         </div>
+        <p class="font-bold tabular-nums {% if tx.amount > 0 %}text-emerald-700{% else %}text-rose-700{% endif %}">{% if tx.amount > 0 %}+{% endif %}{{ tx.amount|floatformat:8 }} {{ tx.wallet.currency }}</p>
+      </div>
+      {% empty %}
+      <div class="p-10 text-center"><p class="font-semibold text-slate-700">No crypto activity yet</p><p class="mt-1 text-sm text-slate-500">Your activity will appear here when a verified deposit is credited or an internal transfer is made.</p></div>
+      {% endfor %}
     </div>
-
-    <!-- Transaction History -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
-        <div class="p-6 border-b border-gray-200">
-            <h2 class="text-lg font-semibold text-gray-900">Transaction History</h2>
-        </div>
-        <div class="divide-y divide-gray-100">
-            {% if transactions %}
-                {% for tx in transactions %}
-                <div class="p-4 hover:bg-gray-50 transition flex items-center justify-between">
-                    <div class="flex items-center space-x-4">
-                        <div class="w-10 h-10 rounded-full flex items-center justify-center {% if tx.amount > 0 %}bg-green-100 text-green-600{% else %}bg-red-100 text-red-600{% endif %}">
-                            {% if tx.amount > 0 %}
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
-                            </svg>
-                            {% else %}
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"></path>
-                            </svg>
-                            {% endif %}
-                        </div>
-                        <div>
-                            <p class="font-medium text-gray-900">{{ tx.get_transaction_type_display }}</p>
-                            <p class="text-sm text-gray-500">{{ tx.created_at|date:"M d, Y H:i" }}</p>
-                        </div>
-                    </div>
-                    <div class="text-right">
-                        <p class="font-semibold {% if tx.amount > 0 %}text-green-600{% else %}text-red-600{% endif %}">
-                            {% if tx.amount > 0 %}+{% endif %}{{ tx.amount|floatformat:8 }} {{ tx.wallet.currency }}
-                        </p>
-                        {% if tx.note %}
-                        <p class="text-xs text-gray-400">{{ tx.note|truncatewords:5 }}</p>
-                        {% endif %}
-                    </div>
-                </div>
-                {% endfor %}
-            {% else %}
-            <div class="p-12 text-center">
-                <svg class="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
-                </svg>
-                <p class="text-gray-500">No crypto transactions yet</p>
-                <p class="text-sm text-gray-400 mt-1">Contact support to add crypto to your wallet</p>
-            </div>
-            {% endif %}
-        </div>
-    </div>
+  </section>
 </div>
 {% endblock %}
