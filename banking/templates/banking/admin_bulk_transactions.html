@@ -1,0 +1,52 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bulk Transactions | Offshore Bank Admin</title>
+<style>
+:root{color-scheme:light}body{font-family:Arial,sans-serif;background:#f3f6fb;color:#172033;margin:0;padding:24px}
+main{max-width:1180px;margin:auto}.panel{background:#fff;border:1px solid #dce3ed;border-radius:14px;padding:22px;margin:18px 0;box-shadow:0 4px 18px #162b4d0a}
+h1{margin:0 0 8px}p{color:#536176;line-height:1.5}.notice{background:#fff7e6;border:1px solid #f0d49b;padding:12px;border-radius:8px}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(130px,1fr));gap:10px;align-items:end;margin:12px 0}
+label{font-size:12px;font-weight:700;display:block;margin-bottom:6px}input,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:7px;background:white}
+button,.link{display:inline-block;background:#123b70;color:white;padding:11px 16px;border:0;border-radius:7px;text-decoration:none;font-weight:700;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5eaf1}th{background:#f7f9fc}
+.messages{padding:0;list-style:none}.messages li{padding:10px;border-radius:7px;background:#eef5ff;margin:6px 0}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tablewrap{overflow:auto}}
+</style>
+</head>
+<body><main>
+<a class="link" href="/admin/">← Admin dashboard</a>
+<h1>Bulk Transactions</h1>
+<p>Enter documented manual ledger transactions for customer accounts.</p>
+<div class="notice"><strong>Posting rules:</strong> Each row requires a genuine payment or settlement reference. New entries receive the actual posting timestamp; the date filters below only search existing records. Debits are checked against available funds. Every entry records the admin identity.</div>
+{% if messages %}<ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+<section class="panel">
+<h2>Post transaction batch</h2>
+<form method="post">{% csrf_token %}
+{% for row in "12345" %}
+<div class="grid">
+<div><label>Customer account</label><select name="account_id[]" required><option value="">Select account</option>{% for account in accounts %}<option value="{{ account.id }}">{{ account.user.email }} · {{ account.name }} ({{ account.masked_number }})</option>{% endfor %}</select></div>
+<div><label>Direction</label><select name="direction[]" required><option value="debit">Debit</option><option value="credit">Credit</option></select></div>
+<div><label>Amount</label><input name="amount[]" type="number" min="0.01" step="0.01" placeholder="0.00" required></div>
+<div><label>Category</label><select name="category[]" required>{% for value,label in categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+<div><label>Description</label><input name="description[]" maxlength="200" placeholder="Store purchase, subscription…" required></div>
+<div><label>Payment reference</label><input name="reference[]" maxlength="100" placeholder="Settlement reference" required></div>
+</div>
+{% endfor %}
+<button type="submit">Review and post batch</button>
+</form>
+</section>
+<section class="panel">
+<h2>Transaction date search</h2>
+<form method="get" class="grid">
+<div><label>From date</label><input type="date" name="start_date" value="{{ start_date }}"></div>
+<div><label>To date</label><input type="date" name="end_date" value="{{ end_date }}"></div>
+<div><button type="submit">Filter records</button></div>
+</form>
+<div class="tablewrap"><table><thead><tr><th>Date posted</th><th>Customer</th><th>Account</th><th>Description</th><th>Category</th><th>Amount</th></tr></thead><tbody>
+{% for tx in transactions %}<tr><td>{{ tx.date|date:"Y-m-d H:i" }}</td><td>{{ tx.account.user.email }}</td><td>{{ tx.account.masked_number }}</td><td>{{ tx.name }}</td><td>{{ tx.get_category_display }}</td><td>{{ tx.account.currency }} {{ tx.amount|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="6">No transactions found for this date range.</td></tr>{% endfor %}
+</tbody></table></div>
+</section>
+</main></body></html>
