@@ -56,7 +56,7 @@ services:
       - key: EMAIL_BACKEND
         value: "django.core.mail.backends.smtp.EmailBackend"
       - key: EMAIL_HOST
-        value: "mail.spacemail.com"
+        value: "smtp.fastmail.com"
       - key: EMAIL_PORT
         value: "465"
       - key: EMAIL_USE_TLS
@@ -64,11 +64,11 @@ services:
       - key: EMAIL_USE_SSL
         value: "True"
       - key: EMAIL_HOST_USER
-        value: "admin@offshorebank.us"
+        value: "support@offshorebank.us"
       - key: EMAIL_HOST_PASSWORD
         sync: false
       - key: DEFAULT_FROM_EMAIL
-        value: "Offshore Bank <admin@offshorebank.us>"
+        value: "Offshore Bank <support@offshorebank.us>"
       - key: ADMIN_EMAIL
         value: "admin@offshorebank.us"
       - key: SITE_URL
