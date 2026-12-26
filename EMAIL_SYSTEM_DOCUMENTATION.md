@@ -2,8 +2,8 @@
 
 ## Official mailbox
 - **Only company sender and internal notification recipient:** support@offshorebank.us
-- **SMTP provider:** Titan Mail
-- **SMTP host/port:** smtp.titan.email / 587 (STARTTLS)
+- **SMTP provider:** Fastmail
+- **SMTP host/port:** smtp.fastmail.com / 587 (STARTTLS)
 
 All verification, OTP, account notification, deposit, KYC, withdrawal, loan, and support-ticket emails sent to users use the single support sender address. Internal alerts and website contact messages are sent to support@offshorebank.us. The recipient can reply to contact-form messages directly to the user's reply address.
 
@@ -11,11 +11,11 @@ The administrator's account sign-in identity is separate from company email rout
 
 ## Render environment variables
 Configure the Render service environment:
-- EMAIL_HOST=smtp.Titan Mail.com
-- EMAIL_PORT=587
-- EMAIL_USE_TLS=True
-- EMAIL_HOST_USER=support@offshorebank.us
-- EMAIL_HOST_PASSWORD=Titan Mail mailbox password (secret; never put in Git)
+- EMAIL_HOST=smtp.Fastmail.com
+- EMAIL_PORT=465
+- EMAIL_USE_TLS=False
+- EMAIL_HOST_USER=<primary Fastmail login username; may differ from support@ alias>
+- EMAIL_HOST_PASSWORD=Fastmail mailbox password (secret; never put in Git)
 - EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
 - SITE_URL=https://offshorebank.us
 
