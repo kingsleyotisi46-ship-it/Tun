@@ -32,7 +32,7 @@ def get_email_base_html(content, title="Offshore Bank"):
             <tr><td style="padding:18px 24px;background:#f9fafb;border-top:1px solid #e5e7eb;text-align:center;font-size:12px;line-height:1.6;color:#6b7280;">
               <strong>Offshore Bank</strong><br>
               <a href="{site_url}" style="color:#166534;">Visit our website</a> ·
-              <a href="mailto:admin@offshorebank.us" style="color:#166534;">Contact support</a><br>
+              <a href="mailto:support@offshorebank.us" style="color:#166534;">Contact support</a><br>
               If you did not request this email, you can ignore it.
             </td></tr>
           </table>
@@ -95,7 +95,7 @@ def send_login_otp_email(user, otp_code, ip_address):
         "It expires in 10 minutes. Enter it on the login page. "
         "Support staff will never ask you to share this code.\n\n"
         "If you did not attempt to sign in, ignore this email and contact "
-        "admin@offshorebank.us if you are concerned.\n\n"
+        "support@offshorebank.us if you are concerned.\n\n"
         "Offshore Bank\n"
         "https://offshorebank.us"
     )
@@ -459,11 +459,11 @@ View Ticket: {ticket_url}
 
 def send_admin_password_setup_code(email_address, otp_code):
     """Send the admin setup code to the support mailbox, for the designated admin only."""
-    if (email_address or "").strip().lower() != "admin@offshorebank.us":
+    if (email_address or "").strip().lower() != settings.ADMIN_EMAIL.lower():
         logger.warning("Blocked admin password code delivery for an unexpected admin identity.")
         return False
 
-    recipient = "admin@offshorebank.us"
+    recipient = settings.ADMIN_EMAIL
     plain_message = (
         "Offshore Bank administrator password setup\\n\\n"
         f"Your six-digit verification code is: {otp_code}\\n\\n"
