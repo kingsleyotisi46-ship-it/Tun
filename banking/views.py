@@ -278,8 +278,10 @@ def login_view(request):
                 password=form.cleaned_data["password"],
             )
             if user:
+                logger.info("Customer login credentials accepted; user_id=%s", user.pk)
                 # Check email verification
                 if not user.email_verified:
+                    logger.warning("Customer login blocked because email is unverified; user_id=%s", user.pk)
                     messages.warning(request, "⚠️ Please verify your email before logging in.")
                     return render(request, "banking/login.html", {"form": form})
 
@@ -346,7 +348,10 @@ def login_view(request):
                 messages.info(request, f"A verification code is ready for {locked_user.email}. If you just requested one, use the most recent email.")
                 return redirect("login_verify_otp")
             else:
+                logger.warning("Customer login authentication rejected; form_valid=true")
                 form.add_error(None, "Invalid email or password.")
+        else:
+            logger.warning("Customer login form validation failed; fields=%s", sorted(form.errors.keys()))
     else:
         form = LoginForm()
     return render(request, "banking/login.html", {"form": form})
