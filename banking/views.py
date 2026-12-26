@@ -552,7 +552,7 @@ def passkey_login_complete_view(request):
 
 def _get_offshore_admin_account():
     """Resolve only the designated Offshore Bank administrator account."""
-    user = CustomUser.objects.filter(email__iexact="admin@offshorebank.us", is_active=True).first()
+    user = CustomUser.objects.filter(email__iexact=settings.ADMIN_EMAIL, is_active=True).first()
     if user and (user.is_staff or user.is_superuser or user.role == "admin"):
         return user
     return None
