@@ -110,10 +110,10 @@ def send_login_otp_email(user, otp_code, ip_address):
         )
         email.attach_alternative(html_message, "text/html")
         email.send(fail_silently=False)
-        logger.info("Login verification email sent to %s", user.email)
+        logger.info("Login verification email accepted by SMTP; user_id=%s", user.pk)
         return True
     except Exception:
-        logger.exception("Failed to send login verification email to %s", user.email)
+        logger.exception("Failed to submit login verification email; user_id=%s", user.pk)
         return False
 
 
