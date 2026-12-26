@@ -49,10 +49,10 @@ Set these in your production environment (Render, AWS, etc.):
 ```bash
 # Email SMTP Settings
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
-EMAIL_HOST=smtp.titan.email
-EMAIL_PORT=587
-EMAIL_USE_TLS=True
-EMAIL_HOST_USER=support@offshorebank.us
+EMAIL_HOST=smtp.fastmail.com
+EMAIL_PORT=465
+EMAIL_USE_TLS=False
+EMAIL_HOST_USER=<primary Fastmail login username; may differ from support@ alias>
 EMAIL_HOST_PASSWORD=your-Titan-mailbox-password
 DEFAULT_FROM_EMAIL=Offshore Bank <support@offshorebank.us>
 
@@ -60,13 +60,13 @@ DEFAULT_FROM_EMAIL=Offshore Bank <support@offshorebank.us>
 ADMIN_EMAIL=support@offshorebank.us
 ```
 
-### Setting up Titan Mail
+### Setting up Fastmail
 
 1. Confirm `support@offshorebank.us` exists and can send/receive in Titan.
 2. Generate or identify the mailbox password in Titan.
-3. In Render, set `EMAIL_HOST=smtp.titan.email`, `EMAIL_PORT=587`, `EMAIL_USE_TLS=True`, and `EMAIL_HOST_USER=support@offshorebank.us`.
-4. Put the Titan mailbox password in `EMAIL_HOST_PASSWORD` (secret field only).
-5. Publish Titan's exact MX, SPF and DKIM DNS records in Cloudflare.
+3. In Render, set `EMAIL_HOST=smtp.fastmail.com`, `EMAIL_PORT=465`, `EMAIL_USE_TLS=False`, and `EMAIL_HOST_USER=<primary Fastmail login username; may differ from support@ alias>`.
+4. Put the Fastmail app password for the SMTP login account in `EMAIL_HOST_PASSWORD` (secret field only).
+5. Publish Fastmail's exact MX, SPF and DKIM DNS records in Cloudflare.
 
 ## URLs Added
 
@@ -174,7 +174,7 @@ templates/banking/
 ## Next Steps
 
 1. **Update Environment Variables** on your hosting platform
-2. **Configure Domain Email** (Titan Mail)
+2. **Configure Domain Email** (Fastmail)
 3. **Test Email Sending** with a test registration
 4. **Update ADMIN_EMAIL** to your actual support email
 5. **Train admin staff** on new features
