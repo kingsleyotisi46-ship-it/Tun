@@ -179,11 +179,11 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = True
 
 # One official mailbox for every website-generated email.
-OFFICIAL_EMAIL = "admin@offshorebank.us"
+OFFICIAL_EMAIL = os.environ.get("ADMIN_EMAIL", "support@offshorebank.us")
 SUPPORT_EMAIL = OFFICIAL_EMAIL
 ADMIN_EMAIL = OFFICIAL_EMAIL
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "mail.spacemail.com")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.fastmail.com")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 465))
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "False").lower() == "true"
 EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "True").lower() == "true"
