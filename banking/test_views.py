@@ -131,7 +131,7 @@ class TestAuthenticationViews:
         assert response.status_code in [200, 302]
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-    def test_repeated_login_post_within_cooldown_sends_only_one_otp_email(self, client, user, mailoutbox):
+    def test_repeated_login_post_within_cooldown_resends_same_otp_email(self, client, user, mailoutbox):
         user.email_verified = True
         user.save(update_fields=["email_verified"])
 
