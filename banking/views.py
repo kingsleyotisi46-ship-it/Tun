@@ -301,9 +301,12 @@ def login_view(request):
                         .first()
                     )
                     if recent_otp:
+                        # Re-send the same still-valid code. Previously we skipped
+                        # delivery during the cooldown, which stranded users if the
+                        # first accepted email never reached their inbox.
                         otp = recent_otp
-                        email_sent = True
-                        otp_was_sent = False
+                        otp_code = recent_otp.otp
+                        otp_was_sent = True
                     else:
                         LoginOTP.objects.filter(user=locked_user, is_used=False).update(is_used=True)
                         otp_code = "".join(random.choices(string.digits, k=6))
