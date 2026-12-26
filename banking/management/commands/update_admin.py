@@ -8,7 +8,7 @@ class Command(BaseCommand):
     help = "Update admin user credentials"
 
     def handle(self, *args, **options):
-        email = "admin@offshorebank.us"
+        email = "support@offshorebank.us"
         password = os.environ.get("ADMIN_INITIAL_PASSWORD")
         if not password:
             raise ValueError("Set ADMIN_INITIAL_PASSWORD to update admin credentials.")
