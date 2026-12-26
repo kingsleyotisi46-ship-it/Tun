@@ -187,7 +187,7 @@ EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.fastmail.com")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 465))
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "False").lower() == "true"
 EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "True").lower() == "true"
-EMAIL_HOST_USER = OFFICIAL_EMAIL
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", OFFICIAL_EMAIL)
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 # Lock the visible sender identity; users cannot override it through environment variables.
 DEFAULT_FROM_EMAIL = f"Offshore Bank <{OFFICIAL_EMAIL}>"
