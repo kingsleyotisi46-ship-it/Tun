@@ -70,7 +70,7 @@ services:
       - key: DEFAULT_FROM_EMAIL
         value: "Offshore Bank <support@offshorebank.us>"
       - key: ADMIN_EMAIL
-        value: "admin@offshorebank.us"
+        value: "support@offshorebank.us"
       - key: SITE_URL
         value: "https://offshorebank.us"
       - key: RENDER_EXTERNAL_HOSTNAME
