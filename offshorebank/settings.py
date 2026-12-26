@@ -203,7 +203,7 @@ if not DEBUG:
     if EMAIL_USE_SSL and EMAIL_USE_TLS:
         raise ImproperlyConfigured("Use either SMTP SSL or STARTTLS, not both.")
     if not EMAIL_USE_SSL:
-        raise ImproperlyConfigured("Production SpaceMail SMTP must use SSL on port 465.")
+        raise ImproperlyConfigured("Production Fastmail SMTP must use SSL on port 465.")
 
 # Additional Security Settings
 SESSION_COOKIE_HTTPONLY = True
