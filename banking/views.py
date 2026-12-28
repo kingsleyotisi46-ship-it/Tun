@@ -574,17 +574,18 @@ def passkey_login_complete_view(request):
     request.session.pop("webauthn_login_user_id", None)
     request.session.pop("webauthn_login_challenge_expires_at", None)
 
-    login(request, user, backend="banking.authentication.EmailBackend")
-    device, browser = _get_user_agent_info(request)
-    LoginActivity.objects.create(
-        user=user,
-        ip_address=_get_client_ip(request),
-        device=device,
-        browser=browser,
-        location="Passkey Verified",
-        status="success",
-    )
-    return JsonResponse({"success": True, "redirect_url": reverse("dashboard")})
+    # Passkeys do not replace the mandatory authenticator factor.
+    if not user.totp_enabled:
+        request.session["totp_enroll_user_id"] = user.pk
+        request.session["totp_enroll_secret"] = generate_secret()
+        request.session["totp_enroll_expires_at"] = (timezone.now() + timedelta(minutes=10)).timestamp()
+        return JsonResponse({"success": True, "redirect_url": reverse("login_authenticator_setup")})
+
+    request.session["login_otp_user_id"] = user.pk
+    request.session["login_otp_id"] = None
+    request.session["login_otp_mode"] = "totp"
+    request.session["login_otp_expires_at"] = (timezone.now() + timedelta(minutes=5)).timestamp()
+    return JsonResponse({"success": True, "redirect_url": reverse("login_verify_otp")})
 
 
 
