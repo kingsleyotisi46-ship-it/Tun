@@ -16,7 +16,7 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="confirm">
         <label class="block text-sm font-medium text-gray-700">Enter the six-digit code shown in your app</label>
-        <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required class="w-full border rounded-xl px-4 py-3 text-center text-2xl tracking-widest">
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}|[A-Fa-f0-9]{10}" maxlength="10" required class="w-full border rounded-xl px-4 py-3 text-center text-2xl tracking-widest">
         <button class="w-full rounded-xl bg-blue-700 text-white py-3 font-semibold">Confirm and enable authenticator</button>
       </form>
     {% elif request.user.totp_enabled %}
@@ -24,7 +24,7 @@
       <form method="post" class="space-y-3">
         {% csrf_token %}
         <input type="hidden" name="action" value="disable">
-        <label class="block text-sm font-medium text-gray-700">Current authenticator code</label>
+        <label class="block text-sm font-medium text-gray-700">Current authenticator code or one-time recovery code</label>
         <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required class="w-full border rounded-xl px-4 py-3 text-center text-2xl tracking-widest">
         <button class="rounded-xl border border-red-300 text-red-700 px-5 py-3 font-semibold">Disable authenticator</button>
       </form>
