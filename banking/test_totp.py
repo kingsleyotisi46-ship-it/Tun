@@ -1,6 +1,7 @@
 import time
 
 from django.contrib.auth.hashers import make_password
+from django.core.cache import cache
 from django.test import Client, TestCase, SimpleTestCase, override_settings
 from django.urls import reverse
 
@@ -40,8 +41,10 @@ class TOTPUtilityTests(SimpleTestCase):
         self.assertIn("issuer=Offshore%20Bank", uri)
 
 
+@override_settings(STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}})
 class TOTPLoginFlowTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.email = "totp-customer@example.test"
         self.user = CustomUser.objects.create_user(
             username=self.email,
