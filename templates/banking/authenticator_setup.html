@@ -1,0 +1,49 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Authenticator Setup - Offshore Bank{% endblock %}
+{% block page_title %}Authenticator App{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto space-y-6">
+  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
+    <h2 class="text-xl font-bold text-gray-900">Set up an authenticator app</h2>
+    <p class="text-sm text-gray-600">Use Google Authenticator, Microsoft Authenticator, 1Password, or another app that supports time-based one-time passwords (TOTP).</p>
+    {% if setup_qr %}
+      <div class="text-center space-y-3">
+        <img src="{{ setup_qr }}" alt="Authenticator setup QR code" class="mx-auto w-48 h-48 border rounded-xl p-2">
+        <p class="text-sm text-gray-600">Scan this QR code, or enter the setup key manually:</p>
+        <code class="inline-block bg-gray-100 rounded-lg px-4 py-3 font-mono tracking-widest select-all">{{ setup_secret }}</code>
+      </div>
+      <form method="post" class="space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="confirm">
+        <label class="block text-sm font-medium text-gray-700">Enter the six-digit code shown in your app</label>
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required class="w-full border rounded-xl px-4 py-3 text-center text-2xl tracking-widest">
+        <button class="w-full rounded-xl bg-blue-700 text-white py-3 font-semibold">Confirm and enable authenticator</button>
+      </form>
+    {% elif request.user.totp_enabled %}
+      <p class="text-green-700 font-semibold">Authenticator app is enabled on this account.</p>
+      <form method="post" class="space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="disable">
+        <label class="block text-sm font-medium text-gray-700">Current authenticator code</label>
+        <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required class="w-full border rounded-xl px-4 py-3 text-center text-2xl tracking-widest">
+        <button class="rounded-xl border border-red-300 text-red-700 px-5 py-3 font-semibold">Disable authenticator</button>
+      </form>
+    {% else %}
+      <form method="post" class="space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="start">
+        <label class="block text-sm font-medium text-gray-700">Confirm your account password</label>
+        <input type="password" name="password" autocomplete="current-password" required class="w-full border rounded-xl px-4 py-3">
+        <button class="w-full rounded-xl bg-blue-700 text-white py-3 font-semibold">Generate setup QR code</button>
+      </form>
+    {% endif %}
+  </div>
+  {% if recovery_codes %}
+  <div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 space-y-3">
+    <h3 class="font-bold text-amber-900">Save your recovery codes now</h3>
+    <p class="text-sm text-amber-800">Each code works once if you lose access to your authenticator. Store these somewhere private. They will not be shown again.</p>
+    <div class="grid grid-cols-2 gap-2 font-mono text-sm">{% for code in recovery_codes %}<div class="bg-white rounded-lg p-2">{{ code }}</div>{% endfor %}</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
