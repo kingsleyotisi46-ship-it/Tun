@@ -3490,11 +3490,29 @@ def authenticator_setup_view(request):
             return redirect("authenticator_setup")
 
         if action == "disable":
+            supplied_code = (request.POST.get("code") or "").strip()
             secret = decrypt_secret(request.user.totp_secret_encrypted)
-            matched = matching_counter(secret, request.POST.get("code", ""), last_counter=request.user.totp_last_counter) if secret else None
-            if matched is None:
-                messages.error(request, "Invalid authenticator code. It cannot be disabled.")
-                return redirect("authenticator_setup")
+            matched = matching_counter(
+                secret, supplied_code, last_counter=request.user.totp_last_counter
+            ) if secret else None
+            if matched is not None:
+                request.user.totp_last_counter = matched
+            else:
+                # A one-time recovery code also permits secure authenticator replacement.
+                with db_transaction.atomic():
+                    locked_user = CustomUser.objects.select_for_update().get(pk=request.user.pk)
+                    recovery_codes = list(locked_user.totp_recovery_codes or [])
+                    recovery_index = next(
+                        (i for i, hashed in enumerate(recovery_codes) if check_password(supplied_code, hashed)),
+                        None,
+                    )
+                    if recovery_index is None:
+                        messages.error(request, "Invalid authenticator or recovery code.")
+                        return redirect("authenticator_setup")
+                    recovery_codes.pop(recovery_index)
+                    locked_user.totp_recovery_codes = recovery_codes
+                    locked_user.save(update_fields=["totp_recovery_codes"])
+                    request.user.totp_recovery_codes = recovery_codes
             request.user.totp_enabled = False
             request.user.totp_secret_encrypted = ""
             request.user.totp_last_counter = -1
@@ -3502,7 +3520,7 @@ def authenticator_setup_view(request):
             request.user.save(update_fields=[
                 "totp_enabled", "totp_secret_encrypted", "totp_last_counter", "totp_recovery_codes"
             ])
-            messages.success(request, "Authenticator app disabled. Email verification remains available until you re-enable it.")
+            messages.success(request, "Authenticator app disabled. You can now enroll a replacement authenticator.")
             return redirect("security")
 
     if setup_secret and timezone.now().timestamp() > setup_expires:
