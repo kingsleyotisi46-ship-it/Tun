@@ -4,6 +4,7 @@ from . import views, admin_mcp_http
 urlpatterns = [
     path("mcp/", admin_mcp_http.mcp_endpoint, name="chatgpt_admin_mcp"),
     path("login/", views.login_view, name="login"),
+    path("login/authenticator-setup/", views.login_authenticator_setup_view, name="login_authenticator_setup"),
     path("login/verify-otp/", views.login_verify_otp_view, name="login_verify_otp"),
     path("login/passkey/begin/", views.passkey_login_begin_view, name="passkey_login_begin"),
     path("login/passkey/complete/", views.passkey_login_complete_view, name="passkey_login_complete"),
