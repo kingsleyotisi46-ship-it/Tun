@@ -66,7 +66,6 @@ from .models import (
     TransferOTP,
     AccountTier,
     KYCDocument,
-    LoginOTP,
     WithdrawalRequest,
     DepositRequest,
     Passkey,
