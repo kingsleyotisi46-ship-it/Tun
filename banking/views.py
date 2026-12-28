@@ -1425,72 +1425,11 @@ def transfer_passkey_assertion_begin_view(request):
 
 @json_auth_required
 def transfer_passkey_assertion_complete_view(request):
-    """Verify a passkey assertion and complete the pending transfer."""
-    if request.method != "POST":
-        return JsonResponse({"success": False, "error": "Method not allowed."}, status=405)
-
-    otp_id = request.session.get("pending_otp_id")
-    challenge = request.session.get("webauthn_assertion_challenge")
-    expires_at = request.session.get("webauthn_assertion_challenge_expires_at", 0)
-    challenge_otp_id = request.session.get("webauthn_assertion_otp_id")
-    request.session.pop("webauthn_assertion_challenge", None)
-    request.session.pop("webauthn_assertion_challenge_expires_at", None)
-    request.session.pop("webauthn_assertion_otp_id", None)
-    if not otp_id or not challenge or str(challenge_otp_id) != str(otp_id) or timezone.now().timestamp() > expires_at:
-        return JsonResponse({"success": False, "error": "Transfer verification challenge expired. Start verification again."}, status=400)
-
-    payload = _load_json_body(request)
-    if not isinstance(payload, dict):
-        return JsonResponse({"success": False, "error": "Invalid request payload."}, status=400)
-
-    try:
-        otp_record = TransferOTP.objects.get(id=otp_id, user=request.user, is_used=False)
-    except TransferOTP.DoesNotExist:
-        return JsonResponse({"success": False, "error": "Transfer verification record not found."}, status=400)
-
-    credential_id = payload.get("id")
-    if not credential_id:
-        return JsonResponse({"success": False, "error": "No credential identifier supplied."}, status=400)
-
-    if not isinstance(credential_id, str) or not credential_id:
-        return JsonResponse({"success": False, "error": "No credential identifier supplied."}, status=400)
-    try:
-        credential_id_bytes = credential_id.encode("ascii")
-    except UnicodeEncodeError:
-        return JsonResponse({"success": False, "error": "Invalid credential identifier."}, status=400)
-    passkey = Passkey.objects.filter(
-        user=request.user,
-        credential_id=credential_id_bytes,
-    ).first()
-    if not passkey:
-        return JsonResponse({"success": False, "error": "That passkey is not registered to this account."}, status=400)
-
-    try:
-        verified = verify_authentication_response(
-            credential=payload,
-            expected_challenge=base64url_to_bytes(challenge),
-            expected_rp_id=_webauthn_rp_id(request),
-            expected_origin=_webauthn_expected_origins(request),
-            credential_public_key=_decode_passkey_value(passkey.public_key),
-            credential_current_sign_count=passkey.sign_count,
-            require_user_verification=True,
-        )
-    except (ValueError, TypeError, KeyError) as exc:
-        logger.warning("Passkey assertion failed for user %s: %s", request.user.email, exc)
-        return JsonResponse({"success": False, "error": "Passkey verification failed. Please try again."}, status=400)
-    except Exception:
-        logger.exception("Unexpected passkey assertion error for user %s", request.user.email)
-        return JsonResponse({"success": False, "error": "Passkey verification could not be completed. Please try again."}, status=400)
-
-    passkey.sign_count = verified.new_sign_count
-    passkey.last_used_at = timezone.now()
-    passkey.save(update_fields=["sign_count", "last_used_at"])
-    request.session.pop("webauthn_assertion_challenge", None)
-
-    if not _execute_verified_transfer(request, otp_record, "Passkey"):
-        return JsonResponse({"success": False, "error": "Transfer could not be completed."}, status=400)
-
-    return JsonResponse({"success": True, "redirect_url": reverse("transfer_success")})
+    """Passkey-only transfer approval is disabled; transfers require TOTP."""
+    return JsonResponse({
+        "success": False,
+        "error": "Approve this transfer with the six-digit code from your authenticator app.",
+    }, status=403)
 
 
 @login_required
