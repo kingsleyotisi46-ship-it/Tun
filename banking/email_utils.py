@@ -82,41 +82,6 @@ Offshore FinTech Team
         return False
 
 
-def send_login_otp_email(user, otp_code, ip_address):
-    """Send one multipart email with one code in each alternative representation."""
-    context = {"user": user, "otp_code": otp_code}
-    content = render_to_string("emails/login_otp_email.html", context)
-    html_message = get_email_base_html(content, "Your login verification code")
-
-    plain_message = (
-        "Offshore Bank login verification\n\n"
-        f"Hello {user.get_full_name() or user.email},\n\n"
-        f"Your one-time login code is: {otp_code}\n\n"
-        "It expires in 10 minutes. Enter it on the login page. "
-        "Support staff will never ask you to share this code.\n\n"
-        "If you did not attempt to sign in, ignore this email and contact "
-        "support@offshorebank.us if you are concerned.\n\n"
-        "Offshore Bank\n"
-        "https://offshorebank.us"
-    )
-
-    try:
-        email = EmailMultiAlternatives(
-            subject="Offshore Bank login verification code",
-            body=plain_message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[user.email],
-            reply_to=[settings.ADMIN_EMAIL],
-        )
-        email.attach_alternative(html_message, "text/html")
-        email.send(fail_silently=False)
-        logger.info("Login verification email accepted by SMTP; user_id=%s", user.pk)
-        return True
-    except Exception:
-        logger.exception("Failed to submit login verification email; user_id=%s", user.pk)
-        return False
-
-
 def send_user_notification(user, subject, template_name, context, plain_message):
     """Send a branded HTML and plain-text notification to a user."""
     content = render_to_string(template_name, context)
