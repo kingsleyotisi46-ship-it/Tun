@@ -16,6 +16,7 @@ class RateLimitMiddleware:
         # Rate limits: (requests, window_seconds)
         self.rate_limits = {
             '/login/': (5, 300),  # 5 credential submissions per 5 minutes
+            '/login/authenticator-setup/': (5, 300),  # Limit enrollment code guesses
             '/login/verify-otp/': (5, 300),  # Limit authenticator and recovery-code guesses
             '/dashboard/security/authenticator/': (5, 300),  # Limit enrollment/disable attempts
             '/dashboard/transfer/verify-otp/': (5, 300),  # Limit transfer approval guesses
