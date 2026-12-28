@@ -356,6 +356,7 @@ def login_authenticator_setup_view(request):
             request.session.pop("totp_enroll_user_id", None)
             request.session.pop("totp_enroll_secret", None)
             request.session.pop("totp_enroll_expires_at", None)
+            request.session.pop("totp_enroll_admin", None)
             request.session["totp_recovery_codes_once"] = recovery_codes
             login(request, user, backend="banking.authentication.EmailBackend")
             device, browser = _get_user_agent_info(request)
