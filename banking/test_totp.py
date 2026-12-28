@@ -1,6 +1,17 @@
-from django.test import SimpleTestCase, override_settings
+import time
 
-from .totp import decrypt_secret, encrypt_secret, matching_counter, provisioning_uri
+from django.contrib.auth.hashers import make_password
+from django.test import Client, TestCase, SimpleTestCase, override_settings
+from django.urls import reverse
+
+from .models import CustomUser
+from .totp import (
+    _code_for_counter,
+    decrypt_secret,
+    encrypt_secret,
+    matching_counter,
+    provisioning_uri,
+)
 
 
 class TOTPUtilityTests(SimpleTestCase):
@@ -27,3 +38,46 @@ class TOTPUtilityTests(SimpleTestCase):
         self.assertTrue(uri.startswith("otpauth://totp/"))
         self.assertIn("secret=" + self.SECRET, uri)
         self.assertIn("issuer=Offshore%20Bank", uri)
+
+
+class TOTPLoginFlowTests(TestCase):
+    def setUp(self):
+        self.email = "totp-customer@example.test"
+        self.user = CustomUser.objects.create_user(
+            username=self.email,
+            email=self.email,
+            password="Strong-test-password-123!",
+            email_verified=True,
+        )
+        self.secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        self.user.totp_enabled = True
+        self.user.totp_secret_encrypted = encrypt_secret(self.secret)
+        self.user.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
+        self.client = Client()
+
+    def _start_login(self):
+        response = self.client.post(
+            reverse("login"),
+            {"email": self.email, "password": "Strong-test-password-123!"},
+        )
+        self.assertRedirects(response, reverse("login_verify_otp"))
+
+    def test_login_uses_authenticator_without_sending_email_otp(self):
+        self._start_login()
+        counter = int(time.time() // 30)
+        code = _code_for_counter(self.secret, counter)
+        response = self.client.post(reverse("login_verify_otp"), {"otp": code})
+        self.assertRedirects(response, reverse("dashboard"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.totp_last_counter, counter)
+
+    def test_recovery_code_is_consumed_once(self):
+        self.user.totp_recovery_codes = [make_password("A1B2C3D4E5")]
+        self.user.save(update_fields=["totp_recovery_codes"])
+        self._start_login()
+        response = self.client.post(
+            reverse("login_verify_otp"), {"otp": "A1B2C3D4E5"}
+        )
+        self.assertRedirects(response, reverse("dashboard"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.totp_recovery_codes, [])
