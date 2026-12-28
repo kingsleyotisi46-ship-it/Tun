@@ -370,7 +370,7 @@ def login_view(request):
 
 
 def login_verify_otp_view(request):
-    """Verify login OTP."""
+    """Verify an authenticator code or transitional email OTP."""
     user_id = request.session.get("login_otp_user_id")
     otp_id = request.session.get("login_otp_id")
     otp_mode = request.session.get("login_otp_mode", "email")
@@ -390,6 +390,7 @@ def login_verify_otp_view(request):
         request.session.pop("login_otp_user_id", None)
         request.session.pop("login_otp_id", None)
         request.session.pop("login_otp_mode", None)
+        request.session.pop("login_otp_admin", None)
         messages.error(request, "Authenticator verification is no longer available. Please sign in again.")
         return redirect("login")
 
@@ -411,14 +412,21 @@ def login_verify_otp_view(request):
                     else:
                         matched = None
             if matched is None:
-                recovery_codes = list(user.totp_recovery_codes or [])
-                recovery_index = next((i for i, hashed in enumerate(recovery_codes) if check_password(otp_input, hashed)), None)
+                with db_transaction.atomic():
+                    locked_user = CustomUser.objects.select_for_update().get(pk=user.pk)
+                    recovery_codes = list(locked_user.totp_recovery_codes or [])
+                    recovery_index = next(
+                        (i for i, hashed in enumerate(recovery_codes) if check_password(otp_input, hashed)),
+                        None,
+                    )
+                    if recovery_index is not None:
+                        recovery_codes.pop(recovery_index)
+                        locked_user.totp_recovery_codes = recovery_codes
+                        locked_user.save(update_fields=["totp_recovery_codes"])
+                        user = locked_user
                 if recovery_index is None:
                     messages.error(request, "Invalid or already-used authenticator code.")
                     return render(request, "banking/login_otp.html", {"email": user.email, "totp_required": True})
-                recovery_codes.pop(recovery_index)
-                user.totp_recovery_codes = recovery_codes
-                user.save(update_fields=["totp_recovery_codes"])
             request.session.pop("login_otp_user_id", None)
             request.session.pop("login_otp_id", None)
             request.session.pop("login_otp_mode", None)
