@@ -266,7 +266,7 @@ def _find_internal_recipient(account_number, exclude_user=None):
 
 
 def login_view(request):
-    """Login with email OTP verification."""
+    """Login with TOTP for enrolled users and email OTP during migration."""
     if request.user.is_authenticated:
         return redirect("dashboard")
 
@@ -288,11 +288,13 @@ def login_view(request):
 
                 # Enrolled customers use an authenticator app instead of email OTP.
                 if user.totp_enabled:
+                    request.session.pop("login_otp_admin", None)
                     request.session["login_otp_user_id"] = user.id
                     request.session["login_otp_id"] = None
                     request.session["login_otp_mode"] = "totp"
                     return redirect("login_verify_otp")
 
+                request.session.pop("login_otp_admin", None)
                 request.session.pop("login_otp_mode", None)
 
                 # Serialize OTP issuance by locking the user row. Repeated form
@@ -3382,7 +3384,6 @@ def verify_transfer_otp_view(request):
                     return redirect("transfer")
                 request.session.pop("transfer_use_totp", None)
                 request.session.pop("transfer_use_email_otp", None)
-                request.session.pop("transfer_use_totp", None)
                 request.session.pop("webauthn_assertion_challenge", None)
                 return redirect("transfer_success")
 
