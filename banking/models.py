@@ -25,6 +25,11 @@ class CustomUser(AbstractUser):
     is_blocked = models.BooleanField(default=False)
     is_verified = models.BooleanField(default=False)
     email_verified = models.BooleanField(default=False)
+    # TOTP secret is encrypted at rest; recovery codes are stored as password hashes.
+    totp_secret_encrypted = models.TextField(blank=True, default="")
+    totp_enabled = models.BooleanField(default=False)
+    totp_last_counter = models.BigIntegerField(default=-1)
+    totp_recovery_codes = models.JSONField(default=list, blank=True)
     kyc_status = models.CharField(max_length=20, choices=KYC_STATUS_CHOICES, default="not_started")
     kyc_submitted_at = models.DateTimeField(null=True, blank=True)
     kyc_verified_at = models.DateTimeField(null=True, blank=True)
