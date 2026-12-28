@@ -695,11 +695,16 @@ def admin_login_view(request):
                 if not (user.is_staff or user.is_superuser or user.role == "admin"):
                     form.add_error(None, "Access denied. This login is for administrators only.")
                 else:
-                    if not user.totp_enabled:
-                        form.add_error(
-                            None,
-                            "Set up an authenticator app first. Sign in through the customer login, open Security Center, and enable Authenticator App before using the administrator portal.",
-                        )
+                    if not user.email_verified:
+                        form.add_error(None, "Verify the administrator email address before signing in.")
+                    elif not user.totp_enabled:
+                        # First-time administrator sign-in must enroll TOTP now;
+                        # do not leave email OTP as an alternate login factor.
+                        request.session["totp_enroll_user_id"] = user.pk
+                        request.session["totp_enroll_secret"] = generate_secret()
+                        request.session["totp_enroll_expires_at"] = (timezone.now() + timedelta(minutes=10)).timestamp()
+                        request.session["totp_enroll_admin"] = True
+                        return redirect("login_authenticator_setup")
                     else:
                         request.session["login_otp_user_id"] = user.id
                         request.session["login_otp_id"] = None
