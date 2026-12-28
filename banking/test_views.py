@@ -3,6 +3,7 @@ Unit tests for banking views
 """
 import json
 import re
+import time
 import pytest
 from unittest.mock import patch
 from decimal import Decimal
@@ -30,6 +31,7 @@ from banking.models import (
     DepositRequest,
 )
 from webauthn.helpers import bytes_to_base64url
+from banking.totp import _code_for_counter, encrypt_secret
 
 User = get_user_model()
 
@@ -131,7 +133,7 @@ class TestAuthenticationViews:
         assert response.status_code in [200, 302]
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-    def test_repeated_login_post_within_cooldown_resends_same_otp_email(self, client, user, mailoutbox):
+    def test_repeated_login_never_creates_or_sends_email_otp(self, client, user, mailoutbox):
         user.email_verified = True
         user.save(update_fields=["email_verified"])
 
@@ -139,33 +141,24 @@ class TestAuthenticationViews:
             reverse("login"),
             {"email": user.email, "password": "TestPass123!"},
         )
-        first_otp_id = client.session["login_otp_id"]
         assert first.status_code == 302
-        assert first.url == reverse("login_verify_otp")
-        assert len(mailoutbox) == 1
+        assert first.url == reverse("login_authenticator_setup")
+        assert "totp_enroll_secret" in client.session
+        assert not LoginOTP.objects.filter(user=user, is_used=False).exists()
+        assert not client.session.get("_auth_user_id")
+        assert len(mailoutbox) == 0
 
         second = client.post(
             reverse("login"),
             {"email": user.email, "password": "TestPass123!"},
         )
         assert second.status_code == 302
-        assert second.url == reverse("login_verify_otp")
-        assert client.session["login_otp_id"] == first_otp_id
-        assert LoginOTP.objects.filter(user=user, is_used=False).count() == 1
-        assert len(mailoutbox) == 2
-
-        code = re.search(r"Your one-time login code is: (\d{6})", mailoutbox[0].body).group(1)
-        resent_code = re.search(r"Your one-time login code is: (\d{6})", mailoutbox[1].body).group(1)
-        assert resent_code == code
-        for message in mailoutbox:
-            html = message.alternatives[0][0]
-            assert message.subject == "Offshore Bank login verification code"
-            assert html.count(code) == 1
-            assert message.body.count(code) == 1
-            assert message.reply_to == ["support@offshorebank.us"]
+        assert second.url == reverse("login_authenticator_setup")
+        assert not LoginOTP.objects.filter(user=user, is_used=False).exists()
+        assert len(mailoutbox) == 0
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-    def test_login_uses_first_forwarded_ip_when_proxy_header_has_no_space(self, client, user, mailoutbox):
+    def test_unenrolled_login_does_not_send_email_code_with_proxy_header(self, client, user, mailoutbox):
         user.email_verified = True
         user.save(update_fields=["email_verified"])
 
@@ -176,32 +169,33 @@ class TestAuthenticationViews:
         )
 
         assert response.status_code == 302
-        assert response.url == reverse("login_verify_otp")
-        assert LoginOTP.objects.get(user=user).ip_address == "203.0.113.7"
-        assert len(mailoutbox) == 1
+        assert response.url == reverse("login_authenticator_setup")
+        assert not LoginOTP.objects.filter(user=user, is_used=False).exists()
+        assert len(mailoutbox) == 0
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-    def test_otp_login_completes_to_dashboard(self, client, user, mailoutbox):
+    def test_enrolled_login_completes_with_authenticator_code_without_email(self, client, user, mailoutbox):
         user.email_verified = True
-        user.save(update_fields=["email_verified"])
+        secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        user.totp_enabled = True
+        user.totp_secret_encrypted = encrypt_secret(secret)
+        user.save(update_fields=["email_verified", "totp_enabled", "totp_secret_encrypted"])
 
         response = client.post(
             reverse("login"),
             {"email": user.email, "password": "TestPass123!"},
-            HTTP_X_FORWARDED_FOR="203.0.113.7, 10.0.0.1",
         )
-
         assert response.status_code == 302
         assert response.url == reverse("login_verify_otp")
-        assert len(mailoutbox) == 1
-        otp_match = re.search(r"one-time login code is: (\d{6})", mailoutbox[0].body)
-        assert otp_match
+        assert len(mailoutbox) == 0
+        assert not LoginOTP.objects.filter(user=user, is_used=False).exists()
 
-        response = client.post(reverse("login_verify_otp"), {"otp": otp_match.group(1)})
-
+        code = _code_for_counter(secret, int(time.time() // 30))
+        response = client.post(reverse("login_verify_otp"), {"otp": code})
         assert response.status_code == 302
         assert response.url == reverse("dashboard")
         assert client.get(reverse("dashboard")).status_code == 200
+        assert len(mailoutbox) == 0
 
     def test_passkey_login_completes_to_dashboard(self, client, user):
         user.email_verified = True
@@ -242,11 +236,12 @@ class TestAuthenticationViews:
             )
 
         assert response.status_code == 200
-        assert response.json() == {"success": True, "redirect_url": reverse("dashboard")}
+        assert response.json() == {"success": True, "redirect_url": reverse("login_authenticator_setup")}
         assert verify_assertion.call_args.kwargs["credential_public_key"] == b"test-public-key"
         passkey.refresh_from_db()
         assert passkey.sign_count == 1
-        assert client.get(reverse("dashboard")).status_code == 200
+        assert not client.session.get("_auth_user_id")
+        assert client.get(reverse("dashboard")).status_code == 302
 
     def test_login_with_invalid_credentials(self, client):
         response = client.post(reverse('login'), {
