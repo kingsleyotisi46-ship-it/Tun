@@ -49,6 +49,7 @@ urlpatterns = [
     path("dashboard/goals/", views.savings_goals_view, name="savings_goals"),
     path("dashboard/notifications/", views.notifications_view, name="notifications"),
     path("dashboard/security/", views.security_view, name="security"),
+    path("dashboard/security/authenticator/", views.authenticator_setup_view, name="authenticator_setup"),
     path("dashboard/security/passkeys/<int:passkey_id>/remove/", views.passkey_delete_view, name="passkey_delete"),
     path("dashboard/statement/", views.statement_view, name="statement"),
     path("dashboard/chequebook/", views.chequebook_view, name="chequebook"),
