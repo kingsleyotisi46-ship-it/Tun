@@ -108,6 +108,33 @@ class TOTPLoginFlowTests(TestCase):
         self.assertIn("_auth_user_id", self.client.session)
         self.assertEqual(len(self.user.totp_recovery_codes), 10)
 
+    def test_admin_without_authenticator_is_required_to_enroll_before_login(self):
+        self.user.is_staff = True
+        self.user.role = "admin"
+        self.user.totp_enabled = False
+        self.user.totp_secret_encrypted = ""
+        self.user.save(update_fields=["is_staff", "role", "totp_enabled", "totp_secret_encrypted"])
+
+        response = self.client.post(
+            reverse("admin_app_login"),
+            {"email": self.email, "password": "Strong-test-password-123!"},
+        )
+        self.assertRedirects(response, reverse("login_authenticator_setup"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertTrue(self.client.session.get("totp_enroll_admin"))
+
+        secret = self.client.session["totp_enroll_secret"]
+        counter = int(time.time() // 30)
+        response = self.client.post(
+            reverse("login_authenticator_setup"),
+            {"code": _code_for_counter(secret, counter)},
+        )
+        self.assertRedirects(response, reverse("authenticator_setup"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.totp_enabled)
+        self.assertIn("_auth_user_id", self.client.session)
+        self.assertNotIn("totp_enroll_admin", self.client.session)
+
     def test_recovery_code_is_consumed_once(self):
         self.user.totp_recovery_codes = [make_password("A1B2C3D4E5")]
         self.user.save(update_fields=["totp_recovery_codes"])
