@@ -304,12 +304,6 @@ def login_view(request):
                     messages.info(request, "Set up your authenticator app to finish signing in. Email verification codes are no longer used.")
                     return redirect("login_authenticator_setup")
 
-                request.session.pop("login_otp_admin", None)
-                request.session["login_otp_user_id"] = user.id
-                request.session["login_otp_id"] = None
-                request.session["login_otp_mode"] = "totp"
-                request.session["login_otp_expires_at"] = (timezone.now() + timedelta(minutes=5)).timestamp()
-                return redirect("login_verify_otp")
             else:
                 logger.warning("Customer login authentication rejected; form_valid=true")
                 form.add_error(None, "Invalid email or password.")
