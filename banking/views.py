@@ -954,6 +954,9 @@ def transfer_view(request):
             del request.session["pending_otp_id"]
 
     if request.method == "POST":
+        if not request.user.totp_enabled:
+            messages.error(request, "Activate your authenticator app before sending funds.")
+            return redirect("authenticator_setup")
         # Only verified accounts can initiate outbound transfers
         if not request.user.is_verified:
             messages.error(
@@ -1025,9 +1028,9 @@ def transfer_view(request):
                             transfer_type = "internal"
 
                 if recipient_is_valid:
-                    # TOTP-enrolled customers approve transfers in their authenticator app.
-                    use_totp = request.user.totp_enabled
-                    otp_code = "" if use_totp else "".join(random.choices(string.digits, k=6))
+                    # Every signed-in account must approve transfers with TOTP.
+                    use_totp = True
+                    otp_code = ""
                     expires_at = timezone.now() + timedelta(minutes=10)
 
                     # Invalidate any existing pending approvals.
@@ -1049,18 +1052,9 @@ def transfer_view(request):
                         expires_at=expires_at,
                     )
 
-                    email_sent = False
-                    if not use_totp:
-                        # Accounts not yet enrolled retain the existing email fallback during rollout.
-                        email_sent = _send_transfer_otp_email(request, otp_code, from_account, amount, to_name, to_bank)
-                    request.session["transfer_use_email_otp"] = (not bool(passkeys)) and not use_totp
-                    request.session["transfer_use_totp"] = use_totp
-                    if use_totp:
-                        messages.info(request, "Open your authenticator app and enter its current six-digit code to approve this transfer.")
-                    elif passkeys and email_sent:
-                        messages.info(request, "Approve with your passkey, or use the email code already sent if passkey approval fails.")
-                    elif passkeys and not email_sent:
-                        messages.warning(request, "Passkey approval is available, but email fallback could not be sent. Check your email settings.")
+                    request.session["transfer_use_email_otp"] = False
+                    request.session["transfer_use_totp"] = True
+                    messages.info(request, "Open your authenticator app and enter its current six-digit code to approve this transfer.")
 
                     request.session["pending_otp_id"] = otp_record.id
 
@@ -3298,33 +3292,9 @@ def crypto_view(request):
 def verify_transfer_otp_view(request):
     """Verify an email OTP for a pending transfer."""
     if request.method == "POST":
-        if request.POST.get("send_email") == "1":
-            if request.user.totp_enabled:
-                messages.error(request, "Email codes are disabled for this account. Use your authenticator app or registered passkey.")
-                return redirect("transfer")
-            otp_id = request.POST.get("otp_id")
-            try:
-                otp_record = TransferOTP.objects.get(id=otp_id, user=request.user, is_used=False)
-            except TransferOTP.DoesNotExist:
-                messages.error(request, "OTP session not found. Please try the transfer again.")
-                return redirect("transfer")
-            if not otp_record.is_valid:
-                messages.error(request, "OTP has expired. Please try the transfer again.")
-                return redirect("transfer")
-            data = otp_record.transfer_data
-            from_account = get_object_or_404(BankAccount, id=data["from_account_id"], user=request.user)
-            email_sent = _send_transfer_otp_email(
-                request,
-                otp_record.otp,
-                from_account,
-                Decimal(data["amount"]),
-                data["to_name"],
-                data.get("to_bank", ""),
-            )
-            request.session["transfer_use_email_otp"] = True
-            if email_sent:
-                messages.success(request, "Email verification selected. Enter the code sent to your email to approve this transfer.")
-            return redirect("transfer")
+        if not request.user.totp_enabled:
+            messages.error(request, "Authenticator app is required to approve transfers.")
+            return redirect("authenticator_setup")
 
         otp_input = request.POST.get("otp", "").strip()
         otp_id = request.POST.get("otp_id")
@@ -3362,15 +3332,7 @@ def verify_transfer_otp_view(request):
                 request.session.pop("webauthn_assertion_challenge", None)
                 return redirect("transfer_success")
 
-            if otp_record.otp == otp_input:
-                if not _execute_verified_transfer(request, otp_record, "Email OTP"):
-                    messages.error(request, "Transfer verification failed. Please try again.")
-                    return redirect("transfer")
-                request.session.pop("transfer_use_email_otp", None)
-                request.session.pop("webauthn_assertion_challenge", None)
-                return redirect("transfer_success")
-
-            messages.error(request, "❌ Invalid OTP. Please try again.")
+            messages.error(request, "Invalid or already-used authenticator code.")
 
     return redirect("transfer")
 
