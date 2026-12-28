@@ -364,12 +364,14 @@ def login_authenticator_setup_view(request):
             request.session.pop("totp_enroll_secret", None)
             request.session.pop("totp_enroll_expires_at", None)
             request.session["totp_recovery_codes_once"] = recovery_codes
-            request.session["login_otp_user_id"] = user.pk
-            request.session["login_otp_id"] = None
-            request.session["login_otp_mode"] = "totp"
-            request.session["login_otp_expires_at"] = (timezone.now() + timedelta(minutes=5)).timestamp()
-            messages.success(request, "Authenticator enabled. Enter the next code from your app to complete sign-in.")
-            return redirect("login_verify_otp")
+            login(request, user, backend="banking.authentication.EmailBackend")
+            device, browser = _get_user_agent_info(request)
+            LoginActivity.objects.create(
+                user=user, ip_address=_get_client_ip(request), device=device, browser=browser,
+                location="Authenticator Enrolled", status="success"
+            )
+            messages.success(request, "Authenticator enabled. Save your recovery codes before continuing.")
+            return redirect("authenticator_setup")
 
     return render(request, "banking/login_authenticator_setup.html", {
         "email": user.email,
