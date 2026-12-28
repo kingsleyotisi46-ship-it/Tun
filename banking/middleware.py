@@ -15,7 +15,10 @@ class RateLimitMiddleware:
         self.get_response = get_response
         # Rate limits: (requests, window_seconds)
         self.rate_limits = {
-            '/login/': (5, 300),  # 5 attempts per 5 minutes
+            '/login/': (5, 300),  # 5 credential submissions per 5 minutes
+            '/login/verify-otp/': (5, 300),  # Limit authenticator and recovery-code guesses
+            '/dashboard/security/authenticator/': (5, 300),  # Limit enrollment/disable attempts
+            '/dashboard/transfer/verify-otp/': (5, 300),  # Limit transfer approval guesses
             '/register/': (3, 600),  # 3 registrations per 10 minutes
             '/dashboard/transfer/': (10, 60),  # 10 transfers per minute
             '/dashboard/loans/': (5, 300),  # 5 loan applications per 5 minutes
