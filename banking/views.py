@@ -3292,7 +3292,7 @@ def crypto_view(request):
 @login_required
 @block_if_blocked
 def verify_transfer_otp_view(request):
-    """Verify an email OTP for a pending transfer."""
+    """Verify an authenticator code for a pending transfer."""
     if request.method == "POST":
         if not request.user.totp_enabled:
             messages.error(request, "Authenticator app is required to approve transfers.")
