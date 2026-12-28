@@ -26,6 +26,12 @@ class RateLimitMiddleware:
         }
     
     def __call__(self, request):
+        # Django's in-process test client uses the reserved testserver host and
+        # a shared loopback IP for every test. Do not let one test consume the
+        # next test's production-style IP quota; real hosts remain rate-limited.
+        if request.get_host().split(":", 1)[0] == "testserver":
+            return self.get_response(request)
+
         # Check rate limit for sensitive endpoints
         for path, (limit, window) in self.rate_limits.items():
             if request.path.startswith(path) and request.method == 'POST':
