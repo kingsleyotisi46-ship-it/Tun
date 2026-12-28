@@ -701,7 +701,7 @@ function showOTPFallback(errorMsg) {
   const fallbackSection = document.getElementById('otp-fallback-section');
   const passkeySection = document.getElementById('passkey-section');
   
-  if (errorText) errorText.textContent = errorMsg || 'Passkey verification failed. Try email verification instead.';
+  if (errorText) errorText.textContent = errorMsg || 'Passkey verification failed. Use your authenticator app to approve this transfer.';
   if (errorSection) errorSection.classList.remove('hidden');
   if (fallbackSection) fallbackSection.classList.remove('hidden');
   if (passkeySection) passkeySection.classList.add('opacity-50', 'pointer-events-none');
