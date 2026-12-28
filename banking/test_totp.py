@@ -5,7 +5,7 @@ from django.core.cache import cache
 from django.test import Client, TestCase, SimpleTestCase, override_settings
 from django.urls import reverse
 
-from .models import CustomUser
+from .models import CustomUser, LoginOTP
 from .totp import (
     _code_for_counter,
     decrypt_secret,
@@ -73,6 +73,40 @@ class TOTPLoginFlowTests(TestCase):
         self.assertRedirects(response, reverse("dashboard"))
         self.user.refresh_from_db()
         self.assertEqual(self.user.totp_last_counter, counter)
+
+
+    def test_unenrolled_login_requires_authenticator_setup_not_email_otp(self):
+        self.user.totp_enabled = False
+        self.user.totp_secret_encrypted = ""
+        self.user.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
+        response = self.client.post(
+            reverse("login"),
+            {"email": self.email, "password": "Strong-test-password-123!"},
+        )
+        self.assertRedirects(response, reverse("login_authenticator_setup"))
+        self.assertFalse(LoginOTP.objects.filter(user=self.user, is_used=False).exists())
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_first_login_enrollment_activates_totp_and_logs_user_in(self):
+        self.user.totp_enabled = False
+        self.user.totp_secret_encrypted = ""
+        self.user.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
+        response = self.client.post(
+            reverse("login"),
+            {"email": self.email, "password": "Strong-test-password-123!"},
+        )
+        self.assertRedirects(response, reverse("login_authenticator_setup"))
+        secret = self.client.session["totp_enroll_secret"]
+        counter = int(time.time() // 30)
+        response = self.client.post(
+            reverse("login_authenticator_setup"),
+            {"code": _code_for_counter(secret, counter)},
+        )
+        self.assertRedirects(response, reverse("authenticator_setup"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.totp_enabled)
+        self.assertIn("_auth_user_id", self.client.session)
+        self.assertEqual(len(self.user.totp_recovery_codes), 10)
 
     def test_recovery_code_is_consumed_once(self):
         self.user.totp_recovery_codes = [make_password("A1B2C3D4E5")]
