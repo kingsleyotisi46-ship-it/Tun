@@ -13,7 +13,7 @@
             </div>
             <h2 class="mt-6 text-3xl font-extrabold text-white">Verify Your Identity</h2>
             <p class="mt-2 text-sm text-blue-200">
-                {% if totp_required %}Enter the current code from your authenticator app.{% else %}We've sent a verification code to <strong>{{ email }}</strong>{% endif %}
+                Enter the current six-digit code from your authenticator app.
             </p>
         </div>
 
@@ -31,10 +31,10 @@
             <form method="POST" class="space-y-6">
                 {% csrf_token %}
                 <div>
-                    <label class="block text-sm font-medium text-blue-200 mb-2">{% if totp_required %}Authenticator code (or recovery code){% else %}Enter 6-digit code{% endif %}</label>
-                    <input type="text" name="otp" maxlength="{% if totp_required %}10{% else %}6{% endif %}" pattern="{% if totp_required %}[0-9]{6}|[A-Fa-f0-9]{10}{% else %}[0-9]{6}{% endif %}" required autofocus
+                    <label class="block text-sm font-medium text-blue-200 mb-2">Authenticator code or one-time recovery code</label>
+                    <input type="text" name="otp" maxlength="10" pattern="[0-9]{6}|[A-Fa-f0-9]{10}" required autofocus
                         class="w-full px-4 py-4 bg-white/10 border border-white/30 rounded-xl text-white text-center text-3xl font-mono tracking-[0.5em] placeholder-blue-300/50 focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                        placeholder="{% if totp_required %}000000{% else %}000000{% endif %}" autocomplete="one-time-code">
+                        placeholder="000000" autocomplete="one-time-code">
                 </div>
                 
                 <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white py-4 rounded-xl font-semibold transition flex items-center justify-center gap-2">
@@ -47,7 +47,7 @@
 
             <div class="mt-6 pt-6 border-t border-white/20">
                 <p class="text-sm text-blue-200 text-center">
-                    {% if totp_required %}Lost access? Use one of your saved recovery codes. {% else %}Didn't receive the code? Check your spam folder or{% endif %} 
+                    Lost access? Use one of your saved recovery codes. 
                     <a href="{% url 'login' %}" class="text-green-400 hover:underline">try again</a>
                 </p>
             </div>
