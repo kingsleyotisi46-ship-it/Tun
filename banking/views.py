@@ -292,10 +292,12 @@ def login_view(request):
                     request.session["login_otp_user_id"] = user.id
                     request.session["login_otp_id"] = None
                     request.session["login_otp_mode"] = "totp"
+                    request.session["login_otp_expires_at"] = (timezone.now() + timedelta(minutes=5)).timestamp()
                     return redirect("login_verify_otp")
 
                 request.session.pop("login_otp_admin", None)
                 request.session.pop("login_otp_mode", None)
+                request.session.pop("login_otp_expires_at", None)
 
                 # Serialize OTP issuance by locking the user row. Repeated form
                 # submissions during the cooldown reuse the active OTP instead
@@ -386,11 +388,21 @@ def login_verify_otp_view(request):
         messages.error(request, "Invalid session. Please login again.")
         return redirect("login")
 
+    if otp_mode == "totp" and timezone.now().timestamp() > request.session.get("login_otp_expires_at", 0):
+        request.session.pop("login_otp_user_id", None)
+        request.session.pop("login_otp_id", None)
+        request.session.pop("login_otp_mode", None)
+        request.session.pop("login_otp_admin", None)
+        request.session.pop("login_otp_expires_at", None)
+        messages.error(request, "Authenticator challenge expired. Please sign in again.")
+        return redirect("login")
+
     if otp_mode == "totp" and not user.totp_enabled:
         request.session.pop("login_otp_user_id", None)
         request.session.pop("login_otp_id", None)
         request.session.pop("login_otp_mode", None)
         request.session.pop("login_otp_admin", None)
+        request.session.pop("login_otp_expires_at", None)
         messages.error(request, "Authenticator verification is no longer available. Please sign in again.")
         return redirect("login")
 
@@ -430,6 +442,7 @@ def login_verify_otp_view(request):
             request.session.pop("login_otp_user_id", None)
             request.session.pop("login_otp_id", None)
             request.session.pop("login_otp_mode", None)
+            request.session.pop("login_otp_expires_at", None)
             is_admin_login = bool(request.session.pop("login_otp_admin", False))
             login(request, user, backend="banking.authentication.EmailBackend")
             device, browser = _get_user_agent_info(request)
@@ -743,6 +756,7 @@ def admin_login_view(request):
                         request.session["login_otp_user_id"] = user.id
                         request.session["login_otp_id"] = None
                         request.session["login_otp_mode"] = "totp"
+                        request.session["login_otp_expires_at"] = (timezone.now() + timedelta(minutes=5)).timestamp()
                         request.session["login_otp_admin"] = True
                         return redirect("login_verify_otp")
             else:
