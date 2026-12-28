@@ -420,6 +420,7 @@ def login_verify_otp_view(request):
             request.session.pop("login_otp_user_id", None)
             request.session.pop("login_otp_id", None)
             request.session.pop("login_otp_mode", None)
+            is_admin_login = bool(request.session.pop("login_otp_admin", False))
             login(request, user, backend="banking.authentication.EmailBackend")
             device, browser = _get_user_agent_info(request)
             LoginActivity.objects.create(
@@ -427,7 +428,7 @@ def login_verify_otp_view(request):
                 location="Authenticator Verified", status="success"
             )
             messages.success(request, f"Welcome back, {user.first_name or user.email}!")
-            return redirect("dashboard")
+            return redirect("admin_panel" if is_admin_login else "dashboard")
 
         if not otp_record.is_valid:
             messages.error(request, "Verification code has expired. Please login again.")
@@ -723,18 +724,17 @@ def admin_login_view(request):
                 if not (user.is_staff or user.is_superuser or user.role == "admin"):
                     form.add_error(None, "Access denied. This login is for administrators only.")
                 else:
-                    device, browser = _get_user_agent_info(request)
-                    ip = _get_client_ip(request)
-                    login(request, user, backend="banking.authentication.EmailBackend")
-                    LoginActivity.objects.create(
-                        user=user,
-                        ip_address=ip,
-                        device=device,
-                        browser=browser,
-                        location="Admin Portal",
-                        status="success",
-                    )
-                    return redirect("admin_panel")
+                    if not user.totp_enabled:
+                        form.add_error(
+                            None,
+                            "Set up an authenticator app first. Sign in through the customer login, open Security Center, and enable Authenticator App before using the administrator portal.",
+                        )
+                    else:
+                        request.session["login_otp_user_id"] = user.id
+                        request.session["login_otp_id"] = None
+                        request.session["login_otp_mode"] = "totp"
+                        request.session["login_otp_admin"] = True
+                        return redirect("login_verify_otp")
             else:
                 form.add_error(None, "Invalid credentials.")
     else:
