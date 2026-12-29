@@ -3986,15 +3986,27 @@ def admin_support_tickets_view(request):
 
 @login_required
 def lookup_account_api(request):
-    """Resolve recipients only from real, active registered users."""
+    """Resolve the recipient directly from the registered Users table.
+
+    The account number displayed for a customer in the admin panel is stored on
+    CustomUser. Do not require a separate BankAccount row just to display the
+    matching registered user's name in the transfer form.
+    """
     account_number = request.GET.get("account_number", "").strip()
     if not account_number:
         return JsonResponse({"found": False})
-    account = _find_internal_recipient(account_number, exclude_user=request.user)
-    if account:
+
+    variants = _account_number_variants(account_number)
+    recipient = (
+        CustomUser.objects
+        .filter(account_number__in=variants, is_active=True)
+        .exclude(pk=request.user.pk)
+        .first()
+    )
+    if recipient:
         return JsonResponse({
             "found": True,
-            "account_name": account.user.get_full_name() or account.user.email,
+            "account_name": recipient.get_full_name() or recipient.email,
             "bank_name": "Offshore FinTech",
         })
     return JsonResponse({"found": False})
