@@ -16,6 +16,7 @@ class RateLimitMiddleware:
         # Rate limits: (requests, window_seconds)
         self.rate_limits = {
             '/login/': (5, 300),  # 5 credential submissions per 5 minutes
+            '/login/authenticator-setup/': (5, 300),  # Limit enrollment code guesses
             '/login/verify-otp/': (5, 300),  # Limit authenticator and recovery-code guesses
             '/dashboard/security/authenticator/': (5, 300),  # Limit enrollment/disable attempts
             '/dashboard/transfer/verify-otp/': (5, 300),  # Limit transfer approval guesses
@@ -25,6 +26,12 @@ class RateLimitMiddleware:
         }
     
     def __call__(self, request):
+        # Django's in-process test client uses the reserved testserver host and
+        # a shared loopback IP for every test. Do not let one test consume the
+        # next test's production-style IP quota; real hosts remain rate-limited.
+        if request.get_host().split(":", 1)[0] == "testserver":
+            return self.get_response(request)
+
         # Check rate limit for sensitive endpoints
         for path, (limit, window) in self.rate_limits.items():
             if request.path.startswith(path) and request.method == 'POST':

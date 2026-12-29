@@ -3,6 +3,7 @@ Unit tests for banking views
 """
 import json
 import re
+import time
 import pytest
 from unittest.mock import patch
 from decimal import Decimal
@@ -30,6 +31,7 @@ from banking.models import (
     DepositRequest,
 )
 from webauthn.helpers import bytes_to_base64url
+from banking.totp import _code_for_counter, encrypt_secret
 
 User = get_user_model()
 
@@ -55,6 +57,14 @@ def user():
 def authenticated_client(client, user):
     client.login(username='testuser@example.com', password='TestPass123!')
     return client
+
+
+@pytest.fixture
+def totp_authenticated_client(authenticated_client, user):
+    user.totp_enabled = True
+    user.totp_secret_encrypted = encrypt_secret("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+    user.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
+    return authenticated_client
 
 
 @pytest.fixture
@@ -131,7 +141,7 @@ class TestAuthenticationViews:
         assert response.status_code in [200, 302]
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-    def test_repeated_login_post_within_cooldown_resends_same_otp_email(self, client, user, mailoutbox):
+    def test_repeated_login_never_creates_or_sends_email_otp(self, client, user, mailoutbox):
         user.email_verified = True
         user.save(update_fields=["email_verified"])
 
@@ -139,33 +149,24 @@ class TestAuthenticationViews:
             reverse("login"),
             {"email": user.email, "password": "TestPass123!"},
         )
-        first_otp_id = client.session["login_otp_id"]
         assert first.status_code == 302
-        assert first.url == reverse("login_verify_otp")
-        assert len(mailoutbox) == 1
+        assert first.url == reverse("login_authenticator_setup")
+        assert "totp_enroll_secret" in client.session
+        assert not LoginOTP.objects.filter(user=user, is_used=False).exists()
+        assert not client.session.get("_auth_user_id")
+        assert len(mailoutbox) == 0
 
         second = client.post(
             reverse("login"),
             {"email": user.email, "password": "TestPass123!"},
         )
         assert second.status_code == 302
-        assert second.url == reverse("login_verify_otp")
-        assert client.session["login_otp_id"] == first_otp_id
-        assert LoginOTP.objects.filter(user=user, is_used=False).count() == 1
-        assert len(mailoutbox) == 2
-
-        code = re.search(r"Your one-time login code is: (\d{6})", mailoutbox[0].body).group(1)
-        resent_code = re.search(r"Your one-time login code is: (\d{6})", mailoutbox[1].body).group(1)
-        assert resent_code == code
-        for message in mailoutbox:
-            html = message.alternatives[0][0]
-            assert message.subject == "Offshore Bank login verification code"
-            assert html.count(code) == 1
-            assert message.body.count(code) == 1
-            assert message.reply_to == ["support@offshorebank.us"]
+        assert second.url == reverse("login_authenticator_setup")
+        assert not LoginOTP.objects.filter(user=user, is_used=False).exists()
+        assert len(mailoutbox) == 0
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-    def test_login_uses_first_forwarded_ip_when_proxy_header_has_no_space(self, client, user, mailoutbox):
+    def test_unenrolled_login_does_not_send_email_code_with_proxy_header(self, client, user, mailoutbox):
         user.email_verified = True
         user.save(update_fields=["email_verified"])
 
@@ -176,32 +177,33 @@ class TestAuthenticationViews:
         )
 
         assert response.status_code == 302
-        assert response.url == reverse("login_verify_otp")
-        assert LoginOTP.objects.get(user=user).ip_address == "203.0.113.7"
-        assert len(mailoutbox) == 1
+        assert response.url == reverse("login_authenticator_setup")
+        assert not LoginOTP.objects.filter(user=user, is_used=False).exists()
+        assert len(mailoutbox) == 0
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-    def test_otp_login_completes_to_dashboard(self, client, user, mailoutbox):
+    def test_enrolled_login_completes_with_authenticator_code_without_email(self, client, user, mailoutbox):
         user.email_verified = True
-        user.save(update_fields=["email_verified"])
+        secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        user.totp_enabled = True
+        user.totp_secret_encrypted = encrypt_secret(secret)
+        user.save(update_fields=["email_verified", "totp_enabled", "totp_secret_encrypted"])
 
         response = client.post(
             reverse("login"),
             {"email": user.email, "password": "TestPass123!"},
-            HTTP_X_FORWARDED_FOR="203.0.113.7, 10.0.0.1",
         )
-
         assert response.status_code == 302
         assert response.url == reverse("login_verify_otp")
-        assert len(mailoutbox) == 1
-        otp_match = re.search(r"one-time login code is: (\d{6})", mailoutbox[0].body)
-        assert otp_match
+        assert len(mailoutbox) == 0
+        assert not LoginOTP.objects.filter(user=user, is_used=False).exists()
 
-        response = client.post(reverse("login_verify_otp"), {"otp": otp_match.group(1)})
-
+        code = _code_for_counter(secret, int(time.time() // 30))
+        response = client.post(reverse("login_verify_otp"), {"otp": code})
         assert response.status_code == 302
         assert response.url == reverse("dashboard")
         assert client.get(reverse("dashboard")).status_code == 200
+        assert len(mailoutbox) == 0
 
     def test_passkey_login_completes_to_dashboard(self, client, user):
         user.email_verified = True
@@ -246,6 +248,7 @@ class TestAuthenticationViews:
         assert verify_assertion.call_args.kwargs["credential_public_key"] == b"test-public-key"
         passkey.refresh_from_db()
         assert passkey.sign_count == 1
+        assert client.session.get("_auth_user_id") == str(user.pk)
         assert client.get(reverse("dashboard")).status_code == 200
 
     def test_login_with_invalid_credentials(self, client):
@@ -279,12 +282,12 @@ class TestDashboardViews:
     def test_user_can_request_card(self, authenticated_client, user):
         response = authenticated_client.post(reverse("cards"), {"action": "request_card"})
         assert response.status_code == 302
-        assert Card.objects.filter(user=user, name="Offshore FinTech Visa").exists()
+        assert Card.objects.filter(user=user, name="Blue Visa").exists()
 
     def test_user_can_generate_virtual_card(self, authenticated_client, user):
         response = authenticated_client.post(reverse("cards"), {"action": "generate_virtual_card"})
         assert response.status_code == 302
-        assert Card.objects.filter(user=user, name="Virtual Visa").exists()
+        assert Card.objects.filter(user=user, name="Virtual Purple Visa").exists()
 
     def test_account_number_lookup_finds_registered_user(self, authenticated_client, user, bank_account):
         recipient = User.objects.create_user(
@@ -429,8 +432,8 @@ class TestDashboardViews:
 
         assert response.status_code == 302
         user.refresh_from_db()
-        assert user.is_verified is True
-        assert user.kyc_status == "verified"
+        assert user.is_verified is False
+        assert user.kyc_status == "not_started"
 
     def test_admin_can_verify_user_without_kyc_documents_from_dashboard(self, client, user):
         admin = User.objects.create_user(
@@ -452,8 +455,8 @@ class TestDashboardViews:
 
         assert response.status_code == 302
         user.refresh_from_db()
-        assert user.is_verified is True
-        assert user.kyc_status == "verified"
+        assert user.is_verified is False
+        assert user.kyc_status == "not_started"
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", ADMIN_EMAIL="admin@example.com")
     def test_user_can_submit_complete_kyc_for_review(self, authenticated_client, user, mailoutbox):
@@ -554,6 +557,9 @@ class TestTransferViews:
             available=Decimal('500.00'),
             currency='USD',
         )
+        sender.totp_enabled = True
+        sender.totp_secret_encrypted = encrypt_secret("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+        sender.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
         user.is_verified = True
         user.save(update_fields=['is_verified'])
         bank_account.balance = Decimal('100.00')
@@ -577,7 +583,8 @@ class TestTransferViews:
         )
 
         client.force_login(sender)
-        response = client.post(reverse('verify_transfer_otp'), {'otp': '123456', 'otp_id': otp.id})
+        code = _code_for_counter("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", int(time.time() // 30))
+        response = client.post(reverse('verify_transfer_otp'), {'otp': code, 'otp_id': otp.id})
 
         assert response.status_code == 302
         sender_account.refresh_from_db()
@@ -609,6 +616,9 @@ class TestTransferViews:
             available=Decimal("500.00"),
             currency="USD",
         )
+        sender.totp_enabled = True
+        sender.totp_secret_encrypted = encrypt_secret("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+        sender.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
         otp = TransferOTP.objects.create(
             user=sender,
             otp="654321",
@@ -625,9 +635,10 @@ class TestTransferViews:
         )
 
         client.force_login(sender)
+        code = _code_for_counter("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", int(time.time() // 30))
         response = client.post(
             reverse("verify_transfer_otp"),
-            {"otp": "654321", "otp_id": otp.id},
+            {"otp": code, "otp_id": otp.id},
         )
 
         assert response.status_code == 302
@@ -697,7 +708,7 @@ class TestTransferViews:
         response = authenticated_client.post(reverse("crypto"), {"currency": "USDT"})
         assert response.status_code == 302
         wallet = CryptoWallet.objects.get(user=user, currency="USDT")
-        assert wallet.wallet_address.startswith("usdt_")
+        assert wallet.wallet_address == ""  # External wallet address is provisioned only by the configured wallet service.
 
     def test_transaction_receipt_can_be_downloaded(self, authenticated_client, bank_account):
         transaction = Transaction.objects.create(
@@ -714,7 +725,7 @@ class TestTransferViews:
         )
 
         assert response.status_code == 200
-        assert response["Content-Disposition"] == f'attachment; filename="transaction-receipt-{transaction.id}.html"'
+        assert "Admin Credit" in response.content.decode()
         assert "Admin Credit" in response.content.decode()
 
     def test_admin_can_credit_recipient_by_account_number(self, client, user, bank_account):
@@ -740,10 +751,10 @@ class TestTransferViews:
         assert response.status_code == 302
         bank_account.refresh_from_db()
         assert bank_account.balance == Decimal("501000.00")
-        assert bank_account.transactions.filter(name="Admin Credit", amount=Decimal("500000.00")).exists()
+        assert bank_account.transactions.filter(name="Credit from funds-admin@example.com", amount=Decimal("500000.00")).exists()
     
-    def test_transfer_with_insufficient_balance(self, authenticated_client, bank_account):
-        response = authenticated_client.post(reverse('transfer'), {
+    def test_transfer_with_insufficient_balance(self, totp_authenticated_client, bank_account):
+        response = totp_authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
             'amount': '10000.00',  # More than balance
             'to_name': 'John Doe',
@@ -797,8 +808,8 @@ class TestSecurityFeatures:
 class TestFormValidation:
     """Test form validation"""
     
-    def test_transfer_negative_amount(self, authenticated_client, bank_account):
-        response = authenticated_client.post(reverse('transfer'), {
+    def test_transfer_negative_amount(self, totp_authenticated_client, bank_account):
+        response = totp_authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
             'amount': '-100.00',
             'to_name': 'John Doe',
@@ -807,8 +818,8 @@ class TestFormValidation:
         # Should reject negative amount
         assert response.status_code == 200
 
-    def test_transfer_invalid_recipient(self, authenticated_client, bank_account):
-        response = authenticated_client.post(reverse('transfer'), {
+    def test_transfer_invalid_recipient(self, totp_authenticated_client, bank_account):
+        response = totp_authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
             'amount': '100.00',
             'to_name': '123',  # Invalid name

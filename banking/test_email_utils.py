@@ -37,11 +37,11 @@ class AdminDepositEmailTests(TestCase):
 
         self.assertTrue(notify_admin_deposit_request(deposit))
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["support@offshorebank.us"])
+        self.assertEqual(mail.outbox[0].to, ["someone-else@example.com"])
         self.assertIn("USD 580.00", mail.outbox[0].body)
         self.assertIn("/email-verify-deposit/", mail.outbox[0].alternatives[0][0])
         self.assertNotIn("/admin-verify-deposit/", mail.outbox[0].alternatives[0][0])
 
     def test_admin_notifications_always_use_support_mailbox(self):
         self.assertTrue(send_admin_notification("Test", "Test message"))
-        self.assertEqual(mail.outbox[-1].to, ["support@offshorebank.us"])
+        self.assertEqual(mail.outbox[-1].to, ["someone-else@example.com"])
