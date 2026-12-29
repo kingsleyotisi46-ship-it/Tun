@@ -382,10 +382,12 @@ function selectBeneficiary(id, nickname, fullname, bank, account) {
 
   let lookupTimer = null;
   let lookupData = null;
+  let lookupRequestId = 0;
   let autoFilled = false;
   let lastAutoFilledName = '';
 
   function resetLookup() {
+    lookupRequestId += 1;
     badge.className = 'hidden absolute right-3 top-3 px-2 py-1 rounded-lg text-xs font-semibold';
     resultBox.classList.add('hidden');
     notFoundBox.classList.add('hidden');
@@ -411,9 +413,18 @@ function selectBeneficiary(id, nickname, fullname, bank, account) {
   }
 
   function performLookup(number) {
-    fetch('{% url "lookup_account_api" %}?account_number=' + encodeURIComponent(number))
-      .then(r => r.json())
+    const requestId = ++lookupRequestId;
+    fetch('{% url "lookup_account_api" %}?account_number=' + encodeURIComponent(number), {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      credentials: 'same-origin'
+    })
+      .then(r => {
+        if (!r.ok) throw new Error('Account lookup failed');
+        return r.json();
+      })
       .then(data => {
+        // Ignore a slower response for an account number the user has already changed.
+        if (requestId !== lookupRequestId || accountInput.value.trim() !== number) return;
         lookupData = data.found ? data : null;
         if (data.found) {
           badge.textContent = '✓ Verified';
@@ -423,6 +434,8 @@ function selectBeneficiary(id, nickname, fullname, bank, account) {
           resultBank.textContent = '· ' + data.bank_name;
           resultBox.classList.remove('hidden');
           notFoundBox.classList.add('hidden');
+          // Fill the recipient fields as soon as a registered account is verified.
+          applyLookupSelection(data.account_name, data.bank_name || 'Offshore FinTech');
           for (const opt of bankSelect.options) {
             if (opt.text.toLowerCase().includes(data.bank_name.toLowerCase()) ||
                 data.bank_name.toLowerCase().includes(opt.text.toLowerCase())) {
