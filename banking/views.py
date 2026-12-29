@@ -266,7 +266,7 @@ def _find_internal_recipient(account_number, exclude_user=None):
 
 
 def login_view(request):
-    """Login with TOTP for enrolled users and email OTP during migration."""
+    """Sign in with password followed by TOTP; passkeys remain available on the login page."""
     if request.user.is_authenticated:
         return redirect("dashboard")
 
@@ -278,215 +278,141 @@ def login_view(request):
                 username=form.cleaned_data["email"],
                 password=form.cleaned_data["password"],
             )
-            if user:
-                logger.info("Customer login credentials accepted; user_id=%s", user.pk)
-                # Check email verification
-                if not user.email_verified:
-                    logger.warning("Customer login blocked because email is unverified; user_id=%s", user.pk)
-                    messages.warning(request, "⚠️ Please verify your email before logging in.")
-                    return render(request, "banking/login.html", {"form": form})
-
-                # Enrolled customers use an authenticator app instead of email OTP.
-                if user.totp_enabled:
+            if not user:
+                form.add_error(None, "Invalid email or password.")
+            elif not user.email_verified:
+                messages.warning(request, "Please verify your email before logging in.")
+                form.add_error(None, "Your email address has not been verified.")
+            elif user.totp_enabled:
+                # Never fall back to email OTP. A broken/missing TOTP secret must
+                # fail closed rather than silently downgrade the second factor.
+                secret = decrypt_secret(user.totp_secret_encrypted)
+                if not secret:
+                    logger.error("TOTP is enabled but its secret cannot be decrypted; user_id=%s", user.pk)
+                    form.add_error(
+                        None,
+                        "Your authenticator setup needs to be repaired. Use a registered passkey or contact support.",
+                    )
+                else:
                     request.session.pop("login_otp_admin", None)
                     request.session["login_otp_user_id"] = user.id
                     request.session["login_otp_id"] = None
                     request.session["login_otp_mode"] = "totp"
-                    request.session["login_otp_expires_at"] = (timezone.now() + timedelta(minutes=5)).timestamp()
+                    request.session["login_otp_expires_at"] = (
+                        timezone.now() + timedelta(minutes=5)
+                    ).timestamp()
                     return redirect("login_verify_otp")
-
-                request.session.pop("login_otp_admin", None)
-                request.session.pop("login_otp_mode", None)
-                request.session.pop("login_otp_expires_at", None)
-
-                # Serialize OTP issuance by locking the user row. Repeated form
-                # submissions during the cooldown reuse the active OTP instead
-                # of sending a second message or invalidating the first code.
-                now = timezone.now()
-                otp_cooldown = timedelta(seconds=90)
-                with db_transaction.atomic():
-                    locked_user = CustomUser.objects.select_for_update().get(pk=user.pk)
-                    recent_otp = (
-                        LoginOTP.objects.filter(
-                            user=locked_user,
-                            is_used=False,
-                            expires_at__gt=now,
-                            created_at__gte=now - otp_cooldown,
-                        )
-                        .order_by("-created_at")
-                        .first()
-                    )
-                    if recent_otp:
-                        # Re-send the same still-valid code. Previously we skipped
-                        # delivery during the cooldown, which stranded users if the
-                        # first accepted email never reached their inbox.
-                        otp = recent_otp
-                        otp_code = recent_otp.otp
-                        otp_was_sent = True
-                    else:
-                        LoginOTP.objects.filter(user=locked_user, is_used=False).update(is_used=True)
-                        otp_code = "".join(random.choices(string.digits, k=6))
-                        otp = LoginOTP.objects.create(
-                            user=locked_user,
-                            otp=otp_code,
-                            expires_at=now + timedelta(minutes=10),
-                            ip_address=_get_client_ip(request),
-                        )
-                        otp_was_sent = True
-
-                # Only send after the database transaction has committed.
-                if otp_was_sent:
-                    from .email_utils import send_login_otp_email
-
-                    try:
-                        email_sent = send_login_otp_email(
-                            locked_user, otp_code, _get_client_ip(request)
-                        )
-                    except Exception:
-                        logger.exception("Login OTP email send failed for %s", locked_user.email)
-                        email_sent = False
-
-                    if not email_sent:
-                        otp.is_used = True
-                        otp.save(update_fields=["is_used"])
-                        form.add_error(
-                            None,
-                            "We couldn't send your verification code. Please try again later.",
-                        )
-                        return render(request, "banking/login.html", {"form": form})
-
-                # Store user ID in session for OTP verification
-                request.session["login_otp_user_id"] = locked_user.id
-                request.session["login_otp_id"] = otp.id
-
-                messages.info(request, f"A verification code is ready for {locked_user.email}. If you just requested one, use the most recent email.")
-                return redirect("login_verify_otp")
             else:
-                logger.warning("Customer login authentication rejected; form_valid=true")
-                form.add_error(None, "Invalid email or password.")
+                # Users without TOTP can still use the passkey button on this page.
+                # Do not issue email codes or create an email-OTP login session.
+                has_passkey = Passkey.objects.filter(user=user).exists()
+                if has_passkey:
+                    form.add_error(
+                        None,
+                        "This account uses a passkey. Select “Sign in with passkey” to continue.",
+                    )
+                else:
+                    form.add_error(
+                        None,
+                        "No authenticator or passkey is configured for this account. "
+                        "Set up an authenticator from an existing signed-in device, or contact support.",
+                    )
         else:
             logger.warning("Customer login form validation failed; fields=%s", sorted(form.errors.keys()))
     else:
         form = LoginForm()
+
     return render(request, "banking/login.html", {"form": form})
 
 
 def login_verify_otp_view(request):
-    """Verify an authenticator code or transitional email OTP."""
+    """Verify a TOTP authenticator code or one-time recovery code."""
     user_id = request.session.get("login_otp_user_id")
-    otp_id = request.session.get("login_otp_id")
-    otp_mode = request.session.get("login_otp_mode", "email")
+    otp_mode = request.session.get("login_otp_mode")
+    expires_at = request.session.get("login_otp_expires_at", 0)
 
-    if not user_id or (not otp_id and otp_mode != "totp"):
-        messages.error(request, "Session expired. Please login again.")
-        return redirect("login")
-
-    try:
-        user = CustomUser.objects.get(id=user_id)
-        otp_record = None if otp_mode == "totp" else LoginOTP.objects.get(id=otp_id, user=user)
-    except (CustomUser.DoesNotExist, LoginOTP.DoesNotExist):
-        messages.error(request, "Invalid session. Please login again.")
-        return redirect("login")
-
-    if otp_mode == "totp" and timezone.now().timestamp() > request.session.get("login_otp_expires_at", 0):
+    if not user_id or otp_mode != "totp":
         request.session.pop("login_otp_user_id", None)
         request.session.pop("login_otp_id", None)
         request.session.pop("login_otp_mode", None)
-        request.session.pop("login_otp_admin", None)
         request.session.pop("login_otp_expires_at", None)
+        messages.error(request, "Your sign-in session expired. Please sign in again.")
+        return redirect("login")
+
+    if timezone.now().timestamp() > expires_at:
+        for key in ("login_otp_user_id", "login_otp_id", "login_otp_mode", "login_otp_admin", "login_otp_expires_at"):
+            request.session.pop(key, None)
         messages.error(request, "Authenticator challenge expired. Please sign in again.")
         return redirect("login")
 
-    if otp_mode == "totp" and not user.totp_enabled:
-        request.session.pop("login_otp_user_id", None)
-        request.session.pop("login_otp_id", None)
-        request.session.pop("login_otp_mode", None)
-        request.session.pop("login_otp_admin", None)
-        request.session.pop("login_otp_expires_at", None)
-        messages.error(request, "Authenticator verification is no longer available. Please sign in again.")
+    try:
+        user = CustomUser.objects.get(id=user_id, is_active=True, is_blocked=False, email_verified=True)
+    except CustomUser.DoesNotExist:
+        for key in ("login_otp_user_id", "login_otp_id", "login_otp_mode", "login_otp_admin", "login_otp_expires_at"):
+            request.session.pop(key, None)
+        messages.error(request, "This account cannot sign in. Please contact support.")
+        return redirect("login")
+
+    secret = decrypt_secret(user.totp_secret_encrypted) if user.totp_enabled else ""
+    if not secret:
+        for key in ("login_otp_user_id", "login_otp_id", "login_otp_mode", "login_otp_admin", "login_otp_expires_at"):
+            request.session.pop(key, None)
+        messages.error(request, "Your authenticator is not configured correctly. Use a registered passkey or contact support.")
         return redirect("login")
 
     if request.method == "POST":
-        otp_input = request.POST.get("otp", "").strip()
+        otp_input = (request.POST.get("otp") or "").strip()
+        matched = matching_counter(secret, otp_input, last_counter=user.totp_last_counter)
+        if matched is not None:
+            with db_transaction.atomic():
+                locked_user = CustomUser.objects.select_for_update().get(pk=user.pk)
+                locked_secret = decrypt_secret(locked_user.totp_secret_encrypted) if locked_user.totp_enabled else ""
+                matched = matching_counter(
+                    locked_secret, otp_input, last_counter=locked_user.totp_last_counter
+                ) if locked_secret else None
+                if matched is not None:
+                    locked_user.totp_last_counter = matched
+                    locked_user.save(update_fields=["totp_last_counter"])
+                    user = locked_user
 
-        if otp_mode == "totp":
-            secret = decrypt_secret(user.totp_secret_encrypted)
-            matched = matching_counter(secret, otp_input, last_counter=user.totp_last_counter) if secret else None
-            if matched is not None:
-                with db_transaction.atomic():
-                    locked_user = CustomUser.objects.select_for_update().get(pk=user.pk)
-                    locked_secret = decrypt_secret(locked_user.totp_secret_encrypted)
-                    matched = matching_counter(locked_secret, otp_input, last_counter=locked_user.totp_last_counter) if locked_secret else None
-                    if matched is not None:
-                        locked_user.totp_last_counter = matched
-                        locked_user.save(update_fields=["totp_last_counter"])
-                        user = locked_user
-                    else:
-                        matched = None
-            if matched is None:
-                with db_transaction.atomic():
-                    locked_user = CustomUser.objects.select_for_update().get(pk=user.pk)
-                    recovery_codes = list(locked_user.totp_recovery_codes or [])
-                    recovery_index = next(
-                        (i for i, hashed in enumerate(recovery_codes) if check_password(otp_input, hashed)),
-                        None,
-                    )
-                    if recovery_index is not None:
-                        recovery_codes.pop(recovery_index)
-                        locked_user.totp_recovery_codes = recovery_codes
-                        locked_user.save(update_fields=["totp_recovery_codes"])
-                        user = locked_user
-                if recovery_index is None:
-                    messages.error(request, "Invalid or already-used authenticator code.")
-                    return render(request, "banking/login_otp.html", {"email": user.email, "totp_required": True})
-            request.session.pop("login_otp_user_id", None)
-            request.session.pop("login_otp_id", None)
-            request.session.pop("login_otp_mode", None)
-            request.session.pop("login_otp_expires_at", None)
-            is_admin_login = bool(request.session.pop("login_otp_admin", False))
-            login(request, user, backend="banking.authentication.EmailBackend")
-            device, browser = _get_user_agent_info(request)
-            LoginActivity.objects.create(
-                user=user, ip_address=_get_client_ip(request), device=device, browser=browser,
-                location="Authenticator Verified", status="success"
-            )
-            messages.success(request, f"Welcome back, {user.first_name or user.email}!")
-            return redirect("admin_panel" if is_admin_login else "dashboard")
+        if matched is None:
+            with db_transaction.atomic():
+                locked_user = CustomUser.objects.select_for_update().get(pk=user.pk)
+                recovery_codes = list(locked_user.totp_recovery_codes or [])
+                recovery_index = next(
+                    (i for i, hashed in enumerate(recovery_codes) if check_password(otp_input, hashed)),
+                    None,
+                )
+                if recovery_index is not None:
+                    recovery_codes.pop(recovery_index)
+                    locked_user.totp_recovery_codes = recovery_codes
+                    locked_user.save(update_fields=["totp_recovery_codes"])
+                    user = locked_user
 
-        if not otp_record.is_valid:
-            messages.error(request, "Verification code has expired. Please login again.")
-            return redirect("login")
+            if recovery_index is None:
+                messages.error(request, "Invalid or already-used authenticator or recovery code.")
+                return render(request, "banking/login_otp.html", {"email": user.email, "totp_required": True})
 
-        if otp_record.otp == otp_input:
-            # OTP verified - log in the user
-            otp_record.is_used = True
-            otp_record.save()
-
-            # Clear session data
-            del request.session["login_otp_user_id"]
-            del request.session["login_otp_id"]
-
-            # Log in
-            login(request, user, backend="banking.authentication.EmailBackend")
-            device, browser = _get_user_agent_info(request)
-            ip = _get_client_ip(request)
-            LoginActivity.objects.create(
-                user=user, ip_address=ip, device=device, browser=browser, location="OTP Verified", status="success"
-            )
-
-            messages.success(request, f"Welcome back, {user.first_name or user.email}!")
-            return redirect("dashboard")
-        else:
-            messages.error(request, "❌ Invalid verification code. Please try again.")
+        for key in ("login_otp_user_id", "login_otp_id", "login_otp_mode", "login_otp_expires_at"):
+            request.session.pop(key, None)
+        is_admin_login = bool(request.session.pop("login_otp_admin", False))
+        login(request, user, backend="banking.authentication.EmailBackend")
+        device, browser = _get_user_agent_info(request)
+        LoginActivity.objects.create(
+            user=user,
+            ip_address=_get_client_ip(request),
+            device=device,
+            browser=browser,
+            location="Authenticator Verified",
+            status="success",
+        )
+        messages.success(request, f"Welcome back, {user.first_name or user.email}!")
+        return redirect("admin_panel" if is_admin_login else "dashboard")
 
     return render(
         request,
         "banking/login_otp.html",
-        {
-            "email": user.email,
-            "otp_expires": otp_record.expires_at if otp_record else None,
-            "totp_required": otp_mode == "totp",
-        },
+        {"email": user.email, "totp_required": True},
     )
 
 
