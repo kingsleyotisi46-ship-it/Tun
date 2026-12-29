@@ -955,6 +955,7 @@ class TestInternalAccountLookup:
             first_name="Admin Listed",
             last_name="Recipient",
             account_number="33445566778",
+            is_verified=True,
         )
         client.force_login(user)
 
