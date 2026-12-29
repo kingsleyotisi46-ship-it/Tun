@@ -287,6 +287,15 @@ def login_view(request):
 
                 # Enrolled customers use an authenticator app instead of email OTP.
                 if user.totp_enabled:
+                    # Do not downgrade to email OTP if the encrypted TOTP secret is
+                    # missing or unreadable. The account must be repaired securely.
+                    if not decrypt_secret(user.totp_secret_encrypted):
+                        logger.error("TOTP is enabled but its secret cannot be decrypted; user_id=%s", user.pk)
+                        form.add_error(
+                            None,
+                            "Your authenticator setup needs to be repaired. Contact support before signing in.",
+                        )
+                        return render(request, "banking/login.html", {"form": form})
                     request.session.pop("login_otp_admin", None)
                     request.session["login_otp_user_id"] = user.id
                     request.session["login_otp_id"] = None
@@ -707,6 +716,13 @@ def admin_login_view(request):
                         request.session["totp_enroll_admin"] = True
                         return redirect("login_authenticator_setup")
                     else:
+                        if not decrypt_secret(user.totp_secret_encrypted):
+                            logger.error("Admin TOTP secret cannot be decrypted; user_id=%s", user.pk)
+                            form.add_error(
+                                None,
+                                "Your authenticator setup needs to be repaired. Contact support before signing in.",
+                            )
+                            return render(request, "banking/admin_login.html", {"form": form})
                         request.session["login_otp_user_id"] = user.id
                         request.session["login_otp_id"] = None
                         request.session["login_otp_mode"] = "totp"
