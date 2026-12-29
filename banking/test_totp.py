@@ -74,6 +74,36 @@ class TOTPLoginFlowTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.totp_last_counter, counter)
 
+    def test_unenrolled_user_is_not_sent_email_otp(self):
+        self.user.totp_enabled = False
+        self.user.totp_secret_encrypted = ""
+        self.user.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
+
+        response = self.client.post(
+            reverse("login"),
+            {"email": self.email, "password": "Strong-test-password-123!"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "No authenticator or passkey is configured")
+        self.assertFalse(self.client.session.get("login_otp_user_id"))
+        self.assertFalse(self.client.session.get("login_otp_mode"))
+        self.assertEqual(self.user.login_otps.count(), 0)
+
+    def test_enabled_totp_with_unreadable_secret_fails_closed(self):
+        self.user.totp_secret_encrypted = "not-a-valid-encrypted-secret"
+        self.user.save(update_fields=["totp_secret_encrypted"])
+
+        response = self.client.post(
+            reverse("login"),
+            {"email": self.email, "password": "Strong-test-password-123!"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "authenticator setup needs to be repaired")
+        self.assertFalse(self.client.session.get("login_otp_user_id"))
+        self.assertEqual(self.user.login_otps.count(), 0)
+
     def test_recovery_code_is_consumed_once(self):
         self.user.totp_recovery_codes = [make_password("A1B2C3D4E5")]
         self.user.save(update_fields=["totp_recovery_codes"])
