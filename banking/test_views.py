@@ -549,6 +549,9 @@ class TestTransferViews:
             available=Decimal('500.00'),
             currency='USD',
         )
+        sender.totp_enabled = True
+        sender.totp_secret_encrypted = encrypt_secret("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+        sender.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
         user.is_verified = True
         user.save(update_fields=['is_verified'])
         bank_account.balance = Decimal('100.00')
@@ -572,7 +575,8 @@ class TestTransferViews:
         )
 
         client.force_login(sender)
-        response = client.post(reverse('verify_transfer_otp'), {'otp': '123456', 'otp_id': otp.id})
+        code = _code_for_counter("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", int(time.time() // 30))
+        response = client.post(reverse('verify_transfer_otp'), {'otp': code, 'otp_id': otp.id})
 
         assert response.status_code == 302
         sender_account.refresh_from_db()
@@ -604,6 +608,9 @@ class TestTransferViews:
             available=Decimal("500.00"),
             currency="USD",
         )
+        sender.totp_enabled = True
+        sender.totp_secret_encrypted = encrypt_secret("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+        sender.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
         otp = TransferOTP.objects.create(
             user=sender,
             otp="654321",
@@ -620,9 +627,10 @@ class TestTransferViews:
         )
 
         client.force_login(sender)
+        code = _code_for_counter("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", int(time.time() // 30))
         response = client.post(
             reverse("verify_transfer_otp"),
-            {"otp": "654321", "otp_id": otp.id},
+            {"otp": code, "otp_id": otp.id},
         )
 
         assert response.status_code == 302
