@@ -3986,12 +3986,7 @@ def admin_support_tickets_view(request):
 
 @login_required
 def lookup_account_api(request):
-    """Resolve the recipient directly from the registered Users table.
-
-    The account number displayed for a customer in the admin panel is stored on
-    CustomUser. Do not require a separate BankAccount row just to display the
-    matching registered user's name in the transfer form.
-    """
+    """Resolve a transfer recipient from the registered customer and account records."""
     account_number = request.GET.get("account_number", "").strip()
     if not account_number:
         return JsonResponse({"found": False})
@@ -4003,14 +3998,33 @@ def lookup_account_api(request):
         .exclude(pk=request.user.pk)
         .first()
     )
+
+    # A verified customer can be displayed from the Users table even if no
+    # separate BankAccount row has been created yet. Otherwise require an
+    # active linked account before exposing the customer as a transfer target.
     if recipient:
+        has_active_account = BankAccount.objects.filter(user=recipient, status="active").exists()
+        if recipient.is_verified or has_active_account:
+            return JsonResponse({
+                "found": True,
+                "account_name": recipient.get_full_name() or recipient.email,
+                "bank_name": "Offshore FinTech",
+            })
+
+    # Also support account numbers stored on BankAccount for existing customers.
+    account = (
+        BankAccount.objects.select_related("user")
+        .filter(account_number__in=variants, status="active", user__is_active=True)
+        .exclude(user=request.user)
+        .first()
+    )
+    if account:
         return JsonResponse({
             "found": True,
-            "account_name": recipient.get_full_name() or recipient.email,
+            "account_name": account.user.get_full_name() or account.user.email,
             "bank_name": "Offshore FinTech",
         })
     return JsonResponse({"found": False})
-
 
 # ─── KYC VIEWS ────────────────────────────────────────────────────────────────
 
