@@ -873,3 +873,45 @@ class TestDepositApproval:
         assert bank_account.available == Decimal("75.00")
         assert deposit.status == "approved"
         assert Transaction.objects.filter(account=bank_account, description__contains=deposit.reference_number).count() == 1
+
+
+@pytest.mark.django_db
+class TestInternalAccountLookup:
+    def test_lookup_api_returns_verified_recipient_details(self, client, user, bank_account):
+        recipient = User.objects.create_user(
+            username="lookup-recipient@example.com",
+            email="lookup-recipient@example.com",
+            password="TestPass123!",
+            first_name="Lookup",
+            last_name="Recipient",
+            is_verified=True,
+        )
+        recipient_account = BankAccount.objects.create(
+            user=recipient,
+            account_number="9876543210",
+            account_type="checking",
+            balance=Decimal("25.00"),
+            currency="USD",
+        )
+        client.force_login(user)
+
+        response = client.get(
+            reverse("lookup_account_api"),
+            {"account_number": recipient_account.account_number},
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "found": True,
+            "account_name": "Lookup Recipient",
+            "bank_name": "Offshore FinTech",
+        }
+
+    def test_lookup_api_does_not_return_the_current_users_own_account(self, authenticated_client, bank_account):
+        response = authenticated_client.get(
+            reverse("lookup_account_api"),
+            {"account_number": bank_account.account_number},
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {"found": False}
