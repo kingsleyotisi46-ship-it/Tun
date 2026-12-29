@@ -754,7 +754,7 @@ class TestTransferViews:
         assert bank_account.transactions.filter(name="Credit from funds-admin@example.com", amount=Decimal("500000.00")).exists()
     
     def test_transfer_with_insufficient_balance(self, totp_authenticated_client, bank_account):
-        response = authenticated_client.post(reverse('transfer'), {
+        response = totp_authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
             'amount': '10000.00',  # More than balance
             'to_name': 'John Doe',
@@ -809,7 +809,7 @@ class TestFormValidation:
     """Test form validation"""
     
     def test_transfer_negative_amount(self, totp_authenticated_client, bank_account):
-        response = authenticated_client.post(reverse('transfer'), {
+        response = totp_authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
             'amount': '-100.00',
             'to_name': 'John Doe',
@@ -819,7 +819,7 @@ class TestFormValidation:
         assert response.status_code == 200
 
     def test_transfer_invalid_recipient(self, totp_authenticated_client, bank_account):
-        response = authenticated_client.post(reverse('transfer'), {
+        response = totp_authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
             'amount': '100.00',
             'to_name': '123',  # Invalid name
