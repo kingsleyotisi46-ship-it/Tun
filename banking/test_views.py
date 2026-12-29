@@ -236,12 +236,12 @@ class TestAuthenticationViews:
             )
 
         assert response.status_code == 200
-        assert response.json() == {"success": True, "redirect_url": reverse("login_authenticator_setup")}
+        assert response.json() == {"success": True, "redirect_url": reverse("dashboard")}
         assert verify_assertion.call_args.kwargs["credential_public_key"] == b"test-public-key"
         passkey.refresh_from_db()
         assert passkey.sign_count == 1
-        assert not client.session.get("_auth_user_id")
-        assert client.get(reverse("dashboard")).status_code == 302
+        assert client.session.get("_auth_user_id") == str(user.pk)
+        assert client.get(reverse("dashboard")).status_code == 200
 
     def test_login_with_invalid_credentials(self, client):
         response = client.post(reverse('login'), {
