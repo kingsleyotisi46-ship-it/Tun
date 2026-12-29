@@ -947,6 +947,29 @@ class TestInternalAccountLookup:
             "bank_name": "Offshore FinTech",
         }
 
+    def test_lookup_api_resolves_user_in_admin_without_separate_bank_account(self, client, user):
+        recipient = User.objects.create_user(
+            username="admin-listed-recipient@example.com",
+            email="admin-listed-recipient@example.com",
+            password="TestPass123!",
+            first_name="Admin Listed",
+            last_name="Recipient",
+            account_number="33445566778",
+        )
+        client.force_login(user)
+
+        response = client.get(
+            reverse("lookup_account_api"),
+            {"account_number": recipient.account_number},
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "found": True,
+            "account_name": "Admin Listed Recipient",
+            "bank_name": "Offshore FinTech",
+        }
+
     def test_lookup_api_does_not_resolve_customer_with_only_inactive_bank_accounts(self, client, user):
         recipient = User.objects.create_user(
             username="inactive-lookup-recipient@example.com",
