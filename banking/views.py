@@ -2174,7 +2174,7 @@ def admin_panel_view(request):
                 if not reference or len(reference) < 8 or len(reference) > 100:
                     raise ValueError("Enter the genuine deposit/settlement reference (8-100 characters).")
                 with db_transaction.atomic():
-                    if CryptoTransaction.objects.filter(tx_hash=reference).exists():
+                    if CryptoTransaction.objects.filter(wallet__currency=currency, tx_hash=reference).exists():
                         raise ValueError("That crypto transaction reference has already been used.")
                     customer = CustomUser.objects.filter(
                         id=user_id, role="user", is_staff=False, is_superuser=False, is_active=True
