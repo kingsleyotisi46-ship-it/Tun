@@ -60,6 +60,14 @@ def authenticated_client(client, user):
 
 
 @pytest.fixture
+def totp_authenticated_client(authenticated_client, user):
+    user.totp_enabled = True
+    user.totp_secret_encrypted = encrypt_secret("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+    user.save(update_fields=["totp_enabled", "totp_secret_encrypted"])
+    return authenticated_client
+
+
+@pytest.fixture
 def bank_account(user):
     return BankAccount.objects.create(
         user=user,
@@ -745,7 +753,7 @@ class TestTransferViews:
         assert bank_account.balance == Decimal("501000.00")
         assert bank_account.transactions.filter(name="Credit from funds-admin@example.com", amount=Decimal("500000.00")).exists()
     
-    def test_transfer_with_insufficient_balance(self, authenticated_client, bank_account):
+    def test_transfer_with_insufficient_balance(self, totp_authenticated_client, bank_account):
         response = authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
             'amount': '10000.00',  # More than balance
@@ -800,7 +808,7 @@ class TestSecurityFeatures:
 class TestFormValidation:
     """Test form validation"""
     
-    def test_transfer_negative_amount(self, authenticated_client, bank_account):
+    def test_transfer_negative_amount(self, totp_authenticated_client, bank_account):
         response = authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
             'amount': '-100.00',
@@ -810,7 +818,7 @@ class TestFormValidation:
         # Should reject negative amount
         assert response.status_code == 200
 
-    def test_transfer_invalid_recipient(self, authenticated_client, bank_account):
+    def test_transfer_invalid_recipient(self, totp_authenticated_client, bank_account):
         response = authenticated_client.post(reverse('transfer'), {
             'from_account': bank_account.id,
             'amount': '100.00',
