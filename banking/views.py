@@ -3768,12 +3768,11 @@ def admin_verify_deposit_view(request, deposit_id):
 
                 # Create transaction record
                 Transaction.objects.create(
-                    user=deposit.user,
                     account=account,
-                    transaction_type="deposit",
+                    name="Deposit",
                     amount=deposit.amount,
+                    category="income",
                     description=f"Deposit verified by admin - Ref: {deposit.reference_number}",
-                    balance_after=deposit.account.balance,
                 )
 
             # Notify user
