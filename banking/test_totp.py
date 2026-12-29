@@ -135,6 +135,20 @@ class TOTPLoginFlowTests(TestCase):
         self.assertIn("_auth_user_id", self.client.session)
         self.assertNotIn("totp_enroll_admin", self.client.session)
 
+    def test_unreadable_enabled_totp_secret_fails_closed(self):
+        self.user.totp_secret_encrypted = "not-a-valid-encrypted-secret"
+        self.user.save(update_fields=["totp_secret_encrypted"])
+
+        response = self.client.post(
+            reverse("login"),
+            {"email": self.email, "password": "Strong-test-password-123!"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "authenticator setup needs to be repaired")
+        self.assertNotIn("login_otp_user_id", self.client.session)
+        self.assertFalse(LoginOTP.objects.filter(user=self.user, is_used=False).exists())
+
     def test_recovery_code_is_consumed_once(self):
         self.user.totp_recovery_codes = [make_password("A1B2C3D4E5")]
         self.user.save(update_fields=["totp_recovery_codes"])
