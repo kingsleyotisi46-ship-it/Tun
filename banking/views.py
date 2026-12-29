@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.conf import settings
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db import transaction as db_transaction
-from django.db.models import Sum, Q
+from django.db.models import Sum, Q, Case, When, Value, IntegerField
 from django.utils import timezone
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime, timedelta
@@ -240,28 +240,26 @@ def _account_number_variants(account_number):
 
 
 def _find_internal_recipient(account_number, exclude_user=None):
-    """Resolve a recipient by either their bank account or user account number."""
-    variants = _account_number_variants(account_number)
-    account = (
-        BankAccount.objects.select_related("user")
-        .filter(account_number__in=variants, status="active")
-        .exclude(user=exclude_user)
-        .first()
-    )
-    if account:
-        return account
+    """Resolve an active recipient account using either stored account-number field.
 
-    user_query = CustomUser.objects.filter(account_number__in=variants)
-    if exclude_user:
-        user_query = user_query.exclude(id=exclude_user.id)
-    user = user_query.first()
-    if user:
-        return (
-            BankAccount.objects.select_related("user")
-            .filter(user=user, status="active")
-            .first()
-        )
-    return None
+    Customer records and bank-account records both carry an account number. Search
+    active bank accounts against both fields in one query so lookup, transfer
+    approval, and transfer execution all resolve the same destination account.
+    """
+    variants = _account_number_variants(account_number)
+    if not variants or not any(value for value in variants):
+        return None
+
+    accounts = (
+        BankAccount.objects.select_related("user")
+        .filter(status="active")
+        .filter(Q(account_number__in=variants) | Q(user__account_number__in=variants))
+        .exclude(user=exclude_user)
+    )
+    # Prefer an exact bank-account-number match when both stored fields differ.
+    return accounts.order_by(
+        Case(When(account_number__in=variants, then=Value(0)), default=Value(1), output_field=IntegerField())
+    ).first()
 
 
 def login_view(request):
@@ -3988,11 +3986,38 @@ def admin_support_tickets_view(request):
 
 @login_required
 def lookup_account_api(request):
-    """Resolve recipients only from real, active registered users."""
+    """Resolve a transfer recipient from the registered customer and account records."""
     account_number = request.GET.get("account_number", "").strip()
     if not account_number:
         return JsonResponse({"found": False})
-    account = _find_internal_recipient(account_number, exclude_user=request.user)
+
+    variants = _account_number_variants(account_number)
+    recipient = (
+        CustomUser.objects
+        .filter(account_number__in=variants, is_active=True)
+        .exclude(pk=request.user.pk)
+        .first()
+    )
+
+    # A verified customer can be displayed from the Users table even if no
+    # separate BankAccount row has been created yet. Otherwise require an
+    # active linked account before exposing the customer as a transfer target.
+    if recipient:
+        has_active_account = BankAccount.objects.filter(user=recipient, status="active").exists()
+        if recipient.is_verified or has_active_account:
+            return JsonResponse({
+                "found": True,
+                "account_name": recipient.get_full_name() or recipient.email,
+                "bank_name": "Offshore FinTech",
+            })
+
+    # Also support account numbers stored on BankAccount for existing customers.
+    account = (
+        BankAccount.objects.select_related("user")
+        .filter(account_number__in=variants, status="active", user__is_active=True)
+        .exclude(user=request.user)
+        .first()
+    )
     if account:
         return JsonResponse({
             "found": True,
@@ -4000,7 +4025,6 @@ def lookup_account_api(request):
             "bank_name": "Offshore FinTech",
         })
     return JsonResponse({"found": False})
-
 
 # ─── KYC VIEWS ────────────────────────────────────────────────────────────────
 
