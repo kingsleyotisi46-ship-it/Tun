@@ -76,12 +76,12 @@
     }
 }
 
-/* Enhanced card styles */
+/* Enhanced cards use the site's green-and-gold brand palette. */
 .card-enhanced {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #047857 0%, #00A94F 58%, #d97706 100%);
     border-radius: 1rem;
     padding: 1.5rem;
-    color: white;
+    color: #ffffff;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
     position: relative;
     overflow: hidden;
@@ -94,7 +94,7 @@
     right: -50%;
     width: 200%;
     height: 200%;
-    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%);
     opacity: 0;
     transition: opacity 0.3s ease;
 }
@@ -117,7 +117,7 @@
 .spinner {
     border: 3px solid rgba(0, 0, 0, 0.1);
     border-radius: 50%;
-    border-top: 3px solid #667eea;
+    border-top: 3px solid #00A94F;
     width: 40px;
     height: 40px;
     animation: spin 1s linear infinite;
@@ -140,19 +140,19 @@
 
 /* Button enhancements */
 .btn-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #047857 0%, #00A94F 100%);
     border: none;
     padding: 0.75rem 1.5rem;
     border-radius: 0.5rem;
     color: white;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    box-shadow: 0 4px 15px rgba(0, 169, 79, 0.28);
 }
 
 .btn-primary:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+    box-shadow: 0 6px 20px rgba(0, 169, 79, 0.38);
 }
 
 .btn-primary:active {
@@ -169,7 +169,7 @@
 
 .progress-bar-fill {
     height: 100%;
-    background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(90deg, #00A94F 0%, #d97706 100%);
     border-radius: 10px;
     transition: width 0.5s ease;
 }
@@ -279,7 +279,7 @@
 
 /* Accessibility improvements */
 :focus-visible {
-    outline: 2px solid #667eea;
+    outline: 2px solid #00A94F;
     outline-offset: 2px;
 }
 
@@ -288,19 +288,7 @@ button:disabled {
     cursor: not-allowed;
 }
 
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-    .card {
-        background: #1f2937;
-        color: #f9fafb;
-    }
-    
-    input, select, textarea {
-        background: #374151;
-        color: #f9fafb;
-        border-color: #4b5563;
-    }
-}
+/* Theme colors are controlled by the explicit site theme toggle in base.html. Do not infer the page theme from device preference. */
 
 /* Print styles */
 @media print {
